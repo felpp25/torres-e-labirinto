@@ -606,6 +606,26 @@ function CombatService.damagePlayer(player: Player, rawDamage: number): boolean
 	return true
 end
 
+-- Dano de ambiente (lava da arena): valor fixo, sem Defesa, sem Ressonância e sem a esquiva; também NÃO carrega a
+-- ultimate (ficar na lava não pode virar um jeito de encher a barra). Devolve true se o dano foi aplicado.
+function CombatService.environmentDamage(player: Player, damage: number): boolean
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not humanoid or humanoid.Health <= 0 or damage <= 0 then
+		return false
+	end
+	humanoid.Health = math.max(humanoid.Health - damage, 0)
+	local payload: Remotes.CombatFeedbackPayload = {
+		target = character,
+		attacker = nil,
+		damage = damage,
+		isCrit = false,
+		isFinisher = false,
+	}
+	Remotes.get("CombatFeedback"):FireAllClients(payload)
+	return true
+end
+
 function CombatService.init()
 	Remotes.get("AttackRequest").OnServerEvent:Connect(onAttackRequest)
 	Remotes.get("DodgeRequest").OnServerEvent:Connect(onDodgeRequest)

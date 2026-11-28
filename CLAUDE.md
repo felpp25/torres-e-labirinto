@@ -268,6 +268,16 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     (origem 1000, 50, 0 + célula × 224). NÃO teleporte o personagem para um ponto qualquer da gruta: dentro de um
     rochedo de Terrain ele é empurrado através da casca do chão (a rede de segurança do DungeonService o devolve à
     entrada). Para fotos, tire os mobs com `Destroy` e prenda a câmera (as Gotas da Fenda são a única luz).
+    **Ambientes** (`Balance/Caverns > environments`, Attribute `CaveEnvironment` da run; luz em
+    `LightingPresets.byEnvironment`): forçar o do próximo andar novo com `"CaveEnvironment"("PocosDeCalor")` antes do
+    `"GoToFloor"`. Peças em `ServerStorage.Torre1Modelos.Ambientes` (`scripts/torre1-ambientes.py` → asset
+    `136087355879405` → `scripts/torre1-ambientes.luau`); materiais de Terrain só da torre (Sandstone, Salt, Limestone,
+    CrackedLava, Asphalt, Pavement: o lobby não usa) com variantes `MaterialService.Torre1` (`scripts/torre1-materiais.luau`)
+    e cores no código (`terrainColors`, o servidor aplica). A decoração acha paredes pela função de distância
+    (`CavernTerrain.wallHit`), não por raycast. Medido: o chão da gruta fica EXATAMENTE em floorY (50,00) em Play; o
+    raycast no Terrain logo depois de escrevê-lo no modo Edit deu 48,9 (errado: peças planas saíram enterradas).
+    As poças de lava (Poços de Calor e arena) queimam (5/s, `CombatService.environmentDamage`, checadas no laço da
+    rede de segurança); as rachaduras não.
   - **Várias runs por servidor** (`server/Runs/RunRegistry`): cada grupo tem a sua run em `workspace.Runs.Run_<id>`,
     a 2400 studs da anterior (o andar em caverna ocupa até ~1.570). O estado da run (andar, vidas, placas, chefão) fica em Attributes de cada
     participante (`Keys.RunAttr`), não no workspace. Serviços da run recebem a `run` como parâmetro.

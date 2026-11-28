@@ -4,6 +4,10 @@
 -- mundo continua vazio: menos voxels para gerar, guardar e mandar para os clientes). Chão plano no retângulo útil,
 -- paredes irregulares (para fora na base, avançando para dentro só acima de 10 studs) e teto em cúpula com ruído.
 -- Tudo sai da semente do andar: o wipe refaz a mesma caverna. `clear` apaga a caverna quando o andar acaba.
+-- Materiais do ambiente do andar (Balance/Caverns > environments): rocha, musgo na base das paredes e no teto, manchas
+-- no chão. Poças planejadas pela decoração (gruta.pools) afundam o chão; as de água ficam cheias até rente ao chão.
+-- A decoração acha paredes e chão pela MESMA função de distância (`wallHit`), sem raycast: exata e sem esperar a
+-- física do Terrain atualizar.
 --
 -- Regra medida no Studio (scripts/lobby1-terreno.luau): na rocha, a superfície fica em centro da célula + ocupação × 4,
 -- então ocupação = distância para dentro da rocha ÷ 4. Regiões precisam estar na grade de 4 studs (fora dela o
@@ -14,21 +18,54 @@ local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage"
 local Caverns = require(ReplicatedStorage.Shared.Balance.Caverns)
 local CavernBuilder = require(script.Parent.CavernBuilder)
 
-export type Handle = { regions: { Region3 } }
+export type Handle = { regions: { Region3 }, features: { Feature } }
 
 local RES = 4
 local Terrain = workspace.Terrain
 local noise, abs, min, max, clamp, sqrt = math.noise, math.abs, math.min, math.max, math.clamp, math.sqrt
-local ROCK, BASALT, GROUND, MUD, AIR =
-	Enum.Material.Rock, Enum.Material.Basalt, Enum.Material.Ground, Enum.Material.Mud, Enum.Material.Air
+local AIR, WATER, MOSS = Enum.Material.Air, Enum.Material.Water, Enum.Material.LeafyGrass
+-- Medido em Play (28/11, raycast no chão de uma gruta): com a ocupação = distância ÷ 4, a superfície da rocha fica no
+-- zero da função de distância (o chão plano de uma gruta em floorY fica em floorY, 50,00). No modo Edit o raycast logo
+-- depois de escrever deu 48,9: não confie nele.
+local SURFACE = 0
+local WATER_BELOW_FLOOR = 0.25 -- a água das poças fica um pouco abaixo do chão em volta (rente, sem degrau)
 
 -- de onde veio a margem que decidiu a célula (escolhe o material)
 local FLOOR, WALL, CEILING = 1, 2, 3
 
 type MarginFn = (x: number, y: number, z: number) -> (number, number)
-type Feature = { lo: Vector3, hi: Vector3, margin: MarginFn }
+export type Feature = { lo: Vector3, hi: Vector3, margin: MarginFn }
+
+-- Contexto da geração: ambiente e altura do chão do andar (todas as grutas do andar ficam na mesma altura)
+type Context = { env: Caverns.Environment, floorY: number, seed: number }
 
 local CavernTerrain = {}
+
+CavernTerrain.FLOOR_SURFACE = SURFACE -- altura do chão (rocha) em relação ao floorY das grutas
+CavernTerrain.WATER_LEVEL = -WATER_BELOW_FLOOR -- altura da água das poças em relação ao floorY
+
+-- Cores dos materiais que só a torre usa (valem para o mundo inteiro; o lobby não usa estes). Chamado uma vez pelo
+-- servidor; a cor replica para os clientes.
+function CavernTerrain.applyColors()
+	for material, color in Caverns.terrainColors do
+		Terrain:SetMaterialColor(material, color)
+	end
+end
+
+-- Profundidade do chão afundado pelas poças em (x, z): 0 fora delas; a borda desce em 3 studs (círculo irregular).
+local function poolDepth(pools: { CavernBuilder.Pool }, x: number, z: number, s: number): number
+	local best = 0
+	for _, pool in pools do
+		local dx, dz = x - pool.position.X, z - pool.position.Z
+		local d = sqrt(dx * dx + dz * dz)
+		local r = pool.radius * (1 + noise(dx / 7 + s, dz / 7, s + 0.5) * 0.3)
+		if d < r then
+			local full = if pool.kind == "Water" then Caverns.decor.waterPoolDepth else Caverns.decor.lavaPoolDepth
+			best = max(best, full * clamp((r - d) / 3, 0, 1))
+		end
+	end
+	return best
+end
 
 local function smin(a: number, b: number, k: number): number
 	local h = max(k - abs(a - b), 0) / k
@@ -87,6 +124,7 @@ local function roomFeature(gruta: CavernBuilder.Gruta, seed: number): Feature
 	end
 	local s = (seed % 997) * 0.173 + gruta.index * 3.1
 	local sides = { s + 1.1, s + 2.3, s + 3.7, s + 4.9 } -- E, W, S, N
+	local pools = gruta.pools
 	local ceil = T.ceilings[gruta.kind]
 	local lowCeiling = ceil[1] - T.overhang - T.ceilingNoise - 6
 	local reach = max(outX, outZ) + T.shell + 2
@@ -105,6 +143,9 @@ local function roomFeature(gruta: CavernBuilder.Gruta, seed: number): Feature
 		local ceilingH = ceil[2] - (ceil[2] - ceil[1]) * rel * rel + noise(x / 28 + s, z / 28, s) * T.ceilingNoise
 		local top = ceilingH - h
 		local m, part = h, FLOOR
+		if #pools > 0 then
+			m += poolDepth(pools, x, z, s)
+		end
 		if walls < m then
 			m, part = walls, WALL
 		end
@@ -162,7 +203,7 @@ local function corridorFeature(g: CavernBuilder.Garganta, seed: number): Feature
 	return { lo = snapLo(lo), hi = snapHi(hi), margin = margin }
 end
 
-local function arenaFeature(center: Vector3, radius: number, seed: number): Feature
+local function arenaFeature(center: Vector3, radius: number, seed: number, pools: { CavernBuilder.Pool }): Feature
 	local T = Caverns.terrain
 	local cx, cz, floorY = center.X, center.Z, center.Y
 	local s = (seed % 991) * 0.211
@@ -180,6 +221,9 @@ local function arenaFeature(center: Vector3, radius: number, seed: number): Feat
 		local rel = min(r / radius, 1)
 		local top = ceil[2] - (ceil[2] - ceil[1]) * rel * rel + noise(x / 30 + s, z / 30, s) * T.ceilingNoise - h
 		local m, part = h, FLOOR
+		if #pools > 0 then
+			m += poolDepth(pools, x, z, s)
+		end
 		if walls < m then
 			m, part = walls, WALL
 		end
@@ -200,19 +244,37 @@ local function overlaps(a: Feature, lo: Vector3, hi: Vector3): boolean
 	return a.lo.X < hi.X and a.hi.X > lo.X and a.lo.Y < hi.Y and a.hi.Y > lo.Y and a.lo.Z < hi.Z and a.hi.Z > lo.Z
 end
 
-local function materialFor(part: number, x: number, y: number, z: number): Enum.Material
+local function materialFor(part: number, x: number, y: number, z: number, ctx: Context): Enum.Material
+	local env = ctx.env
 	local m = noise(x / 22, y / 22, z / 22)
 	if part == FLOOR then
-		-- terra com manchas de lama (manchas de rocha no chão pareciam poças roxas no playtest de 28/11)
-		return if m > 0.28 then MUD else GROUND
-	elseif part == CEILING then
-		return if m > -0.1 then BASALT else ROCK
+		-- manchas do material secundário (manchas de rocha no chão pareciam poças roxas no playtest de 28/11: o chão é
+		-- sempre terra, lama ou crosta de lava)
+		return if m > 0.6 - env.floorSecondary * 1.1 then env.floor[2] else env.floor[1]
 	end
-	return if m > 0.2 then BASALT else ROCK
+	if env.mossWalls > 0 then
+		local moss = noise(x / 14 + 5.3, y / 14, z / 14 - 2.1)
+		local h = y - ctx.floorY
+		if part == WALL and h < 10 + m * 4 and moss > 0.35 - env.mossWalls * 0.6 then
+			return MOSS
+		elseif part == CEILING and moss > 0.45 - env.mossWalls * 0.5 then
+			return MOSS
+		end
+	end
+	if part == CEILING then
+		return if m > -0.1 then env.ceiling[2] else env.ceiling[1]
+	end
+	return if m > 0.2 then env.wall[2] else env.wall[1]
 end
 
 -- Escreve uma região (fatias de 16 células em X) com a casca de todas as formas que a tocam.
-local function writeRegion(lo: Vector3, hi: Vector3, features: { Feature }, budget: { last: number, yield: boolean })
+local function writeRegion(
+	lo: Vector3,
+	hi: Vector3,
+	features: { Feature },
+	ctx: Context,
+	budget: { last: number, yield: boolean }
+)
 	local shell = Caverns.terrain.shell
 	local nearby: { MarginFn } = {}
 	for _, f in features do
@@ -248,7 +310,7 @@ local function writeRegion(lo: Vector3, hi: Vector3, features: { Feature }, budg
 					end
 					local depth = -best
 					if depth > 0 and depth < shell then
-						my[k], oy[k] = materialFor(part, x, y, z), clamp(depth / RES, 0, 1)
+						my[k], oy[k] = materialFor(part, x, y, z, ctx), clamp(depth / RES, 0, 1)
 					else
 						my[k], oy[k] = AIR, 0
 					end
@@ -267,9 +329,49 @@ local function writeRegion(lo: Vector3, hi: Vector3, features: { Feature }, budg
 	end
 end
 
--- Gera a caverna do andar já construído (CavernBuilder). `yield`: cede o thread a cada ~30 ms (o chamador precisa
--- segurar os jogadores, o chão aparece aos poucos). Devolve o que `clear` apaga depois.
-function CavernTerrain.build(built: CavernBuilder.BuiltCavern, seed: number, yield: boolean?): Handle
+-- Enche de água a parte afundada de cada poça de água (só células de ar; a superfície fica em floorY − 0,9).
+local function fillWater(pools: { CavernBuilder.Pool }, floorY: number, s: number)
+	local level = floorY - WATER_BELOW_FLOOR
+	for _, pool in pools do
+		if pool.kind ~= "Water" then
+			continue
+		end
+		local r = pool.radius * 1.35 + 4
+		local p = pool.position
+		local lo = snapLo(Vector3.new(p.X - r, floorY - 8, p.Z - r))
+		local hi = snapHi(Vector3.new(p.X + r, floorY + 2, p.Z + r))
+		local region = Region3.new(lo, hi)
+		local materials, occupancies = Terrain:ReadVoxels(region, RES)
+		local size = materials.Size
+		local only = { pool }
+		for i = 1, size.X do
+			local x = lo.X + (i - 1) * RES + RES / 2
+			for k = 1, size.Z do
+				local z = lo.Z + (k - 1) * RES + RES / 2
+				if poolDepth(only, x, z, s) > 0.3 then
+					for j = 1, size.Y do
+						local bottom = lo.Y + (j - 1) * RES
+						if materials[i][j][k] == AIR and bottom < level then
+							materials[i][j][k] = WATER
+							occupancies[i][j][k] = clamp((level - bottom) / RES, 0, 1)
+						end
+					end
+				end
+			end
+		end
+		Terrain:WriteVoxels(region, RES, materials, occupancies)
+	end
+end
+
+-- Gera a caverna do andar já construído (CavernBuilder), com os materiais do ambiente `env`. `yield`: cede o thread a
+-- cada ~30 ms (o chamador precisa segurar os jogadores, o chão aparece aos poucos). Devolve o que `clear` apaga depois
+-- e o que a decoração usa para achar paredes (`wallHit`).
+function CavernTerrain.build(
+	built: CavernBuilder.BuiltCavern,
+	seed: number,
+	env: Caverns.Environment,
+	yield: boolean?
+): Handle
 	local features: { Feature } = {}
 	for _, gruta in built.grutas do
 		table.insert(features, roomFeature(gruta, seed))
@@ -279,15 +381,101 @@ function CavernTerrain.build(built: CavernBuilder.BuiltCavern, seed: number, yie
 	end
 	local arena = built.arena
 	if arena then
-		table.insert(features, arenaFeature(arena.center, arena.halfX, seed))
+		table.insert(features, arenaFeature(arena.center, arena.halfX, seed, built.arenaPools))
 	end
+	local ctx: Context = { env = env, floorY = built.entrance.center.Y, seed = seed }
 	local budget = { last = os.clock(), yield = yield == true }
 	local regions: { Region3 } = {}
 	for _, f in features do
-		writeRegion(f.lo, f.hi, features, budget)
+		writeRegion(f.lo, f.hi, features, ctx, budget)
 		table.insert(regions, Region3.new(f.lo, f.hi))
 	end
-	return { regions = regions }
+	for _, gruta in built.grutas do
+		if #gruta.pools > 0 then
+			fillWater(gruta.pools, gruta.center.Y, (seed % 997) * 0.173 + gruta.index * 3.1)
+		end
+	end
+	return { regions = regions, features = features }
+end
+
+-- Valor da função de distância da caverna em `p` (> 0 = ar, < 0 = rocha; a superfície fica em FLOOR_SURFACE).
+-- Fora de todas as formas: rocha funda.
+function CavernTerrain.margin(handle: Handle, p: Vector3): number
+	local best = -math.huge
+	for _, f in handle.features do
+		if p.X >= f.lo.X and p.X <= f.hi.X and p.Y >= f.lo.Y and p.Y <= f.hi.Y and p.Z >= f.lo.Z and p.Z <= f.hi.Z then
+			local m = f.margin(p.X, p.Y, p.Z)
+			if m > best then
+				best = m
+			end
+		end
+	end
+	return best
+end
+
+-- "Raio" pela função de distância: de `from` (no ar) na direção `dir` (unitária), até `maxDist`. Devolve o ponto da
+-- superfície da rocha e a normal (para o lado do ar), ou nil se não bateu.
+function CavernTerrain.wallHit(handle: Handle, from: Vector3, dir: Vector3, maxDist: number): (Vector3?, Vector3?)
+	local margin = CavernTerrain.margin
+	local prev = margin(handle, from)
+	if prev <= SURFACE then
+		return nil, nil
+	end
+	local step = 1
+	local t = 0
+	while t < maxDist do
+		t += step
+		local p = from + dir * t
+		local m = margin(handle, p)
+		if m <= SURFACE then
+			local f = (prev - SURFACE) / max(prev - m, 1e-3)
+			local hit = from + dir * (t - step + f * step)
+			local gradient = Vector3.new(
+				margin(handle, hit + Vector3.xAxis) - margin(handle, hit - Vector3.xAxis),
+				margin(handle, hit + Vector3.yAxis) - margin(handle, hit - Vector3.yAxis),
+				margin(handle, hit + Vector3.zAxis) - margin(handle, hit - Vector3.zAxis)
+			)
+			local normal = if gradient.Magnitude > 1e-3 then gradient.Unit else -dir
+			return hit, normal
+		end
+		prev = m
+	end
+	return nil, nil
+end
+
+-- Troca o material das células do CHÃO (as de rocha logo abaixo de `center.Y`) num retângulo: `pick` recebe x, z e o
+-- material atual e devolve o novo (nil = não muda). Grama, crosta de lava em volta das rachaduras.
+function CavernTerrain.paintFloor(
+	center: Vector3,
+	halfX: number,
+	halfZ: number,
+	pick: (x: number, z: number, current: Enum.Material) -> Enum.Material?
+)
+	local lo = snapLo(Vector3.new(center.X - halfX, center.Y - 9, center.Z - halfZ))
+	local hi = snapHi(Vector3.new(center.X + halfX, center.Y + 1, center.Z + halfZ))
+	local region = Region3.new(lo, hi)
+	local materials, occupancies = Terrain:ReadVoxels(region, RES)
+	local size = materials.Size
+	local changed = false
+	for i = 1, size.X do
+		local x = lo.X + (i - 1) * RES + RES / 2
+		for k = 1, size.Z do
+			local z = lo.Z + (k - 1) * RES + RES / 2
+			for j = 1, size.Y do
+				local current = materials[i][j][k]
+				if current ~= AIR and current ~= WATER and occupancies[i][j][k] > 0 then
+					local new = pick(x, z, current)
+					if new and new ~= current then
+						materials[i][j][k] = new
+						changed = true
+					end
+				end
+			end
+		end
+	end
+	if changed then
+		Terrain:WriteVoxels(region, RES, materials, occupancies)
+	end
 end
 
 -- Apaga a caverna do andar (as mesmas regiões que o build escreveu).

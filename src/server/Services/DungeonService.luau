@@ -8,6 +8,7 @@
 -- por servidor). Os participantes vão para a entrada. O que fazer quando todos morrem (vidas, game over) é decidido
 -- pelo RunSessionService.
 
+local Players: Players = game:GetService("Players")
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
@@ -39,6 +40,7 @@ local SPAWN_HEIGHT = 4 -- studs acima do piso
 local PLAYER_SPAWN_SPACING = 4
 local SAFETY_NET_DEPTH = 30 -- studs abaixo do chão do andar: quem passar disso volta para a entrada
 local SAFETY_NET_INTERVAL = 0.25
+local LAVA_TICK = 1 -- s entre dois danos da lava (o dano por segundo vem inteiro, um número por segundo na tela)
 
 type FloorState = {
 	number: number,
@@ -51,6 +53,8 @@ type FloorState = {
 	-- de frente para onde os jogadores nascem (a boca da gruta de entrada); nil = sem giro
 	facing: Vector3?,
 	terrain: CavernTerrain.Handle?, -- caverna em Terrain do andar (apagada quando ele acaba)
+	environment: Caverns.EnvironmentId?, -- ambiente do andar em caverna (o recomeço do andar mantém o mesmo)
+	lava: { CavernBuilder.Pool }?, -- poças de lava que queimam (Poços de Calor e arena do chefão)
 }
 
 -- Destrói o andar: as peças (mobs, chefão, puzzle juntos) e a rocha de Terrain, se houver.
@@ -76,6 +80,7 @@ type Timing = {
 local DungeonService = {}
 
 local seedRng = Random.new() -- só sorteia a seed de cada andar novo
+local forcedEnvironment: Caverns.EnvironmentId? = nil -- teste (DevService): ambiente do próximo andar novo
 local floors: { [RunRegistry.Run]: FloorState } = {}
 local timings: { [RunRegistry.Run]: Timing } = {}
 
@@ -250,13 +255,47 @@ local function buildLabyrinth(
 	return floor, `{#layout.rooms} salas, {deadEnds} becos, {mobCount} mobs`
 end
 
+-- Poças de lava do andar (das grutas e da arena): queimam quem fica em cima. nil = nenhuma.
+local function lavaPools(built: CavernBuilder.BuiltCavern): { CavernBuilder.Pool }?
+	local list: { CavernBuilder.Pool } = table.clone(built.arenaPools)
+	for _, gruta in built.grutas do
+		for _, pool in gruta.pools do
+			if pool.kind == "Lava" then
+				table.insert(list, pool)
+			end
+		end
+	end
+	return if #list > 0 then list else nil
+end
+
+-- Ambiente do andar em caverna: sorteado pela seed na lista do andar, sem repetir o do andar anterior quando dá.
+local function chooseEnvironment(
+	floorNumber: number,
+	floorSeed: number,
+	previous: Caverns.EnvironmentId?
+): Caverns.EnvironmentId
+	local lists = Caverns.environmentsByFloor
+	local list = lists[math.clamp(floorNumber, 1, #lists)]
+	local options: { Caverns.EnvironmentId } = {}
+	for _, id in list do
+		if id ~= previous then
+			table.insert(options, id)
+		end
+	end
+	if #options == 0 then
+		options = list
+	end
+	return options[Random.new(floorSeed + 5):NextInteger(1, #options)]
+end
+
 -- Caverna (Torre 1): grutas em grade; os mobs nascem quando cada gruta acorda (GrutaService). Andar 5 fixo.
 local function buildCavern(
 	run: RunRegistry.Run,
 	tower: Towers.TowerDef,
 	floorNumber: number,
 	floorSeed: number,
-	isBossFloor: boolean
+	isBossFloor: boolean,
+	environment: Caverns.EnvironmentId
 ): (FloorState, string)
 	local built: CavernBuilder.BuiltCavern
 	local summary: string
@@ -272,15 +311,19 @@ local function buildCavern(
 		built = CavernBuilder.build(plan, run.origin, run.folder)
 		summary = `{#plan.grutas} grutas, {plan.pathCount} no caminho\n{CavernGenerator.debugMap(plan)}`
 	end
-	-- rocha de Terrain (paredes irregulares, teto em cúpula) e as formações de rocha
+	-- rocha de Terrain (paredes irregulares, teto em cúpula) no ambiente do andar, e a decoração dele
+	local env = Caverns.environments[environment]
 	local terrain: CavernTerrain.Handle? = nil
+	summary ..= `\n  Ambiente: {env.name}`
 	if Caverns.terrain.enabled then
 		local t0 = os.clock()
-		terrain = CavernTerrain.build(built, floorSeed)
+		CavernDecor.plan(built, env, floorSeed)
+		local handle = CavernTerrain.build(built, floorSeed, env)
+		terrain = handle
 		local t1 = os.clock()
-		local pieces = CavernDecor.place(built, floorSeed)
+		local pieces = CavernDecor.place(built, env, floorSeed, handle)
 		summary ..= string.format(
-			"\n  Terrain em %.0f ms, decoração (%d peças) em %.0f ms",
+			", Terrain em %.0f ms, decoração (%d peças) em %.0f ms",
 			(t1 - t0) * 1000,
 			pieces,
 			(os.clock() - t1) * 1000
@@ -297,6 +340,8 @@ local function buildCavern(
 		entranceHalfZ = entrance.halfZ,
 		facing = if mouth then mouth.outward else nil,
 		terrain = terrain,
+		environment = environment,
+		lava = lavaPools(built),
 	}
 	local arena = built.arena
 	if isBossFloor and arena then
@@ -316,6 +361,9 @@ function DungeonService.startFloor(run: RunRegistry.Run, floorNumber: number, se
 		destroyFloor(previous)
 		floors[run] = nil
 	end
+	-- recomeço do mesmo andar (mesma seed): o mesmo ambiente; andar novo: outro, se der
+	local previousEnvironment: Caverns.EnvironmentId? = if previous then previous.environment else nil
+	local restart = seed ~= nil and previous ~= nil and previous.number == floorNumber
 
 	local floorSeed = seed or seedRng:NextInteger(1, 2 ^ 31 - 2)
 	local isBossFloor = floorNumber >= Dungeon.floorsPerTower
@@ -325,7 +373,15 @@ function DungeonService.startFloor(run: RunRegistry.Run, floorNumber: number, se
 	RunRegistry.setState(run, Keys.RunAttr.IsBossFloor, isBossFloor)
 	local floor, summary
 	if tower.layout == "Cavernas" then
-		floor, summary = buildCavern(run, tower, floorNumber, floorSeed, isBossFloor)
+		local environment: Caverns.EnvironmentId = if restart and previousEnvironment
+			then previousEnvironment
+			else forcedEnvironment or chooseEnvironment(floorNumber, floorSeed, previousEnvironment)
+		if not restart then
+			forcedEnvironment = nil
+		end
+		-- antes do FloorNumber: o cliente troca a luz e o HUD mostra o nome quando o andar muda
+		RunRegistry.setState(run, Keys.RunAttr.CaveEnvironment, environment)
+		floor, summary = buildCavern(run, tower, floorNumber, floorSeed, isBossFloor, environment)
 	else
 		floor, summary = buildLabyrinth(run, tower, floorNumber, floorSeed, isBossFloor)
 	end
@@ -352,6 +408,12 @@ function DungeonService.startFloor(run: RunRegistry.Run, floorNumber: number, se
 			player.Character:PivotTo(entranceCFrame(floor, memberIndex(run, player)))
 		end
 	end
+end
+
+-- Teste (DevService, só no Studio): o próximo andar NOVO em caverna usa este ambiente (uma vez).
+function DungeonService.debugForceEnvironment(environment: Caverns.EnvironmentId)
+	assert(Caverns.environments[environment], `ambiente desconhecido: {environment}`)
+	forcedEnvironment = environment
 end
 
 -- Ponto de nascimento na entrada do andar atual da run para este jogador. nil = a run ainda não tem andar.
@@ -393,6 +455,7 @@ function DungeonService.clear(run: RunRegistry.Run)
 	GrutaService.clear(run)
 	RunRegistry.setState(run, Keys.RunAttr.IsBossFloor, false)
 	RunRegistry.setState(run, Keys.RunAttr.FloorNumber, nil)
+	RunRegistry.setState(run, Keys.RunAttr.CaveEnvironment, nil)
 end
 
 -- Andar atual da run (0 = nenhum).
@@ -444,6 +507,7 @@ local function onPortal(run: RunRegistry.Run)
 end
 
 function DungeonService.init()
+	CavernTerrain.applyColors()
 	PuzzleService.setExitHandler(onCheckpoint)
 	GrutaService.setPortalHandler(onPortal)
 	EnemyService.setWakeSafeZone(isInEntrance)
@@ -452,9 +516,26 @@ end
 -- Rede de segurança: quem atravessa o chão (a rocha de Terrain da caverna é só uma casca, com vazio embaixo; medido:
 -- personagem colocado dentro de um rochedo foi empurrado para baixo e caiu até morrer) volta para a entrada do andar,
 -- sem dano. O andar 1 é criado quando um grupo entra pelo portal (RunSessionService).
+-- Em cima de uma poça de lava que queima? (no chão dela: a raiz do personagem fica ~3 studs acima dos pés)
+local function onLava(pools: { CavernBuilder.Pool }, position: Vector3): boolean
+	for _, pool in pools do
+		local flat = Vector3.new(position.X - pool.position.X, 0, position.Z - pool.position.Z)
+		if flat.Magnitude < pool.radius * Caverns.lavaReach and position.Y < pool.position.Y + 4.5 then
+			return true
+		end
+	end
+	return false
+end
+
+local nextLavaTick: { [Player]: number } = {}
+
 function DungeonService.start()
+	Players.PlayerRemoving:Connect(function(player)
+		nextLavaTick[player] = nil
+	end)
 	while true do
 		task.wait(SAFETY_NET_INTERVAL)
+		local now = os.clock()
 		for run, floor in floors do
 			if not run.active then
 				continue
@@ -462,16 +543,20 @@ function DungeonService.start()
 			for _, player in run.members do
 				local character = player.Character
 				local root = character and character:FindFirstChild("HumanoidRootPart")
-				if
-					character
-					and root
-					and root:IsA("BasePart")
-					and LifeService.isAlive(player)
-					and root.Position.Y < floor.entrance.Y - SAFETY_NET_DEPTH
-				then
+				if not character or not root or not root:IsA("BasePart") or not LifeService.isAlive(player) then
+					continue
+				end
+				if root.Position.Y < floor.entrance.Y - SAFETY_NET_DEPTH then
 					character:PivotTo(entranceCFrame(floor, memberIndex(run, player)))
 					root.AssemblyLinearVelocity = Vector3.zero
 					print(`[Andar] run {run.id}: {player.Name} caiu do andar e voltou para a entrada`)
+					continue
+				end
+				-- lava: o primeiro dano vem ao pisar, depois um por segundo
+				local lava = floor.lava
+				if lava and onLava(lava, root.Position) and now >= (nextLavaTick[player] or 0) then
+					nextLavaTick[player] = now + LAVA_TICK
+					CombatService.environmentDamage(player, Caverns.lavaDamage)
 				end
 			end
 		end

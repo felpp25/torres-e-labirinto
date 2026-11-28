@@ -32,7 +32,10 @@ export type Preset = {
 	colorCorrection: { brightness: number, contrast: number, saturation: number, tintColor: Color3 },
 	sunRays: { enabled: boolean, intensity: number, spread: number },
 	sky: { starCount: number, celestialBodiesShown: boolean },
+	waterColor: Color3, -- cor da água do Terrain (propriedade do Terrain, vale para o mundo inteiro: troca junto)
 }
+
+local WATER_LOBBY = Color3.fromRGB(28, 30, 48) -- a do place (Lago Espelhado do lobby)
 
 -- Caverna fechada: a luz do "céu" (OutdoorAmbient e EnvironmentDiffuse) é bloqueada pelo teto. O Roblox calcula esse
 -- bloqueio aos poucos e só perto da câmera: nos primeiros segundos tudo recebia a luz do céu e depois escurecia em
@@ -67,12 +70,13 @@ local Lobby1: Preset = {
 	sunRays = { enabled = false, intensity = 0.01, spread = 0.1 }, -- caverna fechada, sem sol
 	-- Sem estrelas nem lua: medido em Play, o céu da meia-noite vazava por trás do teto escuro (pontinhos brancos)
 	sky = { starCount = 0, celestialBodiesShown = false },
+	waterColor = WATER_LOBBY,
 }
 
 -- Torre em caverna (Torre 1, Caverna das Profundezas): fechada como o lobby, então a mesma regra (luz de fundo toda
--- no Ambient, sem céu). Ainda sem as luzes de cada ambiente (cristais, lava, musgo: fase dos ambientes do guia);
--- névoa roxa curta dá profundidade às
--- grutas grandes. As Gotas da Fenda (estalactites com cristal roxo e luz, CavernDecor) são as fontes de luz.
+-- no Ambient, sem céu). Névoa curta dá profundidade às grutas grandes; as fontes de luz são as do mundo (Gotas da
+-- Fenda, cristais, lava, Musgo-Lume: CavernDecor). Este é o dos Veios da Fenda (roxo); os outros ambientes mudam só
+-- o tom (`cavernVariant`).
 local Caverna: Preset = {
 	clockTime = 0,
 	brightness = 3,
@@ -99,7 +103,33 @@ local Caverna: Preset = {
 	},
 	sunRays = { enabled = false, intensity = 0.01, spread = 0.1 },
 	sky = { starCount = 0, celestialBodiesShown = false },
+	waterColor = WATER_LOBBY,
 }
+
+-- Mesma caverna com outro tom: luz de fundo, névoa (cor e cor ao longe) e água
+local function cavernVariant(ambient: Color3, fog: Color3, decay: Color3, water: Color3?): Preset
+	local preset = table.clone(Caverna)
+	preset.ambient = ambient
+	preset.atmosphere = table.clone(Caverna.atmosphere)
+	preset.atmosphere.color = fog
+	preset.atmosphere.decay = decay
+	preset.waterColor = water or WATER_LOBBY
+	return preset
+end
+
+-- Galerias de Musgo-Lume: verde-acinzentado (o verde forte vem do musgo que brilha)
+local CavernaMusgo =
+	cavernVariant(Color3.fromRGB(138, 150, 152), Color3.fromRGB(110, 134, 122), Color3.fromRGB(66, 88, 76))
+-- Poços de Calor: quente, névoa avermelhada (a lava faz o laranja)
+local CavernaPocos =
+	cavernVariant(Color3.fromRGB(150, 116, 124), Color3.fromRGB(150, 100, 92), Color3.fromRGB(96, 52, 48))
+-- Cisternas Afogadas: frio, névoa azulada, água ciano-escura
+local CavernaCisternas = cavernVariant(
+	Color3.fromRGB(132, 148, 178),
+	Color3.fromRGB(104, 132, 156),
+	Color3.fromRGB(58, 78, 104),
+	Color3.fromRGB(34, 112, 124)
+)
 
 local Tower: Preset = {
 	clockTime = 14.5,
@@ -121,10 +151,20 @@ local Tower: Preset = {
 	colorCorrection = { brightness = 0, contrast = 0, saturation = 0, tintColor = Color3.new(1, 1, 1) },
 	sunRays = { enabled = true, intensity = 0.01, spread = 0.1 },
 	sky = { starCount = 3000, celestialBodiesShown = true },
+	waterColor = WATER_LOBBY,
+}
+
+-- preset de cada ambiente da caverna (Balance/Caverns > environments); sem ambiente: Caverna
+local byEnvironment: { [string]: Preset } = {
+	MusgoLume = CavernaMusgo,
+	VeiosDaFenda = Caverna,
+	PocosDeCalor = CavernaPocos,
+	CisternasAfogadas = CavernaCisternas,
 }
 
 return table.freeze({
 	Lobby1 = Lobby1,
 	Caverna = Caverna,
 	Tower = Tower,
+	byEnvironment = table.freeze(byEnvironment),
 })

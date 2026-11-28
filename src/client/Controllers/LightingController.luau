@@ -1,6 +1,6 @@
 --!strict
 -- Troca a iluminação conforme o lugar (presets em client/LightingPresets): Lobby 1 fora da run, Torre dentro dela
--- (Attribute InRun do jogador, decidido pelo servidor). Só no cliente: o Lighting vale para o mundo inteiro e jogadores
+-- (Attribute InRun do jogador, decidido pelo servidor); na caverna, o tom do ambiente do andar (CaveEnvironment). Só no cliente: o Lighting vale para o mundo inteiro e jogadores
 -- do mesmo servidor podem estar em lugares diferentes. Os efeitos que faltarem no Lighting são criados aqui.
 
 local Lighting: Lighting = game:GetService("Lighting")
@@ -102,6 +102,8 @@ local function apply(preset: LightingPresets.Preset)
 	local s = sky()
 	s.StarCount = preset.sky.starCount
 	s.CelestialBodiesShown = preset.sky.celestialBodiesShown
+
+	workspace.Terrain.WaterColor = preset.waterColor
 end
 
 local function refresh()
@@ -112,7 +114,17 @@ local function refresh()
 	end
 	local towerId = localPlayer:GetAttribute(Keys.RunAttr.TowerId)
 	local tower = if typeof(towerId) == "number" then Towers.byId[towerId] else nil
-	apply(if tower and tower.layout == "Cavernas" then LightingPresets.Caverna else LightingPresets.Tower)
+	if not tower or tower.layout ~= "Cavernas" then
+		apply(LightingPresets.Tower)
+		return
+	end
+	-- caverna: o tom do ambiente do andar
+	local env = localPlayer:GetAttribute(Keys.RunAttr.CaveEnvironment)
+	apply(
+		if typeof(env) == "string"
+			then LightingPresets.byEnvironment[env] or LightingPresets.Caverna
+			else LightingPresets.Caverna
+	)
 end
 
 function LightingController.init() end
@@ -121,6 +133,7 @@ function LightingController.start()
 	refresh()
 	localPlayer:GetAttributeChangedSignal(Keys.InRunAttr):Connect(refresh)
 	localPlayer:GetAttributeChangedSignal(Keys.RunAttr.TowerId):Connect(refresh)
+	localPlayer:GetAttributeChangedSignal(Keys.RunAttr.CaveEnvironment):Connect(refresh)
 end
 
 return LightingController

@@ -669,12 +669,16 @@ local function onFloorChanged()
 		local towerId = localPlayer:GetAttribute(Keys.RunAttr.TowerId)
 		local tower = if typeof(towerId) == "number" then Towers.byId[towerId] else nil
 		local isCavern = tower ~= nil and tower.layout == "Cavernas"
+		-- o nome do ambiente do andar (Balance/Caverns > environments) abre a dica
+		local envId = localPlayer:GetAttribute(Keys.RunAttr.CaveEnvironment)
+		local env = if typeof(envId) == "string" then (Caverns.environments :: any)[envId] else nil
+		local place = if env then `{env.name}. ` else ""
 		local hint = if isBossFloor and isCavern
 			then "O Último Poço: o chefe espera na arena"
 			elseif isBossFloor then "Último andar: o chefe espera na arena vermelha"
 			elseif
 				isCavern
-			then `Derrote {math.round(Caverns.gateKillShare * 100)}% dos mobs do andar para abrir a passagem da Gruta do Portal`
+			then `{place}Derrote {math.round(Caverns.gateKillShare * 100)}% dos mobs do andar para abrir a passagem da Gruta do Portal`
 			else "Ative as placas na sala azul para abrir a saída"
 		showToast(`ANDAR {floorNumber}`, hint, if isBossFloor then COLORS.health else COLORS.text, 0.32)
 		if isBossFloor then

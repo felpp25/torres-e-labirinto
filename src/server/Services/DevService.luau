@@ -25,6 +25,8 @@
 --   Drops: "SampleDrops"(classId, n) (contagem por peça, sem dar nada), "SampleLoot"("BossRare"|"Mob", sorte, n)
 --   (fração sorteada), "RollBossLoot"(player, sorte) (dá de verdade), "ForceMobDrop"(player) (o próximo mob perto
 --   dá peça), "GoToFloor"(n, player?) (pula a run do jogador, ou a única run ativa, para o andar n), "RejoinRun"(player)
+--   "CaveEnvironment"("MusgoLume" | "VeiosDaFenda" | "PocosDeCalor" | "CisternasAfogadas") (o próximo andar novo
+--   em caverna sai nesse ambiente; use antes do GoToFloor),
 --   (sai e volta à run: devolve se ficou com direito ao boss), "BossEligible"(player)
 --   Runs (várias por servidor): "Runs"() (JSON: runs ativas, andar, vidas, participantes e esperas nos portais) e
 --   "SetAllFriends"(true/false) (todos contam como amigos: os jogadores de teste do Studio não são amigos).
@@ -65,6 +67,7 @@ local EnemyService = require(script.Parent.EnemyService)
 local Mobs = require(game:GetService("ReplicatedStorage").Shared.Balance.Mobs)
 local ProgressionService = require(script.Parent.ProgressionService)
 local RunSessionService = require(script.Parent.RunSessionService)
+local DungeonService = require(script.Parent.DungeonService)
 local TowerService = require(script.Parent.TowerService)
 local StoryService = require(script.Parent.StoryService)
 local MissionService = require(script.Parent.MissionService)
@@ -346,6 +349,11 @@ local COMMANDS: { [string]: Command } = {
 
 	GoToFloor = function(floorNumber: number, player: Player?): boolean
 		return RunSessionService.debugGoToFloor(floorNumber, player)
+	end,
+
+	CaveEnvironment = function(environment: string): string
+		DungeonService.debugForceEnvironment(environment :: any)
+		return environment
 	end,
 
 	SetAllFriends = function(enabled: boolean): boolean

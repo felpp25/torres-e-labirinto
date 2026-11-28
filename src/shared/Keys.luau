@@ -44,6 +44,7 @@ Keys.RunAttr = table.freeze({
 	RunId = "RunId", -- id da run (nil = no lobby); o espectador só segue quem tem o mesmo
 	TowerId = "TowerId", -- torre da run
 	FloorNumber = "FloorNumber",
+	CaveEnvironment = "CaveEnvironment", -- ambiente do andar em caverna (Balance/Caverns > environments); nil = nenhum
 	PlatesActive = "PlatesActive",
 	PlatesTotal = "PlatesTotal",
 	ExitOpen = "ExitOpen",

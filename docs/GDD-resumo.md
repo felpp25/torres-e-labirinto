@@ -138,7 +138,21 @@
     roxa, que são as fontes de luz das grutas até a etapa dos ambientes. Luz da torre: caverna escura como o lobby
     (a Torre 2 continua com a luz de dia). Medido: andar 1 em ~0,25 s, andar 4 em ~0,6 s (o servidor para esse tempo
     na troca de andar). Rede de segurança: quem atravessar o chão volta para a entrada, sem dano.
-  - **Ainda não:** ambientes, segredos (Vereda Oculta e Gruta Esquecida), elite (o Caldeirão não tem malha),
+  - **Ambientes (28/11, etapa 2 da parte gráfica):** cada andar sorteia um ambiente da lista dele, sem repetir o
+    do andar anterior (andares 1-2: Galerias de Musgo-Lume ou Veios da Fenda; 3-4: Poços de Calor ou Cisternas
+    Afogadas; 5: lava); o recomeço do andar mantém o mesmo e o HUD mostra o nome. Cada um tem rocha, chão, luz e
+    peças próprias: Musgo-Lume (rocha esverdeada, musgo, Musgo-Lume que brilha, plantas, esporos, grama com mato em
+    ~3 de cada 4 grutas), Veios (drusas, Cristais Errantes flutuando, veios roxos nas paredes), Poços (rocha
+    avermelhada, muitas rachaduras de lava, poças de lava com vapor), Cisternas (rocha fria, poças de água rasa com
+    luz ciano, musgo e plantas). **Pedidos do designer:** pequenas rachaduras de lava no chão de todos os andares
+    ("perto do manto"), musgo, cristais e um pouco de grama em algumas grutas; **as poças de lava da arena do chefão
+    queimam: 5 de dano por segundo** em quem fica em cima (dano fixo, sem Defesa e sem a esquiva; não carrega a
+    ultimate, para ficar na lava não virar um jeito de encher a barra); depois de jogar uma run inteira, as poças dos
+    Poços de Calor também (as rachaduras continuam só enfeite);
+    **faíscas vermelhas** no ar do andar do chefão e saindo das poças; **pontinhos brancos e roxos flutuando**, poucos,
+    nos outros andares. Os perigos de cada ambiente do guia (faísca dos cristais, gêiseres, correnteza) ficam para
+    uma fase própria; os Cristais Errantes ainda não giram (efeito do cliente).
+  - **Ainda não:** perigos dos ambientes, segredos (Vereda Oculta e Gruta Esquecida), elite (o Caldeirão não tem malha),
     Brasa de Áuren, o Fornax de 35-45 studs com os golpes do guia (hoje 11 studs na arena de 280), a Lasca-Viva como
     mob e o fator exato da recompensa (sai do tempo medido da run nova).
 - Cada andar é um labirinto gerado a partir de salas sorteadas: **8 a 12 salas**, sempre com caminho garantido

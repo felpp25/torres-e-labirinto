@@ -2,7 +2,7 @@
 -- Andares em CAVERNA (Torre 1 nova, Caverna das Profundezas: Guia de Designer, seção 5; GDD > Andares).
 -- Grutas grandes ligadas por bocas e gargantas numa grade de células, sorteada por semente. Os números com "guia" vêm
 -- do Guia; os outros são valores iniciais para o playtest (o guia pede tudo em tabela de configuração).
--- Fase atual: greybox em Parts (sem Terrain): paredes retas na borda de cada gruta.
+-- Rocha de Terrain (CavernTerrain) e decoração por ambiente (CavernDecor); `terrain.enabled = false` volta ao greybox.
 
 export type GrutaKind = "Entrada" | "P" | "M" | "Longa" | "G" | "Portal"
 
@@ -37,7 +37,177 @@ local FLOORS: { FloorRule } = {
 	{ path = { 7, 8 }, branches = { 2, 3 }, weights = { M = 2, Longa = 2, G = 2 } },
 }
 
+-- Ambientes (guia, seção 5 > Ambientes; MVP: dois rasos e dois fundos). Cada andar sorteia um da sua lista
+-- (`environmentsByFloor`), sem repetir o do andar anterior quando dá. Os números "por 10k" são por 10.000 studs² de
+-- chão; "por gruta" é um máximo por gruta. Por enquanto só o visual: os perigos de cada ambiente (faísca dos cristais,
+-- gêiseres, correnteza) entram numa fase própria.
+export type EnvironmentId = "MusgoLume" | "VeiosDaFenda" | "PocosDeCalor" | "CisternasAfogadas"
+
+export type Environment = {
+	name: string, -- no HUD, junto do número do andar
+	-- materiais de Terrain {principal, secundário}: o secundário aparece em manchas (ruído)
+	wall: { Enum.Material },
+	ceiling: { Enum.Material },
+	floor: { Enum.Material },
+	floorSecondary: number, -- quanto do chão é do material secundário (0 a 1, aproximado)
+	mossWalls: number, -- musgo (LeafyGrass) na base das paredes e no teto (0 a 1)
+	grassChance: number, -- chance de uma gruta ter manchas de grama (Grass: o Terrain põe o mato)
+	grassCover: number, -- quanto do chão dessas grutas vira grama (0 a 1, aproximado)
+	rockColor: { Color3 }, -- estalactites, estalagmites e pedras (malhas)
+	gotas: number, -- Gotas da Fenda por 10k (no mínimo 1 por gruta se > 0)
+	gotaColor: Color3,
+	cracks: number, -- rachaduras de lava no chão por 10k
+	crackLights: number, -- quantas rachaduras de cada gruta ganham luz
+	lavaPools: number, -- poças de lava por gruta (máximo)
+	waterPools: number, -- poças de água por gruta (máximo)
+	drusas: number, -- grupos de cristais por 10k (no chão e na base das paredes)
+	drusaLights: number, -- por gruta
+	errantes: number, -- Cristais Errantes flutuando, por gruta
+	veins: number, -- Veios roxos nas paredes, por gruta
+	tufos: number, -- tufos de musgo por 10k
+	brotos: number, -- Musgo-Lume (brotos que brilham) por 10k
+	brotoLights: number, -- por gruta
+	plants: number, -- grupos de plantas (pacote BONES) por 10k
+	-- partículas próprias do ambiente, além dos brilhos brancos e roxos de todos os andares 1 a 4 (o vapor das poças de
+	-- lava não entra aqui: sai de cada poça)
+	particles: "Esporos"?,
+}
+
+local ROCK_LAVENDER = { Color3.fromRGB(215, 208, 232), Color3.fromRGB(190, 182, 210), Color3.fromRGB(228, 222, 240) }
+local PURPLE = Color3.fromRGB(138, 60, 255) -- o roxo das Gotas e das luzes de cristal do lobby
+
+local ENVIRONMENTS: { [EnvironmentId]: Environment } = {
+	-- Raso, de aprender: musgo que brilha, raízes, esporos; verde
+	MusgoLume = {
+		name = "Galerias de Musgo-Lume",
+		wall = { Enum.Material.Limestone, Enum.Material.Rock },
+		ceiling = { Enum.Material.Limestone, Enum.Material.Basalt },
+		floor = { Enum.Material.Ground, Enum.Material.Mud },
+		floorSecondary = 0.3,
+		mossWalls = 0.5,
+		grassChance = 0.75,
+		grassCover = 0.35,
+		rockColor = { Color3.fromRGB(196, 212, 192), Color3.fromRGB(176, 192, 172), Color3.fromRGB(210, 222, 204) },
+		gotas = 0.25,
+		gotaColor = PURPLE,
+		cracks = 0.25,
+		crackLights = 1,
+		lavaPools = 0,
+		waterPools = 0,
+		drusas = 0.25,
+		drusaLights = 0,
+		errantes = 0,
+		veins = 0,
+		tufos = 2.2,
+		brotos = 1.4,
+		brotoLights = 3,
+		plants = 1.6,
+		particles = "Esporos",
+	},
+	-- Raso: veios roxos nas paredes, cristais e Cristais Errantes flutuando; roxo
+	VeiosDaFenda = {
+		name = "Veios da Fenda",
+		wall = { Enum.Material.Rock, Enum.Material.Basalt },
+		ceiling = { Enum.Material.Basalt, Enum.Material.Rock },
+		floor = { Enum.Material.Ground, Enum.Material.Mud },
+		floorSecondary = 0.3,
+		mossWalls = 0,
+		grassChance = 0.3,
+		grassCover = 0.15,
+		rockColor = ROCK_LAVENDER,
+		gotas = 0.7,
+		gotaColor = PURPLE,
+		cracks = 0.35,
+		crackLights = 1,
+		lavaPools = 0,
+		waterPools = 0,
+		drusas = 1.3,
+		drusaLights = 2,
+		errantes = 2,
+		veins = 6,
+		tufos = 0.3,
+		brotos = 0,
+		brotoLights = 0,
+		plants = 0.3,
+		particles = nil,
+	},
+	-- Fundo: rocha avermelhada, lava, vapor; laranja
+	PocosDeCalor = {
+		name = "Poços de Calor",
+		wall = { Enum.Material.Sandstone, Enum.Material.Asphalt },
+		ceiling = { Enum.Material.Asphalt, Enum.Material.Sandstone },
+		floor = { Enum.Material.Ground, Enum.Material.CrackedLava },
+		floorSecondary = 0.12,
+		mossWalls = 0,
+		grassChance = 0,
+		grassCover = 0,
+		rockColor = { Color3.fromRGB(222, 176, 160), Color3.fromRGB(200, 150, 136), Color3.fromRGB(184, 128, 116) },
+		gotas = 0.25,
+		gotaColor = PURPLE,
+		cracks = 1.6,
+		crackLights = 3,
+		lavaPools = 2,
+		waterPools = 0,
+		drusas = 0.15,
+		drusaLights = 0,
+		errantes = 0,
+		veins = 0,
+		tufos = 0,
+		brotos = 0,
+		brotoLights = 0,
+		plants = 0,
+		particles = nil,
+	},
+	-- Fundo: água rasa, rocha fria, musgo e plantas na beira; ciano
+	CisternasAfogadas = {
+		name = "Cisternas Afogadas",
+		wall = { Enum.Material.Salt, Enum.Material.Pavement },
+		ceiling = { Enum.Material.Salt, Enum.Material.Pavement },
+		floor = { Enum.Material.Mud, Enum.Material.Ground },
+		floorSecondary = 0.35,
+		mossWalls = 0.3,
+		grassChance = 0.4,
+		grassCover = 0.15,
+		rockColor = { Color3.fromRGB(184, 200, 216), Color3.fromRGB(164, 180, 198), Color3.fromRGB(200, 214, 226) },
+		gotas = 0.6,
+		gotaColor = Color3.fromRGB(40, 180, 200),
+		cracks = 0.15,
+		crackLights = 1,
+		lavaPools = 0,
+		waterPools = 3,
+		drusas = 0.3,
+		drusaLights = 0,
+		errantes = 0,
+		veins = 0,
+		tufos = 0.8,
+		brotos = 0.3,
+		brotoLights = 1,
+		plants = 0.9,
+		particles = nil,
+	},
+}
+
 local Caverns = {
+	environments = ENVIRONMENTS,
+	-- andar -> ambientes possíveis (guia: andares 1-2 rasos, 3-4 fundos; o 5, O Último Poço, é lava)
+	environmentsByFloor = {
+		{ "MusgoLume", "VeiosDaFenda" },
+		{ "MusgoLume", "VeiosDaFenda" },
+		{ "PocosDeCalor", "CisternasAfogadas" },
+		{ "PocosDeCalor", "CisternasAfogadas" },
+		{ "PocosDeCalor" },
+	} :: { { EnvironmentId } },
+	-- Cores dos materiais de Terrain que só a torre usa (a cor de um material vale para o mundo inteiro; o lobby não usa
+	-- estes). Texturas: variantes Torre1_* no MaterialService (scripts/torre1-materiais.luau).
+	terrainColors = {
+		[Enum.Material.Sandstone] = Color3.fromRGB(214, 150, 128), -- rocha avermelhada dos Poços de Calor
+		[Enum.Material.Salt] = Color3.fromRGB(172, 192, 214), -- rocha fria das Cisternas
+		[Enum.Material.Limestone] = Color3.fromRGB(184, 204, 176), -- rocha esverdeada do Musgo-Lume
+		[Enum.Material.CrackedLava] = Color3.fromRGB(255, 255, 255), -- a textura de lava com as cores dela
+		[Enum.Material.Asphalt] = Color3.fromRGB(128, 92, 86), -- rocha queimada dos Poços (o escuro do vermelho)
+		[Enum.Material.Pavement] = Color3.fromRGB(116, 132, 150), -- rocha funda das Cisternas
+	} :: { [Enum.Material]: Color3 },
+
 	gridSize = 7, -- guia: 7 × 7 células
 	cellSize = 224, -- guia: 224 studs (cabe a Gruta G, de 220)
 	sizes = SIZES,
@@ -53,6 +223,10 @@ local Caverns = {
 	floorThickness = 2,
 
 	-- Andar 5: Antecâmara (a gruta de entrada) + arena do chefão (guia: ~280 de diâmetro)
+	-- As poças de lava queimam (designer, 28/11): dano fixo por segundo em quem fica em cima (sem Defesa). Primeiro as
+	-- da arena; depois da run inteira jogada, as dos Poços de Calor também. As rachaduras do chão são só enfeite.
+	lavaDamage = 5,
+	lavaReach = 0.85, -- fração do raio da poça que queima (a borda da cova é rocha)
 	arenaDiameter = 280,
 	arenaWallSegments = 28, -- a parede redonda vira um polígono de N lados
 	arenaGarganta = 48, -- comprimento da garganta entre a Antecâmara e a arena
@@ -114,8 +288,7 @@ local Caverns = {
 		boulderRadius = { 5, 9 },
 		-- Gotas da Fenda (estalactite com gota de cristal roxo) com luz: as fontes de luz das grutas até a fase dos
 		-- ambientes (guia: a luz vem das fontes do mundo; poucas PointLights, sem sombra, pelo celular)
-		gotas = 0.7, -- P 1, M 2, G 3 (no mínimo 1 por gruta)
-		gotasMax = 3,
+		gotasMax = 3, -- por gruta (a quantidade por 10k é de cada ambiente)
 		arenaGotas = 5,
 		gotaLightRange = 60, -- o máximo do Roblox: com 45 a luz, lá no alto, mal chegava ao chão
 		gotaLightBrightness = 1.8,
@@ -124,6 +297,56 @@ local Caverns = {
 		mouthClearance = 16, -- guia: longe das bocas
 		centerClearance = 18, -- livre no meio de cada gruta
 		portalClearance = 50, -- na Gruta do Portal: o Portal (12) e as placas (a 40)
+
+		-- Peças dos ambientes (malhas do scripts/torre1-ambientes.py em ServerStorage.Torre1Modelos.Ambientes)
+		-- Rachaduras de lava no chão (designer, 28/11: "algo muito perto do manto"): fita Neon + crosta de CrackedLava
+		-- no Terrain em volta. Só visual (sem dano).
+		crackScale = { 0.7, 1.3 },
+		crackColor = Color3.fromRGB(235, 82, 18), -- Neon: cor mais escura que a lava do guia (#FF5A1F estoura no Bloom)
+		crackCrust = 0.55, -- a crosta cobre esta fração da caixa da rachadura
+		lavaLight = Color3.fromRGB(255, 110, 40),
+		crackLightRange = 18,
+		crackLightBrightness = 1.6,
+		lavaPoolRadius = { 5, 7.5 },
+		-- o chão afunda (o Terrain suaviza: com 1,2 a cova saiu com 0,85 e a lava ficou rente ao chão, quase sumida) e a
+		-- lava fica abaixo do chão em volta; a borda da cova esconde as pontas da malha
+		lavaPoolDepth = 2.5,
+		lavaPoolLevel = -0.6,
+		lavaPoolLightRange = 28,
+		lavaPoolLightBrightness = 2,
+		waterPoolRadius = { 9, 16 },
+		waterPoolDepth = 2.2, -- água rasa (a superfície fica rente ao chão)
+		-- a água das Cisternas brilha um pouco (o destaque ciano do guia): sem luz, no escuro, as poças eram só manchas
+		waterLight = Color3.fromRGB(70, 200, 215),
+		waterLightRange = 26,
+		waterLightBrightness = 1.2,
+		-- Cristais (três tons, como o Coração do Abismo: claras e médias Neon, escuras sem brilho)
+		crystalTones = { Color3.fromRGB(100, 78, 232), Color3.fromRGB(78, 36, 200), Color3.fromRGB(58, 26, 130) },
+		drusaScale = { 0.6, 1.3 },
+		drusaLightRange = 30,
+		drusaLightBrightness = 1.4,
+		errantHeight = { 14, 26 }, -- acima do chão
+		errantScale = { 1.0, 1.8 },
+		veinScale = { 0.45, 0.75 },
+		veinHeight = { 6, 22 },
+		-- Musgo
+		mossColor = Color3.fromRGB(70, 108, 58), -- Moss Deep (#2E4A2A) clareado: no escuro da caverna ele sumia
+		tufoScale = { 0.8, 1.7 },
+		brotoScale = { 1.0, 1.9 },
+		brotoGlow = Color3.fromRGB(70, 175, 60), -- Neon do Musgo-Lume (#7BD66A estoura em branco no Bloom)
+		brotoLight = Color3.fromRGB(123, 214, 106), -- #7BD66A
+		brotoLightRange = 22,
+		brotoLightBrightness = 0.9, -- com 1,3 o verde tingia a gruta inteira
+		plantScale = { 1.1, 2.1 }, -- plantas do pacote BONES (com menos de 1 sumiam perto do avatar, medido no lobby)
+		-- Arena do chefão (O Último Poço): lava em volta da luta
+		arenaCracks = 10,
+		arenaLavaPools = 3,
+		-- Partículas no ar (designer, 28/11): poucas, só para o clima. Por segundo, por 10k de chão.
+		particleRate = 3, -- esporos do Musgo-Lume
+		-- (primeira versão: 2,5 brilhos, 6 brasas e 5 por poça, menores: quase invisíveis na captura)
+		motesRate = 4, -- andares 1 a 4: pontinhos brancos e roxos flutuando ("atmosfera fantasiosa")
+		embersRate = 10, -- andar do chefão: faíscas vermelhas subindo
+		embersPerLavaPool = 8, -- e mais faíscas saindo de cada poça de lava da arena
 	},
 }
 

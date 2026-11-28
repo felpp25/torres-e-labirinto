@@ -23,6 +23,9 @@ export type Mouth = {
 -- Rocha, estalagmite ou outro obstáculo no chão (círculo): os mobs não nascem em cima
 export type Obstacle = { position: Vector3, radius: number }
 
+-- Poça (água nas Cisternas, lava nos Poços de Calor): o Terrain afunda o chão num círculo irregular de raio `radius`
+export type Pool = { position: Vector3, radius: number, kind: "Water" | "Lava" }
+
 export type Gruta = {
 	index: number,
 	kind: Caverns.GrutaKind,
@@ -34,6 +37,7 @@ export type Gruta = {
 	mouths: { Mouth },
 	folder: Folder,
 	obstacles: { Obstacle }, -- preenchido pela decoração (CavernDecor)
+	pools: { Pool }, -- planejadas pela decoração antes do Terrain (CavernDecor.plan)
 }
 
 -- Garganta reta entre duas bocas (pontos no chão, na borda de cada retângulo útil)
@@ -46,6 +50,7 @@ export type BuiltCavern = {
 	entrance: Gruta,
 	portal: Gruta?, -- andares 1 a 4
 	arena: RoomBuilder.Arena?, -- andar 5 (centro e raio: halfX)
+	arenaPools: { Pool }, -- poças de lava na borda da arena (CavernDecor.plan)
 	pathCount: number,
 }
 
@@ -163,6 +168,7 @@ local function buildGruta(
 		mouths = mouths,
 		folder = folder,
 		obstacles = {},
+		pools = {},
 	}
 end
 
@@ -247,6 +253,7 @@ function CavernBuilder.build(plan: CavernGenerator.CavernPlan, origin: Vector3, 
 		entrance = entrance,
 		portal = portal,
 		arena = nil,
+		arenaPools = {},
 		pathCount = plan.pathCount,
 	}
 end
@@ -312,6 +319,7 @@ function CavernBuilder.buildBossFloor(floorNumber: number, origin: Vector3, pare
 			halfZ = radius,
 			bossSpawn = center - Vector3.new(0, 0, Caverns.bossSpawnOffset),
 		},
+		arenaPools = {},
 		pathCount = 0,
 	}
 end
