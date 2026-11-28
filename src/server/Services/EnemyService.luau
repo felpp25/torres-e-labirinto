@@ -33,6 +33,7 @@ type Enemy = {
 	root: BasePart,
 	damageMultiplier: number,
 	rewardMultiplier: number, -- XP e Gold (recompensa da torre)
+	xpMultiplier: number, -- só o XP, por cima do rewardMultiplier (Balance/Towers > xpMultiplier)
 	nextAttackAt: number,
 	pathParams: { [string]: any },
 	waypoints: { PathWaypoint },
@@ -277,7 +278,7 @@ local function grantRewards(enemy: Enemy)
 				end
 			end
 			local gold = math.round(rng:NextInteger(enemy.def.goldMin, enemy.def.goldMax) * enemy.rewardMultiplier)
-			local xp = math.round(enemy.def.xp * enemy.rewardMultiplier)
+			local xp = math.round(enemy.def.xp * enemy.rewardMultiplier * enemy.xpMultiplier)
 			ProgressionService.addXp(player, xp)
 			ProgressionService.addGold(player, gold)
 			local payload: Remotes.RewardPayload = { xp = xp, gold = gold, position = position }
@@ -302,16 +303,25 @@ local function onDied(enemy: Enemy)
 	Debris:AddItem(enemy.model, Combat.corpseLifetime)
 end
 
+-- Ajustes opcionais de um mob (padrão: dorme até ver alguém, sem escala extra).
+-- `awake`: já nasce acordado, perseguindo quem estiver no alcance (as grutas da caverna criam os mobs quando o grupo
+-- entra). `damageScale`: só o dano, por cima do statMultiplier. `xpScale`: só o XP, por cima do rewardMultiplier
+-- (Balance/Towers > mobDamageMultiplier e xpMultiplier).
+export type SpawnOptions = {
+	awake: boolean?,
+	damageScale: number?,
+	xpScale: number?,
+}
+
 -- Cria um mob com IA. `statMultiplier` escala vida e dano (dificuldade do andar e da torre); `rewardMultiplier`
--- escala o XP e o Gold (recompensa da torre; padrão 1). `awake`: já nasce acordado, perseguindo quem estiver no
--- alcance (as grutas da caverna criam os mobs quando o grupo entra); sem ele, dorme até ver alguém.
+-- escala o XP e o Gold (recompensa da torre; padrão 1).
 function EnemyService.spawn(
 	def: Types.MobDef,
 	cframe: CFrame,
 	statMultiplier: number,
 	parent: Instance,
 	rewardMultiplier: number?,
-	awake: boolean?
+	options: SpawnOptions?
 ): Model
 	local model = EnemyFactory.create(def, cframe, statMultiplier)
 	model.Parent = parent
@@ -333,8 +343,9 @@ function EnemyService.spawn(
 		def = def,
 		humanoid = humanoid,
 		root = root,
-		damageMultiplier = statMultiplier,
+		damageMultiplier = statMultiplier * (if options and options.damageScale then options.damageScale else 1),
 		rewardMultiplier = rewardMultiplier or 1,
+		xpMultiplier = if options and options.xpScale then options.xpScale else 1,
 		nextAttackAt = 0,
 		pathParams = {
 			AgentRadius = math.max(def.size.X, def.size.Z) / 2 + 0.5,
@@ -345,7 +356,7 @@ function EnemyService.spawn(
 		waypointIndex = 1,
 		nextRepathAt = 0,
 		originalColors = originalColors,
-		aggroed = awake == true,
+		aggroed = options ~= nil and options.awake == true,
 	}
 	humanoid.Died:Connect(function()
 		onDied(enemy)

@@ -21,6 +21,10 @@ export type TowerDef = {
 	statMultiplier: number,
 	-- XP e Gold dos mobs e do chefão; também o preço base de venda das peças desta torre (Balance/Gear).
 	rewardMultiplier: number,
+	-- Só o XP (por cima do rewardMultiplier) e só o dano dos mobs comuns (por cima do statMultiplier): ajustes de uma
+	-- torre sem mexer no Gold, no preço das peças nem na vida.
+	xpMultiplier: number,
+	mobDamageMultiplier: number,
 	bossId: string, -- Balance/Bosses
 	mobPool: { string }, -- Balance/Mobs: linha de frente, sorteados nas salas de combate
 	-- Mob de apoio (ex.: o Arremessador): `supportShare` dos mobs do andar, no máximo 1 por sala e só em sala com mais
@@ -38,6 +42,11 @@ local TOWER_1: TowerDef = {
 	layout = "Cavernas", -- Caverna das Profundezas (decisão do designer, 28/11/2026)
 	statMultiplier = 1,
 	rewardMultiplier = 1,
+	-- Playtest da torre nova (designer, 28/11/2026): a 1ª run solo levava do nível 1 ao 10 (2.300 XP em 14 min). Com
+	-- 1/4 do XP (mob 2, Fornax 375) ela termina no nível 6 (575 XP; grupo de 4: nível 7) e o 10 vem em ~4 runs (~1 h).
+	xpMultiplier = 0.25,
+	-- Fácil demais no playtest (nenhuma morte, nenhuma poção): Brutamontes 12 -> 18 de dano no andar 1 (26 no 4)
+	mobDamageMultiplier = 1.5,
 	bossId = "TowerGuardian",
 	mobPool = { "Brute" },
 	supportMob = nil,
@@ -56,6 +65,8 @@ local TOWER_2: TowerDef = {
 	-- por run solo.
 	statMultiplier = 2.25,
 	rewardMultiplier = 2,
+	xpMultiplier = 1, -- a Torre 2 fica como está até ser jogada com a torre nova (designer, 28/11/2026)
+	mobDamageMultiplier = 1,
 	bossId = "Geomancer", -- Kokuryū (o id é o do antigo Geomante das Rochas)
 	mobPool = { "Brute" },
 	-- 1 a cada 3 mobs (decisão do designer): andares 1-2 (2 por sala) ~2 em cada 3 salas; andares 3-4, 1 por sala.
@@ -72,7 +83,10 @@ for index, def in LIST do
 	if def.requiresAccess then
 		def.keyName = `Chave {def.gearMark}`
 	end
-	assert(def.statMultiplier > 0 and def.rewardMultiplier > 0, `Towers: multiplicadores inválidos na torre {def.id}`)
+	assert(
+		def.statMultiplier > 0 and def.rewardMultiplier > 0 and def.xpMultiplier > 0 and def.mobDamageMultiplier > 0,
+		`Towers: multiplicadores inválidos na torre {def.id}`
+	)
 	assert(#def.mobPool > 0, `Towers: a torre {def.id} não tem mobs`)
 	assert(def.supportShare >= 0 and def.supportShare < 1, `Towers: supportShare inválido na torre {def.id}`)
 	assert(

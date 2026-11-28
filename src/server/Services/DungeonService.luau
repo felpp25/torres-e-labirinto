@@ -47,10 +47,41 @@ type FloorState = {
 	facing: Vector3?,
 }
 
+-- Cronômetro da run (console): quanto tempo cada andar levou (do começo dele até a passagem, wipes incluídos) e a
+-- run inteira. Serve para medir a duração real da torre (GDD > Andares: o fator da recompensa sai desse tempo).
+type Timing = {
+	runStart: number,
+	floorStart: number,
+	floorNumber: number,
+	wipes: number,
+	lines: { string }, -- um resumo por andar concluído
+	done: boolean,
+}
+
 local DungeonService = {}
 
 local seedRng = Random.new() -- só sorteia a seed de cada andar novo
 local floors: { [RunRegistry.Run]: FloorState } = {}
+local timings: { [RunRegistry.Run]: Timing } = {}
+
+local function clockText(seconds: number): string
+	local total = math.floor(seconds + 0.5)
+	return string.format("%d:%02d", total // 60, total % 60)
+end
+
+-- Fecha o andar atual no cronômetro (passou de andar ou a run acabou).
+local function closeFloorTiming(run: RunRegistry.Run, outcome: string)
+	local timing = timings[run]
+	if not timing or timing.done or timing.floorNumber == 0 then
+		return
+	end
+	local now = os.clock()
+	local wipes = if timing.wipes > 0 then `, {timing.wipes} wipe(s)` else ""
+	local line = `andar {timing.floorNumber}: {clockText(now - timing.floorStart)} ({outcome}{wipes})`
+	table.insert(timing.lines, line)
+	print(`[Tempo] run {run.id}: {line}; run até agora {clockText(now - timing.runStart)}`)
+	timing.floorNumber = 0
+end
 
 -- Ponto de nascimento na entrada, com um pequeno espaçamento por jogador para não nascerem uns dentro dos outros.
 local function entranceCFrame(floor: FloorState, index: number): CFrame
@@ -130,7 +161,10 @@ local function spawnMobs(
 			assert(def, `mob desconhecido na {tower.displayName}: {mobId}`)
 			local offset = Vector3.new(rng:NextNumber(-spread, spread), SPAWN_HEIGHT, rng:NextNumber(-spread, spread))
 			local model =
-				EnemyService.spawn(def, CFrame.new(center + offset), multiplier, mobsFolder, tower.rewardMultiplier)
+				EnemyService.spawn(def, CFrame.new(center + offset), multiplier, mobsFolder, tower.rewardMultiplier, {
+					damageScale = tower.mobDamageMultiplier,
+					xpScale = tower.xpMultiplier,
+				})
 			model:SetAttribute("Room", index) -- diagnóstico (DevService): de que sala é o mob
 			total += 1
 		end
@@ -143,7 +177,16 @@ end
 local function spawnBoss(run: RunRegistry.Run, tower: Towers.TowerDef, arena: RoomBuilder.Arena, folder: Folder)
 	local bossDef = Bosses.byId[tower.bossId]
 	assert(bossDef, `boss desconhecido na {tower.displayName}: {tower.bossId}`)
-	BossService.spawn(run, bossDef, arena, arena.center.Y, folder, tower.statMultiplier, tower.rewardMultiplier)
+	BossService.spawn(
+		run,
+		bossDef,
+		arena,
+		arena.center.Y,
+		folder,
+		tower.statMultiplier,
+		tower.rewardMultiplier,
+		tower.xpMultiplier
+	)
 end
 
 -- Labirinto (Torre 2): salas pequenas, mobs dormindo nas salas e o puzzle de placas na sala final.
@@ -257,6 +300,18 @@ function DungeonService.startFloor(run: RunRegistry.Run, floorNumber: number, se
 	end
 	floors[run] = floor
 	RunRegistry.setState(run, Keys.RunAttr.FloorNumber, floorNumber)
+	local timing = timings[run]
+	if not timing then
+		timing = { runStart = os.clock(), floorStart = 0, floorNumber = 0, wipes = 0, lines = {}, done = false }
+		timings[run] = timing
+	end
+	if seed and timing.floorNumber == floorNumber then
+		timing.wipes += 1 -- recomeço do mesmo andar: o relógio dele continua
+	else
+		timing.floorStart = os.clock()
+		timing.floorNumber = floorNumber
+		timing.wipes = 0
+	end
 	local action = if seed then "recomeçado" else "gerado"
 	print(`[Andar] run {run.id}: andar {floorNumber} {action} (seed {floorSeed}, {summary})`)
 
@@ -277,8 +332,26 @@ function DungeonService.entranceCFrameFor(run: RunRegistry.Run, player: Player):
 	return entranceCFrame(floor, memberIndex(run, player))
 end
 
+-- Fim da run no cronômetro: fecha o andar atual e imprime o resumo (uma vez só; a vitória chama na hora em que o
+-- chefão cai, antes da volta ao lobby). `outcome`: "torre concluída", "game over", "todos saíram"...
+function DungeonService.finishTiming(run: RunRegistry.Run, outcome: string)
+	local timing = timings[run]
+	if not timing or timing.done then
+		return
+	end
+	closeFloorTiming(run, outcome)
+	timing.done = true
+	print(
+		`[Tempo] run {run.id} ({outcome}): total {clockText(os.clock() - timing.runStart)}\n  {table.concat(
+			timing.lines,
+			"\n  "
+		)}`
+	)
+end
+
 -- Fim da run: destrói o andar (mobs, boss e puzzle junto) e limpa o estado que o HUD lê.
 function DungeonService.clear(run: RunRegistry.Run)
+	timings[run] = nil
 	local floor = floors[run]
 	if floor then
 		floor.folder:Destroy()
@@ -300,6 +373,7 @@ end
 -- Vai para o andar `floorNumber` (novo): os mortos do grupo renascem na entrada e todos ficam com vida, mana e
 -- stamina cheias. Usado no checkpoint.
 function DungeonService.advanceTo(run: RunRegistry.Run, floorNumber: number)
+	closeFloorTiming(run, "concluído")
 	DungeonService.startFloor(run, floorNumber)
 	LifeService.reviveDead(run.members) -- nascem pelo spawn provider: entrada do andar novo
 	for _, member in run.members do

@@ -41,6 +41,7 @@ type Boss = {
 	def: Types.BossDef,
 	statMultiplier: number, -- força da torre: vida (já aplicada no modelo) e dano dos ataques
 	rewardMultiplier: number, -- recompensa da torre: XP e Gold
+	xpMultiplier: number, -- só o XP, por cima do rewardMultiplier (Balance/Towers > xpMultiplier)
 	model: Model,
 	humanoid: Humanoid,
 	root: BasePart,
@@ -328,7 +329,7 @@ local function onDied(boss: Boss)
 	publishHealth(run, nil)
 	local position = boss.root.Position
 	-- O boss dá o grosso da recompensa da torre: para cada participante com direito (vivo ou espectando).
-	local xp = math.round(boss.def.xp * boss.rewardMultiplier)
+	local xp = math.round(boss.def.xp * boss.rewardMultiplier * boss.xpMultiplier)
 	local gold = math.round(boss.def.gold * boss.rewardMultiplier)
 	for _, player in RunRegistry.members(run) do
 		if rewardFilter(run, player) then
@@ -356,7 +357,8 @@ local function onDied(boss: Boss)
 end
 
 -- Cria o boss na arena da run. A vida escala com o nº de participantes da run (coop) e com a força da torre
--- (`statMultiplier`, que também vale para o dano dos ataques); `rewardMultiplier` escala o XP e o Gold.
+-- (`statMultiplier`, que também vale para o dano dos ataques); `rewardMultiplier` escala o XP e o Gold e
+-- `xpMultiplier`, só o XP.
 function BossService.spawn(
 	run: RunRegistry.Run,
 	def: Types.BossDef,
@@ -364,7 +366,8 @@ function BossService.spawn(
 	groundY: number,
 	parent: Instance,
 	statMultiplier: number,
-	rewardMultiplier: number
+	rewardMultiplier: number,
+	xpMultiplier: number
 )
 	local extraPlayers = math.max(#run.members - 1, 0)
 	local healthMultiplier = (1 + def.healthPerExtraPlayer * extraPlayers) * statMultiplier
@@ -392,6 +395,7 @@ function BossService.spawn(
 		def = def,
 		statMultiplier = statMultiplier,
 		rewardMultiplier = rewardMultiplier,
+		xpMultiplier = xpMultiplier,
 		model = model,
 		humanoid = humanoid,
 		root = root,

@@ -168,6 +168,7 @@ local function endRun(run: RunRegistry.Run, reason: string)
 		return
 	end
 	print(`[Run] run {run.id} terminou ({reason}): o grupo volta ao lobby`)
+	DungeonService.finishTiming(run, reason) -- resumo do tempo no console (na vitória já saiu antes)
 	local members = RunRegistry.members(run)
 	for _, player in members do
 		RunRegistry.removeMember(run, player)
@@ -365,6 +366,7 @@ local function onTowerCompleted(run: RunRegistry.Run, position: Vector3)
 		return
 	end
 	ending[run] = true
+	DungeonService.finishTiming(run, "torre concluída") -- o tempo para na queda do chefão, não na volta ao lobby
 	RunRegistry.bumpCounter(run, Keys.RunAttr.TowersCompleted)
 	-- Antes do save: o item entra no save imediato abaixo. (Erros ficam dentro de safeLoot.)
 	local ok, err = pcall(function(): string?

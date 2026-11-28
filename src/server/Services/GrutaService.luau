@@ -212,7 +212,11 @@ local function wake(floor: FloorState, state: GrutaState)
 		assert(def, `mob desconhecido na {tower.displayName}: {mobId}`)
 		local position = spawnPoint(gruta, rng) + Vector3.new(0, SPAWN_HEIGHT, 0)
 		local model =
-			EnemyService.spawn(def, CFrame.new(position), multiplier, floor.mobsFolder, tower.rewardMultiplier, true)
+			EnemyService.spawn(def, CFrame.new(position), multiplier, floor.mobsFolder, tower.rewardMultiplier, {
+				awake = true,
+				damageScale = tower.mobDamageMultiplier,
+				xpScale = tower.xpMultiplier,
+			})
 		model:SetAttribute("Room", gruta.index) -- diagnóstico (DevService): de que gruta é o mob
 		state.alive += 1
 		local humanoid = model:FindFirstChildOfClass("Humanoid")
