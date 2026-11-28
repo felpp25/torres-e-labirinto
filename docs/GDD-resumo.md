@@ -364,6 +364,16 @@ Cada classe primária evolui para uma classe avançada (detalhes de habilidades 
     designer): extraia a gema antes. Gemas e Removedores sobrando também são vendidos aqui, **a 10% do preço** (ver
     "Gemas").
   - **Gemas** (aba Gemas): gema Nv1 de cada um dos 6 atributos (1.000 Gold) e o Removedor Nv1 (100 Gold).
+  - **Bússola** (aba Comprar; decisão do designer, 28/11, depois de se perder numa run): **500 Gold, compra única e
+    permanente da conta** (vale para todos os personagens; ~1,1 a 1,25 torre completa, que rende ~400 a 450 Gold).
+    Só na caverna da Torre 1 (a Torre 2 decide quando ganhar o visual novo): uma **faixa de direções no alto da tela**
+    (N, NE, L, SE, S, SO, O, NO, deslizando com a câmera) com um marcador ◆ na direção da **próxima boca do caminho
+    até o Portal da Dobra** (o jogo calcula o caminho pelas bocas, não em linha reta através da rocha; numa garganta,
+    a ponta da frente; no andar 5, até a arena) e "Portal · N grutas" embaixo; fora da faixa, o marcador fica na
+    ponta com uma setinha. Não mostra segredos nem ramos e não abre a passagem (os 80% de mobs continuam). Liga e
+    desliga com **B** (Select no controle; tocar na faixa no celular). Opções descartadas: seta em linha reta
+    (atravessa paredes e confunde), trilha de luz no chão (mais chamativa), consumível por run (500 por run custaria
+    a run inteira), mostrador redondo com seta (o designer achou feio), seta 3D sobre o personagem (atrapalha a luta).
 - **Forja** (bigorna no lobby, atrás da loja): fortalecimento e gemas (ver "Equipamentos > Forja").
 - *Futuro:* escolha de torre e de personagem no lobby; mais itens de gameplay (lista em definição pelo designer).
 - **Lobby 1 — Abismo de Áuren** (em construção; design em `lobby1-claude-code/`, plano por fases em

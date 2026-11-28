@@ -297,6 +297,8 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
   - Formato **v8**: história e missões da conta (`chapters`, `chaptersSeen`, `missions` com chave texto, ex.:
     `{"CrystalPath": {"step": 3, "count": 1, "done": false}}`). O `PlayerData_Studio` já está em v8: commits
     anteriores (v7) recusam carregar e jogam "sem salvar", sem apagar nada.
+  - Formato **v9**: ferramentas da conta (`tools`, lista de ids texto, ex.: `["Compass"]`; ids desconhecidos ficam). O
+    `PlayerData_Studio` já está em v9 (28/11): commits anteriores (v8) recusam carregar.
   - **Todo campo novo salvo aumenta `PlayerSchema.VERSION`** (mesmo opcional), e também todo valor novo num campo
     validado (ex.: raridade "Epic"). O servidor que acha dados de versão maior recusa carregar (joga "sem salvar")
     em vez de apagar o que não conhece.
@@ -318,6 +320,8 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
   Mobs: `"SpawnMob"(player, "Thrower", distância?, força?)` (mob real com IA à frente do jogador, em `workspace.DevMobs`;
   testar ataques no lobby sem entrar na torre). Os mobs do andar têm os Attributes `MobId` e `Room` (sala): contar por
   tipo e por sala direto no workspace (o chefão tem `MobId` sem `Room`).
+  Bússola: `"SetTool"(player, "Compass", true/false)` (sem custo; a compra real é o Remote `BuyTool` perto do balcão;
+  para onde ela aponta: Attributes `CompassTarget`/`CompassSteps` do jogador, calculados em `Dungeon/CavernPath`).
   Runs: `"Runs"()` (JSON das runs e das esperas nos portais) e `"SetAllFriends"(true)` (todos contam como amigos,
   para testar "amigo entra no meio da run": os jogadores de teste do Studio não são amigos).
   Torres (TowerService): `"UnlockTower"(player, 2)` (acesso real, salva e avisa), `"LockTower"(player, 2)`,

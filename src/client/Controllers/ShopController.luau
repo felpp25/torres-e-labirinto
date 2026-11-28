@@ -1,10 +1,10 @@
 --!strict
 -- Painel da loja (GDD > Lobby e loja). Abre ao acionar o prompt "Loja" do balcão do lobby
 -- (tecla F / direcional para cima no controle / toque no celular) e fecha sozinho ao se afastar.
--- Abas: Comprar (poções e reset de atributos), Vender (peças de equipamento do baú, gemas e Removedores; as peças
+-- Abas: Comprar (poções, ferramentas de compra única como a Bússola, e reset de atributos), Vender (peças de equipamento do baú, gemas e Removedores; as peças
 -- equipadas e as com gema não aparecem: decisões do designer; a fortalecida vale o preço base + parte das tentativas)
 -- e Gemas (gema Nv1 de cada atributo e Removedor; ficam no baú).
--- O cliente só PEDE (BuyItem / ResetAttributes / SellGear / BuyGem / BuyRemover / SellGem / SellRemover); o servidor
+-- O cliente só PEDE (BuyItem / BuyTool / ResetAttributes / SellGear / BuyGem / BuyRemover / SellGem / SellRemover); o servidor
 -- valida e responde por ShopResult.
 
 local Players: Players = game:GetService("Players")
@@ -37,7 +37,9 @@ local SELL_ROW_HEIGHT = 46
 local GEM_ROW_HEIGHT = 46
 local PANEL_WIDTH = 460
 local HEADER_HEIGHT = 52
-local PANEL_HEIGHT = HEADER_HEIGHT + #Shop.order * ROW_HEIGHT + ROW_HEIGHT + 40
+-- linhas da aba Comprar: poções, ferramentas (compra única) e o reset de atributos
+local BUY_ROWS = #Shop.order + #Shop.toolOrder + 1
+local PANEL_HEIGHT = HEADER_HEIGHT + BUY_ROWS * ROW_HEIGHT + 40
 
 local COLORS = {
 	panel = Color3.fromRGB(20, 20, 28),
@@ -66,6 +68,7 @@ local goldLabel: TextLabel? = nil
 local messageLabel: TextLabel? = nil
 local resetButton: TextButton? = nil
 local rows: { [string]: ItemRow } = {}
+local toolRows: { [string]: ItemRow } = {}
 local resetConfirmUntil = 0
 local tabButtons: { [string]: TextButton } = {}
 local pages: { [string]: Frame } = {}
@@ -144,6 +147,13 @@ local function refresh()
 		row.owned.Text = `Você tem {owned}/{def.maxOwned}`
 		local canBuy = gold >= def.price and owned < def.maxOwned
 		row.buy.BackgroundColor3 = if canBuy then COLORS.buy else COLORS.disabled
+	end
+	for toolId, row in toolRows do
+		local def = Shop.tools[toolId]
+		local owned = localPlayer:GetAttribute(Keys.toolAttr(toolId)) == true
+		row.owned.Text = if owned then "Você já tem (vale para sempre)" else "Compra única: vale para a conta"
+		row.buy.Text = if owned then "Comprado" else "Comprar"
+		row.buy.BackgroundColor3 = if not owned and gold >= def.price then COLORS.buy else COLORS.disabled
 	end
 	if resetButton then
 		local confirming = os.clock() < resetConfirmUntil
@@ -337,7 +347,23 @@ local function buildBuyPage(page: Frame)
 		rows[itemId] = { owned = owned, buy = buy }
 	end
 
-	local resetRow = makeRow(#Shop.order + 1, "Resetar atributos", "Devolve todos os pontos para redistribuir")
+	for index, toolId in Shop.toolOrder do
+		local def = Shop.tools[toolId]
+		local row = makeRow(#Shop.order + index, `{def.displayName}  ·  {def.price} Gold`, def.description)
+		row.Name = `Row_{toolId}`
+		local owned = makeText(row, "", UDim2.fromOffset(220, 14), UDim2.fromOffset(10, 39), 11)
+		owned.TextColor3 = COLORS.dim
+		local buy = makeButton(row, "Comprar", UDim2.fromOffset(100, 34), UDim2.new(1, -110, 0, 11), COLORS.buy)
+		buy.Name = "Buy"
+		buy.Activated:Connect(function()
+			if localPlayer:GetAttribute(Keys.toolAttr(toolId)) ~= true then
+				Remotes.get("BuyTool"):FireServer(toolId)
+			end
+		end)
+		toolRows[toolId] = { owned = owned, buy = buy }
+	end
+
+	local resetRow = makeRow(BUY_ROWS, "Resetar atributos", "Devolve todos os pontos para redistribuir")
 	resetRow.Name = "Row_Reset"
 	local reset = makeButton(resetRow, "", UDim2.fromOffset(120, 34), UDim2.new(1, -130, 0, 11), COLORS.danger)
 	reset.Name = "Reset"
@@ -559,7 +585,7 @@ local function build()
 		frame,
 		"",
 		UDim2.new(1, -28, 0, 22),
-		UDim2.fromOffset(14, HEADER_HEIGHT + (#Shop.order + 1) * ROW_HEIGHT + 6),
+		UDim2.fromOffset(14, HEADER_HEIGHT + BUY_ROWS * ROW_HEIGHT + 6),
 		14
 	)
 	message.Name = "Message"
@@ -600,7 +626,8 @@ function ShopController.start()
 	end)
 	Remotes.get("ShopResult").OnClientEvent:Connect(onShopResult)
 	localPlayer.AttributeChanged:Connect(function(name: string)
-		if name == Keys.PlayerAttr.Gold or name == Keys.PlayerAttr.Level or string.sub(name, 1, 5) == "Item_" then
+		local prefix = string.sub(name, 1, 5)
+		if name == Keys.PlayerAttr.Gold or name == Keys.PlayerAttr.Level or prefix == "Item_" or prefix == "Tool_" then
 			refresh()
 		end
 	end)

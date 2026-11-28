@@ -1,8 +1,8 @@
 --!strict
 -- Loja do lobby (GDD > Lobby e loja): compra de itens, reset de atributos, venda de equipamento, gemas Nv1 e
 -- Removedores (GDD > Gemas) e venda das gemas e Removedores que sobram.
--- O cliente só PEDE (BuyItem / ResetAttributes / SellGear / BuyGem / BuyRemover / SellGem / SellRemover). Tudo é
--- validado aqui: o item
+-- O cliente só PEDE (BuyItem / BuyTool / ResetAttributes / SellGear / BuyGem / BuyRemover / SellGem /
+-- SellRemover). Tudo é validado aqui: o item
 -- existe, o jogador está perto do balcão, tem Gold suficiente e não passou do limite do item. Na venda e nas gemas,
 -- a distância e o anti-spam são conferidos aqui e o resto (peça da conta, baú, Gold) no GearService/GemService.
 -- A resposta volta pelo Remote ShopResult.
@@ -21,6 +21,7 @@ local GearService = require(script.Parent.GearService)
 local GemService = require(script.Parent.GemService)
 local LobbyService = require(script.Parent.LobbyService)
 local ProgressionService = require(script.Parent.ProgressionService)
+local ToolService = require(script.Parent.ToolService)
 
 local REQUEST_COOLDOWN = 0.15 -- s entre vendas/compras de gema do mesmo jogador (anti-spam; técnico)
 
@@ -66,6 +67,18 @@ local function onBuyItem(player: Player, itemId: unknown)
 	ProgressionService.addItem(player, itemId, 1)
 	reply(player, true, `Comprou {def.displayName}`)
 	print(`[Loja] {player.Name} comprou {itemId} por {def.price} Gold`)
+end
+
+-- Ferramenta (compra única da conta: Bússola). As regras ficam no ToolService.
+local function onBuyTool(player: Player, toolId: unknown)
+	if typeof(toolId) ~= "string" or not Shop.tools[toolId] or not allowRequest(player) then
+		return
+	end
+	if not LobbyService.isNearShop(player) then
+		reply(player, false, "Chegue mais perto da loja")
+		return
+	end
+	reply(player, ToolService.tryBuy(player, toolId))
 end
 
 -- Preço do reset de atributos para o nível atual do personagem.
@@ -165,6 +178,7 @@ end
 
 function ShopService.init()
 	Remotes.get("BuyItem").OnServerEvent:Connect(onBuyItem)
+	Remotes.get("BuyTool").OnServerEvent:Connect(onBuyTool)
 	Remotes.get("ResetAttributes").OnServerEvent:Connect(onResetAttributes)
 	Remotes.get("SellGear").OnServerEvent:Connect(onSellGear)
 	Remotes.get("BuyGem").OnServerEvent:Connect(onBuyGem)

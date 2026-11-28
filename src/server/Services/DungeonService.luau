@@ -26,6 +26,7 @@ local CavernGenerator = require(script.Parent.Parent.Dungeon.CavernGenerator)
 local CavernBuilder = require(script.Parent.Parent.Dungeon.CavernBuilder)
 local CavernTerrain = require(script.Parent.Parent.Dungeon.CavernTerrain)
 local CavernDecor = require(script.Parent.Parent.Dungeon.CavernDecor)
+local CavernPath = require(script.Parent.Parent.Dungeon.CavernPath)
 local Caverns = require(Shared.Balance.Caverns)
 local RunRegistry = require(script.Parent.Parent.Runs.RunRegistry)
 local CombatService = require(script.Parent.CombatService)
@@ -35,6 +36,7 @@ local ProgressionService = require(script.Parent.ProgressionService)
 local PuzzleService = require(script.Parent.PuzzleService)
 local GrutaService = require(script.Parent.GrutaService)
 local BossService = require(script.Parent.BossService)
+local ToolService = require(script.Parent.ToolService)
 
 local SPAWN_HEIGHT = 4 -- studs acima do piso
 local PLAYER_SPAWN_SPACING = 4
@@ -55,7 +57,15 @@ type FloorState = {
 	terrain: CavernTerrain.Handle?, -- caverna em Terrain do andar (apagada quando ele acaba)
 	environment: Caverns.EnvironmentId?, -- ambiente do andar em caverna (o recomeço do andar mantém o mesmo)
 	lava: { CavernBuilder.Pool }?, -- poças de lava que queimam (Poços de Calor e arena do chefão)
+	guide: CavernPath.Guide?, -- caminho da Bússola (andar em caverna)
 }
+
+-- Bússola (Balance/Shop > tools): só para quem comprou. Attributes do jogador; nil = nada a mostrar.
+local function setCompass(player: Player, target: Vector3?, steps: number?, goal: string?)
+	player:SetAttribute(Keys.CompassTargetAttr, target)
+	player:SetAttribute(Keys.CompassStepsAttr, steps)
+	player:SetAttribute(Keys.CompassGoalAttr, goal)
+end
 
 -- Destrói o andar: as peças (mobs, chefão, puzzle juntos) e a rocha de Terrain, se houver.
 local function destroyFloor(floor: FloorState)
@@ -342,6 +352,7 @@ local function buildCavern(
 		terrain = terrain,
 		environment = environment,
 		lava = lavaPools(built),
+		guide = CavernPath.build(built),
 	}
 	local arena = built.arena
 	if isBossFloor and arena then
@@ -456,6 +467,9 @@ function DungeonService.clear(run: RunRegistry.Run)
 	RunRegistry.setState(run, Keys.RunAttr.IsBossFloor, false)
 	RunRegistry.setState(run, Keys.RunAttr.FloorNumber, nil)
 	RunRegistry.setState(run, Keys.RunAttr.CaveEnvironment, nil)
+	for _, player in run.members do
+		setCompass(player, nil, nil, nil)
+	end
 end
 
 -- Andar atual da run (0 = nenhum).
@@ -529,6 +543,15 @@ end
 
 local nextLavaTick: { [Player]: number } = {}
 
+local function updateCompass(player: Player, floor: FloorState, position: Vector3)
+	local guide = floor.guide
+	if guide and ToolService.has(player, "Compass") then
+		setCompass(player, CavernPath.guide(guide, position))
+	elseif player:GetAttribute(Keys.CompassTargetAttr) ~= nil then
+		setCompass(player, nil, nil, nil)
+	end
+end
+
 function DungeonService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		nextLavaTick[player] = nil
@@ -552,6 +575,7 @@ function DungeonService.start()
 					print(`[Andar] run {run.id}: {player.Name} caiu do andar e voltou para a entrada`)
 					continue
 				end
+				updateCompass(player, floor, root.Position)
 				-- lava: o primeiro dano vem ao pisar, depois um por segundo
 				local lava = floor.lava
 				if lava and onLava(lava, root.Position) and now >= (nextLavaTick[player] or 0) then

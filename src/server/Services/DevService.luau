@@ -26,7 +26,8 @@
 --   (fração sorteada), "RollBossLoot"(player, sorte) (dá de verdade), "ForceMobDrop"(player) (o próximo mob perto
 --   dá peça), "GoToFloor"(n, player?) (pula a run do jogador, ou a única run ativa, para o andar n), "RejoinRun"(player)
 --   "CaveEnvironment"("MusgoLume" | "VeiosDaFenda" | "PocosDeCalor" | "CisternasAfogadas") (o próximo andar novo
---   em caverna sai nesse ambiente; use antes do GoToFloor),
+--   em caverna sai nesse ambiente; use antes do GoToFloor), "SetTool"(player, "Compass", true/false) (dá ou tira
+--   a ferramenta sem custo; a compra real é pela loja),
 --   (sai e volta à run: devolve se ficou com direito ao boss), "BossEligible"(player)
 --   Runs (várias por servidor): "Runs"() (JSON: runs ativas, andar, vidas, participantes e esperas nos portais) e
 --   "SetAllFriends"(true/false) (todos contam como amigos: os jogadores de teste do Studio não são amigos).
@@ -69,6 +70,7 @@ local ProgressionService = require(script.Parent.ProgressionService)
 local RunSessionService = require(script.Parent.RunSessionService)
 local DungeonService = require(script.Parent.DungeonService)
 local TowerService = require(script.Parent.TowerService)
+local ToolService = require(script.Parent.ToolService)
 local StoryService = require(script.Parent.StoryService)
 local MissionService = require(script.Parent.MissionService)
 local Remotes = require(game:GetService("ReplicatedStorage").Shared.Remotes)
@@ -104,6 +106,7 @@ local function restoreInPlace(player: Player, saved: PlayerSchema.Profile): bool
 	profile.chapters = copy.chapters
 	profile.chaptersSeen = copy.chaptersSeen
 	profile.missions = copy.missions
+	profile.tools = copy.tools
 	-- O contador nunca volta: os ids dados durante o teste não são reutilizados depois.
 	profile.nextGearId = math.max(profile.nextGearId, copy.nextGearId)
 	for index, savedCharacter in copy.characters do
@@ -119,6 +122,7 @@ local function restoreInPlace(player: Player, saved: PlayerSchema.Profile): bool
 	ProgressionService.refreshEquipment(player)
 	GearService.publish(player)
 	TowerService.publish(player)
+	ToolService.publish(player)
 	StoryService.publish(player)
 	MissionService.publish(player)
 	return true
@@ -349,6 +353,11 @@ local COMMANDS: { [string]: Command } = {
 
 	GoToFloor = function(floorNumber: number, player: Player?): boolean
 		return RunSessionService.debugGoToFloor(floorNumber, player)
+	end,
+
+	-- Ferramentas (sem custo): "SetTool"(player, "Compass", true/false)
+	SetTool = function(player: Player, toolId: string, owned: boolean): boolean
+		return ToolService.debugSet(player, toolId, owned == true)
 	end,
 
 	CaveEnvironment = function(environment: string): string

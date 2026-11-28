@@ -15,6 +15,7 @@
 --   chapters       capítulos das Crônicas do Observador LIBERADOS na conta (1 por torre concluída): ex.: { 1, 2 }
 --   chaptersSeen   capítulos já ouvidos (o Observador mostra "!" nos liberados e não vistos)
 --   missions       progresso das missões da conta: { ["CrystalPath"] = { step, count, done } } (id texto)
+--   tools          ferramentas COMPRADAS na conta (compra única, vitalícia): lista de ids, ex.: { "Compass" }
 --   session       trava de sessão (qual servidor está com os dados e desde quando); nil = livre
 -- Decisões do designer: vários personagens por conta; Gold GLOBAL da conta (trocar de personagem no lobby para
 -- atender o grupo sem recomeçar a economia); run em andamento NÃO é salva.
@@ -43,6 +44,8 @@
 --      este servidor ainda não conhece (2 a 99) são mantidos: uma torre nova no catálogo não exige versão nova.
 --   8  História e missões da conta (chapters, chaptersSeen, missions). Migração: nada liberado, nenhuma missão.
 --      Capítulos de 1 a 99 e missões de id desconhecido são mantidos (um capítulo ou missão nova não exige versão).
+--   9  Ferramentas da conta (tools; a primeira é a Bússola). Migração: nenhuma. Ids de texto curtos que este
+--      servidor ainda não conhece são mantidos (uma ferramenta nova na loja não exige versão nova).
 --
 -- REGRA: todo campo NOVO salvo (mesmo opcional, ex.: a gema da peça) e todo VALOR novo num campo
 -- que o reconcile valida (ex.: raridade "Epic", classe ou slot novos) aumenta VERSION. O servidor que encontra dados
@@ -98,6 +101,7 @@ export type Profile = {
 	chapters: { number }, -- capítulos liberados (ids em ordem crescente, sem repetir)
 	chaptersSeen: { number }, -- capítulos já ouvidos (sempre um subconjunto de `chapters`)
 	missions: { [string]: MissionProgress }, -- id da missão -> progresso
+	tools: { string }, -- ferramentas compradas (ids, sem repetir, na ordem da compra)
 	session: Session?,
 }
 
@@ -126,12 +130,14 @@ export type FuseOutcome = "Fused" | "CannotFuse" | "NotEnough" | "ChestFull" | "
 
 local PlayerSchema = {}
 
-PlayerSchema.VERSION = 8
+PlayerSchema.VERSION = 9
 
 local WEAPON_SLOT: Types.EquipSlot = "Weapon"
 local MAX_TOWER_ID = 99 -- ids de torre aceitos no save (mesmo os que este servidor ainda não conhece)
 local MAX_CHAPTER_ID = 99 -- idem, capítulos das Crônicas
 local MAX_MISSION_ID_LENGTH = 32
+local MAX_TOOL_ID_LENGTH = 32
+local MAX_TOOLS = 50
 local MAX_MISSION_STEP = 1000
 local MAX_DEF_ID_LENGTH = 64 -- defId salvo maior que isto é lixo (os ids do catálogo são curtos)
 
@@ -162,6 +168,7 @@ local function baseProfile(): Profile
 		chapters = {},
 		chaptersSeen = {},
 		missions = {},
+		tools = {},
 		session = nil,
 	}
 end
@@ -193,6 +200,30 @@ function PlayerSchema.lockTower(profile: Profile, towerId: number): boolean
 		return false
 	end
 	table.remove(profile.towers, index)
+	return true
+end
+
+-- A conta comprou esta ferramenta?
+function PlayerSchema.hasTool(profile: Profile, toolId: string): boolean
+	return table.find(profile.tools, toolId) ~= nil
+end
+
+-- Dá a ferramenta para a conta. Devolve false se ela já tinha.
+function PlayerSchema.addTool(profile: Profile, toolId: string): boolean
+	if table.find(profile.tools, toolId) then
+		return false
+	end
+	table.insert(profile.tools, toolId)
+	return true
+end
+
+-- SÓ TESTES: tira a ferramenta. Devolve false se a conta não tinha.
+function PlayerSchema.removeTool(profile: Profile, toolId: string): boolean
+	local index = table.find(profile.tools, toolId)
+	if not index then
+		return false
+	end
+	table.remove(profile.tools, index)
 	return true
 end
 
@@ -831,6 +862,17 @@ function PlayerSchema.reconcile(raw: unknown): Profile
 					count = wholeNumber(progress.count, 0, math.huge, 0),
 					done = progress.done == true,
 				}
+			end
+		end
+	end
+
+	-- Ferramentas (v9+). Ids de texto curtos, sem repetir; na migração da v8 (sem o campo), nenhuma.
+	if typeof(data.tools) == "table" then
+		local rawTools = data.tools :: { unknown }
+		for i = 1, math.min(#rawTools, MAX_TOOLS) do
+			local id = rawTools[i]
+			if typeof(id) == "string" and #id > 0 and #id <= MAX_TOOL_ID_LENGTH then
+				PlayerSchema.addTool(profile, id)
 			end
 		end
 	end

@@ -92,6 +92,18 @@ function Keys.itemAttr(itemId: string): string
 	return `Item_{itemId}`
 end
 
+-- Ferramenta da conta (Balance/Shop > tools): true = comprada.
+function Keys.toolAttr(toolId: string): string
+	return `Tool_{toolId}`
+end
+
+-- Bússola (só para quem tem a ferramenta, numa run em caverna; DungeonService): para onde a seta aponta (Vector3,
+-- a próxima boca do caminho), quantas grutas faltam (0 = já está na Gruta do Portal) e o destino ("Portal" ou
+-- "Arena"). nil = nada a mostrar.
+Keys.CompassTargetAttr = "CompassTarget"
+Keys.CompassStepsAttr = "CompassSteps"
+Keys.CompassGoalAttr = "CompassGoal"
+
 -- Horário (relógio do servidor) em que o item pode ser usado de novo (recarga da poção).
 function Keys.itemReadyAttr(itemId: string): string
 	return `ItemReadyAt_{itemId}`

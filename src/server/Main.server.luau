@@ -24,6 +24,7 @@ local SERVICES: { [string]: Service } = {
 	GearService = require(Services.GearService),
 	GemService = require(Services.GemService),
 	TowerService = require(Services.TowerService),
+	ToolService = require(Services.ToolService),
 	CombatService = require(Services.CombatService),
 	EnemyService = require(Services.EnemyService),
 	TrainingAreaService = require(Services.TrainingAreaService),
@@ -48,6 +49,7 @@ local SERVICE_ORDER: { string } = {
 	"GearService",
 	"GemService",
 	"TowerService",
+	"ToolService", -- ferramentas da conta (Bússola): usada pela loja e pela caverna
 	"CombatService",
 	"EnemyService",
 	"TrainingAreaService",

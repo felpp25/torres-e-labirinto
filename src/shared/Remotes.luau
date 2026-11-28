@@ -13,6 +13,7 @@
 --   AllocateAttribute   cliente -> servidor (attributeName: string)  quero pôr 1 ponto livre neste atributo
 --   AllocateRecommended cliente -> servidor ()                       quero distribuir os pontos livres no recomendado
 --   BuyItem         cliente -> servidor  (itemId: string)          quero comprar 1 unidade (perto da loja)
+--   BuyTool         cliente -> servidor  (toolId: string)          quero comprar uma ferramenta (compra única; idem)
 --   ResetAttributes cliente -> servidor  ()                        quero resetar meus atributos (perto da loja)
 --   UsePotion       cliente -> servidor  (itemId: string)          quero usar 1 poção
 --   ShopResult      servidor -> 1 cliente (ShopResultPayload)      resultado de compra/reset (mensagem na loja)
@@ -58,6 +59,7 @@ export type RemoteName =
 	| "AllocateAttribute"
 	| "AllocateRecommended"
 	| "BuyItem"
+	| "BuyTool"
 	| "ResetAttributes"
 	| "UsePotion"
 	| "ShopResult"
@@ -112,6 +114,7 @@ local REMOTE_NAMES: { RemoteName } = {
 	"AllocateAttribute",
 	"AllocateRecommended",
 	"BuyItem",
+	"BuyTool",
 	"ResetAttributes",
 	"UsePotion",
 	"ShopResult",

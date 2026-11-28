@@ -4,6 +4,7 @@
 --
 -- Teclado (decisão do designer): 1, 2, 3 = habilidades da classe (na ordem de Balance/Classes > abilities);
 -- 4 = ultimate; E = Poção de Vida, R = Poção de Mana, T = Poção de Stamina.
+-- B = liga/desliga a Bússola (Select no controle; no celular, tocar no mostrador).
 -- Fora daqui: clique = ataque, Q = esquiva, C = painel Personagem, F = loja (lobby) / próximo aliado (espectador).
 -- Controle: habilidades Y, R1, L2; ultimate L1; poções no direcional (a loja usa o direcional para cima).
 
@@ -41,7 +42,11 @@ local POTIONS: { [string]: Slot } = {
 	},
 }
 
+-- Bússola (CompassController)
+local COMPASS = { key = Enum.KeyCode.B, pad = Enum.KeyCode.ButtonSelect, label = "B" }
+
 return table.freeze({
+	compass = table.freeze(COMPASS),
 	abilities = table.freeze(ABILITIES),
 	ultimate = table.freeze(ULTIMATE),
 	potions = table.freeze(POTIONS),
