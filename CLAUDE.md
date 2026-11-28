@@ -189,6 +189,13 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     medidas na malha ou numa vista ortográfica de frente): borda seca entre zonas onde há poucos texels (testa) sai em
     degraus; misture duas composições com uma máscara suave. A `look` do MCP do Blender com alvo sem tamanho (Empty)
     corta a cena: use uma câmera própria (`TX_Camera`) e `mode="camera"`.
+  - **Fornax (etapa 4):** o BossService escala o modelo vestido para `modelHeight` (Attribute `Escala` no modelo; o
+    cliente escala a subida e descida das poses). Fases, ultimate, janela exposta e sono são dados do BossDef
+    (`phases`, `ultimate`, `exposed`, `sleeps`, `comboFromPhase`); Attributes do modelo: `Dormindo`, `Exposto`,
+    `Fase`, `DanoRecebido` (o CombatService multiplica o dano por ele). Plataformas da arena: `built.arenaPlatforms`.
+    Testar a luta: baixar `boss.Humanoid.Health` para 64% / 30% dispara as ultimates (cada uma ~16 s até a fase
+    seguinte); deixe o personagem numa plataforma e cure num laço (`_G`), senão ele morre entre as chamadas e o andar
+    recomeça (gasta vidas).
   - **Chefões do Tripo** (`lobby1-claude-code/Tripo/Bosses/`): `scripts/blender/chefoes_tripo.py` limpa (o Golem veio
     com um golem pequeno, pedestal, placas e cacos voando: sai por pedaço solto da malha), põe na escala e exporta;
     `scripts/chefoes-modelos.luau` monta `ServerStorage.ChefoesModelos.<bossId>` (assets `106231545121719` Golem e

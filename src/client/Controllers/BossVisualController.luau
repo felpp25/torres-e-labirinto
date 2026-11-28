@@ -12,6 +12,10 @@
 -- - pisão (Stomp): no aviso levanta a perna direita e abre os braços; no golpe pisa e o corpo afunda;
 -- - Fissura de Magma (MagmaFissure): no aviso ergue o braço direito lá no alto e torce o tronco; no golpe agacha e
 --   soca o chão (a rachadura de lava é do servidor, Telegraph.magmaFissure).
+-- Fornax (golpes do Guia de Designer): Punho de Basalto usa a pose do golpe pesado, Veios Despertos a do pisão e Pedra
+-- do Poço a do braço no alto; o rugido (Wake: ao acordar; Eruption: a ultimate) abre os braços para cima e joga a
+-- cabeça para trás, tremendo. Attributes do modelo: Dormindo (encolhido, cabeça baixa), Exposto (ajoelhado, com o
+-- Coração de Brasa exposto) e Escala (o modelo é escalado pelo servidor: a subida e descida do corpo, em studs, também).
 -- Golem com ESQUELETO (rig Mixamo do Tripo, uma malha só com Bones): as mesmas poses, aplicadas nos ossos
 -- (BONE_MAP): o corpo dobra sem cortes. O giro de cada pose é no espaço do chefão; no osso ele vira
 -- repouso⁻¹ * giro * repouso (o repouso é medido quando o osso aparece, com o Transform ainda zerado).
@@ -44,6 +48,13 @@ local STRIKE_TIME = 1.0 -- s até voltar à pose normal
 local SPEED_WINDUP = 6
 local SPEED_STRIKE = 20
 local SPEED_RELAX = 4
+-- golpes novos que usam a pose de um antigo
+local ALIAS: { [string]: string } = {
+	BasaltFist = "HeavySlam",
+	AwakenedVeins = "Stomp",
+	WellStone = "MagmaFissure",
+	Wake = "Eruption",
+}
 
 -- pose -> osso do Mixamo (sem o prefixo "mixamorig:"); a subida e descida do corpo (posição do Tronco) vai no quadril
 local BONE_MAP: { [string]: string } = {
@@ -124,7 +135,15 @@ local function track(instance: Instance)
 end
 
 -- Pose do Golem: andar/parado como base; por cima, o golpe armado (no aviso) ou batendo (logo depois do aviso).
-local function golemPose(entry: Entry, walk: number, now: number, telegraph: boolean, attack: string): (Pose, number)
+local function golemPose(
+	entry: Entry,
+	walk: number,
+	now: number,
+	telegraph: boolean,
+	attack: string,
+	asleep: boolean,
+	exposed: boolean
+): (Pose, number)
 	local t = entry.clock
 	local phase = t * STEP_HZ * math.pi * 2
 	local s = math.sin(phase)
@@ -148,7 +167,56 @@ local function golemPose(entry: Entry, walk: number, now: number, telegraph: boo
 	local sinceStrike = now - entry.strikeAt
 	local striking = sinceStrike >= 0 and sinceStrike < STRIKE_TIME
 	local move = if telegraph then attack elseif striking then entry.strikeAttack else ""
-	if move == "HeavySlam" then
+	move = ALIAS[move] or move
+	if asleep then -- dormindo: encolhido contra a parede, cabeça baixa, braços pendurados, respirando devagar
+		local down = CFrame.new(0, -1.6 + breath * 0.1, 0)
+		pose.Tronco = down * rot(-0.55, 0, 0)
+		pose.Cabeca = rot(-0.45, 0, 0)
+		pose.BracoD = rot(0.35, 0, 0.15)
+		pose.BracoE = rot(0.35, 0, -0.15)
+		pose.AntebracoD = rot(0.5, 0, 0)
+		pose.AntebracoE = rot(0.5, 0, 0)
+		pose.CoxaD = down * rot(1.0, 0, 0)
+		pose.CoxaE = down * rot(1.0, 0, 0)
+		pose.CanelaD = rot(-1.6, 0, 0)
+		pose.CanelaE = rot(-1.6, 0, 0)
+		return pose, SPEED_RELAX * 0.5
+	elseif exposed then -- ajoelhado, peito para a frente (o Coração exposto), mãos no chão
+		local down = CFrame.new(0, -2.2, 0)
+		pose.Tronco = down * rot(-0.35, 0, 0)
+		pose.Cabeca = rot(-0.2, 0, 0)
+		pose.BracoD = rot(0.9, 0, 0.2)
+		pose.BracoE = rot(0.9, 0, -0.2)
+		pose.AntebracoD = rot(0.3, 0, 0)
+		pose.AntebracoE = rot(0.3, 0, 0)
+		pose.CoxaD = down * rot(1.4, 0, 0)
+		pose.CoxaE = down * rot(0.3, 0, 0)
+		pose.CanelaD = rot(-1.5, 0, 0)
+		pose.CanelaE = rot(-1.7, 0, 0)
+		return pose, SPEED_WINDUP
+	end
+	if move == "Eruption" then
+		if telegraph then -- rugido: braços abertos para cima, cabeça para trás, o corpo treme
+			local shake = math.sin(t * 40) * 0.03
+			pose.Tronco = body * rot(0.3 + shake, 0, shake)
+			pose.Cabeca = rot(0.45, 0, 0)
+			pose.BracoD = rot(2.2, 0, 0.9)
+			pose.BracoE = rot(2.2, 0, -0.9)
+			pose.AntebracoD = rot(0.3, 0, 0)
+			pose.AntebracoE = rot(0.3, 0, 0)
+			speed = SPEED_WINDUP
+		elseif sinceStrike < STRIKE_HOLD then -- desce os punhos no chão
+			local down = CFrame.new(0, -1.0, 0)
+			pose.Tronco = down * rot(-0.6, 0, 0)
+			pose.BracoD = rot(1.2, 0, 0.2)
+			pose.BracoE = rot(1.2, 0, -0.2)
+			pose.CoxaD = down * rot(0.3, 0, 0)
+			pose.CoxaE = down * rot(0.3, 0, 0)
+			pose.CanelaD = rot(-0.5, 0, 0)
+			pose.CanelaE = rot(-0.5, 0, 0)
+			speed = SPEED_STRIKE
+		end
+	elseif move == "HeavySlam" then
 		if telegraph then -- armar: braços acima da cabeça, tronco para trás
 			pose.Tronco = body * rot(0.25, 0, 0)
 			pose.Cabeca = rot(0.2, 0, 0)
@@ -416,7 +484,9 @@ local function step(dt: number)
 		local hips: Bone? = entry.bones.Hips
 		local pose, speed
 		if entry.motors.Tronco or (spine and hips) then
-			pose, speed = golemPose(entry, walk, now, telegraph, attackId)
+			local asleep = model:GetAttribute("Dormindo") == true
+			local exposed = model:GetAttribute("Exposto") == true
+			pose, speed = golemPose(entry, walk, now, telegraph, attackId, asleep, exposed)
 		else
 			pose, speed = singlePose(entry, walk, now, telegraph)
 		end
@@ -432,7 +502,10 @@ local function step(dt: number)
 					wanted[bone] = (pose[poseName] or CFrame.identity).Rotation
 				end
 			end
-			wanted[hips] = CFrame.new((pose.Tronco or CFrame.identity).Position)
+			-- a subida e descida do corpo é em studs: acompanha a escala do modelo (Fornax ~3,6×)
+			local scaleValue = model:GetAttribute("Escala")
+			local scale = if typeof(scaleValue) == "number" then scaleValue else 1
+			wanted[hips] = CFrame.new((pose.Tronco or CFrame.identity).Position * scale)
 			applyBones(entry, root, wanted, alpha)
 			continue
 		end

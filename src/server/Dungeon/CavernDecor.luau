@@ -435,6 +435,20 @@ function CavernDecor.plan(built: CavernBuilder.BuiltCavern, env: Env, seed: numb
 		planPools(gruta, env, rng)
 	end
 	local arena = built.arena
+	if arena then
+		-- Plataformas dos Poceiros (abrigo da ultimate do chefão), olhando para o centro
+		local cfg = Caverns.pieces
+		for _, fraction in cfg.platformAngles do
+			local angle = math.pi * fraction
+			local dir = Vector3.new(math.sin(angle), 0, math.cos(angle))
+			local up = Vector3.new(0, cfg.platformHeight, 0)
+			local base = arena.center + dir * cfg.platformDistance
+			table.insert(built.arenaPlatforms, {
+				top = CFrame.lookAt(base + up, arena.center + up),
+				size = cfg.platformSize,
+			})
+		end
+	end
 	if arena and env.lavaPools > 0 then
 		-- O Último Poço: lava no anel de fora da arena (o meio fica para a luta), longe da boca (sul, +Z)
 		local decor = Caverns.decor
@@ -1245,6 +1259,10 @@ local function decorateArena(
 				placed += 1
 			end
 		end
+	end
+	for _, platform in built.arenaPlatforms do
+		CavernPieces.platform(parent, platform.top, platform.size)
+		placed += 1
 	end
 	-- lava
 	local crusts: { Crust } = {}

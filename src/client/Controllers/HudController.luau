@@ -765,6 +765,13 @@ function HudController.start()
 	task.spawn(onLivesChanged)
 	localPlayer:GetAttributeChangedSignal(Keys.RunAttr.TowersCompleted):Connect(onTowersCompletedChanged)
 	onTowersCompletedChanged()
+	-- aviso grande do chefão (ex.: a ultimate do Fornax: subir nas plataformas)
+	localPlayer:GetAttributeChangedSignal(Keys.RunAttr.BossAlert):Connect(function()
+		local text = localPlayer:GetAttribute(Keys.RunAttr.BossAlert)
+		if typeof(text) == "string" then
+			showToast("CUIDADO!", text, COLORS.health, 0.32)
+		end
+	end)
 	-- Entrou na torre com o baú cheio: avisa (um instante depois, para não cobrir o aviso do andar).
 	localPlayer:GetAttributeChangedSignal(Keys.InRunAttr):Connect(function()
 		if localPlayer:GetAttribute(Keys.InRunAttr) == true then

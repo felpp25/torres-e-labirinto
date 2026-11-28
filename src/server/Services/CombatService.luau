@@ -245,7 +245,10 @@ local function damageEnemy(
 	end
 	local defenseValue = enemy:GetAttribute("Defense")
 	local defense = if typeof(defenseValue) == "number" then defenseValue else 0
-	local damage = math.max(1, math.round(Formulas.applyDefense(raw, defense)))
+	-- janela de dano de um chefão (ex.: o Coração de Brasa exposto do Fornax): o modelo diz quanto mais ele leva
+	local takenValue = enemy:GetAttribute("DanoRecebido")
+	local taken = if typeof(takenValue) == "number" then takenValue else 1
+	local damage = math.max(1, math.round(Formulas.applyDefense(raw, defense) * taken))
 
 	local dealt = math.min(damage, humanoid.Health) -- só a vida que o golpe realmente tirou carrega a ultimate
 	humanoid.Health = math.max(humanoid.Health - damage, 0)

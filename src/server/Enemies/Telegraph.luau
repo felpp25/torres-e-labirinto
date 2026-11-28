@@ -51,6 +51,81 @@ function Telegraph.circle(center: Vector3, radius: number, groundY: number): Par
 	return indicator
 end
 
+-- Disco plano colorido (aviso da ultimate, chão de magma, poça de magma): não é o aviso vermelho padrão.
+function Telegraph.disc(center: Vector3, radius: number, groundY: number, color: Color3, transparency: number): Part
+	local indicator = baseIndicator()
+	indicator.Name = "Disco"
+	indicator.Shape = Enum.PartType.Cylinder
+	indicator.Color = color
+	indicator.Transparency = transparency
+	indicator.Size = Vector3.new(0.3, radius * 2, radius * 2)
+	indicator.CFrame = CFrame.new(center.X, groundY + 0.15, center.Z) * CFrame.Angles(0, 0, math.rad(90))
+	indicator.Parent = workspace
+	return indicator
+end
+
+-- Triângulo plano no chão (dois WedgeParts), para desenhar o leque
+local function triangle(a: Vector3, b: Vector3, c: Vector3, parent: Instance)
+	local ab, ac, bc = b - a, c - a, c - b
+	local abd, acd, bcd = ab:Dot(ab), ac:Dot(ac), bc:Dot(bc)
+	if abd > acd and abd > bcd then
+		c, a = a, c
+	elseif acd > bcd and acd > abd then
+		a, b = b, a
+	end
+	ab, ac, bc = b - a, c - a, c - b
+	local right = ac:Cross(ab)
+	if right.Magnitude < 1e-4 then
+		return
+	end
+	right = right.Unit
+	local up = bc:Cross(right).Unit
+	local back = bc.Unit
+	local height = math.abs(ab:Dot(up))
+	for _, w in
+		{
+			{ width = math.abs(ab:Dot(back)), cf = CFrame.fromMatrix((a + b) / 2, right, up, back) },
+			{ width = math.abs(ac:Dot(back)), cf = CFrame.fromMatrix((a + c) / 2, -right, up, -back) },
+		}
+	do
+		local wedge = Instance.new("WedgePart")
+		wedge.Name = "Leque"
+		wedge.Anchored = true
+		wedge.CanCollide = false
+		wedge.CanQuery = false
+		wedge.CanTouch = false
+		wedge.CastShadow = false
+		wedge.Material = Enum.Material.Neon
+		wedge.Color = Telegraph.COLOR
+		wedge.Transparency = INDICATOR_TRANSPARENCY
+		wedge.Size = Vector3.new(0.2, height, w.width)
+		wedge.CFrame = w.cf
+		wedge.Parent = parent
+	end
+end
+
+-- Leque no chão (golpe em cone): do `origin`, para `forward`, até `range`, com abertura `angle` (graus). Devolve um
+-- Model (destrua quando o aviso acabar).
+function Telegraph.cone(origin: Vector3, forward: Vector3, range: number, angle: number, groundY: number): Model
+	local model = Instance.new("Model")
+	model.Name = INDICATOR_NAME
+	local flat = Vector3.new(forward.X, 0, forward.Z).Unit
+	local apex = Vector3.new(origin.X, groundY + 0.1, origin.Z)
+	local segments = 8
+	local half = math.rad(angle) / 2
+	local function point(a: number): Vector3
+		local dir = CFrame.fromAxisAngle(Vector3.yAxis, a):VectorToWorldSpace(flat)
+		return apex + dir * range
+	end
+	for i = 0, segments - 1 do
+		local a0 = -half + (2 * half) * i / segments
+		local a1 = -half + (2 * half) * (i + 1) / segments
+		triangle(apex, point(a0), point(a1), model)
+	end
+	model.Parent = workspace
+	return model
+end
+
 -- Pedra caindo no centro de uma área circular, chegando ao chão em `landsIn` segundos. Só visual: o dano sai de quem
 -- chamou, ao fim do aviso. Usada pelo Arremessador e pela Chuva de Rochas do Geomante.
 function Telegraph.rockFall(center: Vector3, groundY: number, landsIn: number, size: number)
@@ -158,6 +233,37 @@ function Telegraph.playersInBox(hitCFrame: CFrame, size: Vector3): { Player }
 		if player and not seen[player] then
 			seen[player] = true
 			table.insert(result, player)
+		end
+	end
+	return result
+end
+
+-- Jogadores vivos dentro do leque (mesma conta do desenho de Telegraph.cone), perto do chão.
+function Telegraph.playersInCone(
+	origin: Vector3,
+	forward: Vector3,
+	range: number,
+	angle: number,
+	groundY: number
+): { Player }
+	local result: { Player } = {}
+	local flat = Vector3.new(forward.X, 0, forward.Z).Unit
+	local half = math.rad(angle) / 2
+	for _, character in aliveCharacters() do
+		local root = character:FindFirstChild("HumanoidRootPart")
+		local player = Players:GetPlayerFromCharacter(character)
+		if root and root:IsA("BasePart") and player then
+			local offset = root.Position - origin
+			local planar = Vector3.new(offset.X, 0, offset.Z)
+			local height = root.Position.Y - groundY
+			if
+				planar.Magnitude <= range
+				and height >= -1
+				and height <= CIRCLE_HEIGHT
+				and (planar.Magnitude < 1 or math.acos(math.clamp(planar.Unit:Dot(flat), -1, 1)) <= half)
+			then
+				table.insert(result, player)
+			end
 		end
 	end
 	return result

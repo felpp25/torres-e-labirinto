@@ -167,9 +167,23 @@
     vez a cada ~20 ms) enquanto o grupo espera parado numa **tela de passagem** escura com uma fala da Dobra ("A
     Dobra rearranja as pedras..."). Medido: a maior parada do servidor caiu de ~1.000 ms para ~60 ms; a troca leva de
     0,7 s (andar do chefão) a ~2 s (andar 4 com grutas G). Vale também para o wipe (o andar é refeito igual).
+  - **Fornax completo (28/11, etapa 4; decisão do designer: "completo", Fornax antes da Lasca-Viva):** ~40 studs (o
+    modelo é escalado ×3,6; a caixa de colisão é 22 × 36 × 16) e os golpes do guia, com os MESMOS danos aprovados no
+    playtest 2 (60/44/48, pausa 0,6 s): **Punho de Basalto** (leque de 70° à frente; fase 2+: soco duplo, o segundo
+    mira de novo), **Veios Despertos** (6 linhas de magma em raios; quem pula escapa; fase 2 as linhas ficam acesas
+    2,5 s e na 3, 3,5 s, queimando 15/s) e **Pedra do Poço** (no jogador mais longe, círculo de 8; deixa poça de magma
+    de 7 por 8 s, 10/s; recarga própria de 7 s: sem ela, com o jogador longe ele só arremessava e nunca chegava perto).
+    Começa **dormindo** encostado na parede norte e acorda quando alguém passa do centro (ou bate nele). **3 fases**:
+    em 66% e 33% da vida sai a ultimate **Erupção do Último Poço** (3,5 s de rugido com o chão avermelhando e o aviso
+    "Suba nas Plataformas dos Poceiros!"; depois 5 s de chão em magma, 20/s fixo em quem não está numa plataforma) e
+    então ele ajoelha com o **Coração de Brasa exposto** (6 s, leva dano ×2). Fase 3 (fúria): o Coração fica aceso em
+    roxo com faíscas roxas e ele emenda dois golpes (provisório: a decisão de 28/11 é o roxo entrar trocando a
+    textura; a variante roxa da textura ainda não foi feita, e tingir o brilho deixava a lava vermelho-escura). **4 Plataformas dos Poceiros** na borda da arena (pedra, tábuas,
+    degraus e braseiro). Câmera do andar do chefão até 75 studs. Fora por enquanto: as placas de basalto que caem na
+    transição (opcional no guia), a Picareta do Último Poço como troféu e a fala do Observador na morte.
   - **Ainda não:** perigos dos ambientes, segredos (Vereda Oculta e Gruta Esquecida), elite (o Caldeirão não tem malha),
-    Brasa de Áuren, o Fornax de 35-45 studs com os golpes do guia (hoje 11 studs na arena de 280), a Lasca-Viva como
-    mob e o fator exato da recompensa (sai do tempo medido da run nova).
+    Brasa de Áuren, a Lasca-Viva como mob (vai substituir o Brutamontes na Torre 1: decisão do designer) e o fator
+    exato da recompensa (sai do tempo medido da run nova).
 - Cada andar é um labirinto gerado a partir de salas sorteadas: **8 a 12 salas**, sempre com caminho garantido
   da entrada até a sala do puzzle.
 - Um **puzzle simples (30 a 90 s)** abre a escada (o **checkpoint**) para o próximo andar.
@@ -214,8 +228,7 @@
   - **Guia de Designer (27/11/2026, `docs/Guia de Designer — Lobby 1.md`):** quando discorda deste resumo, vale o guia.
     Torre 1 = **Fornax** (nome aprovado pelo designer em 28/11; malha nova do Tripo com esqueleto Mixamo); Torre 2 =
     um cavaleiro de armadura com espinhos (ruína metalizada, mobs esqueletos de metal). Moveset, fases e arena do
-    guia (Fornax de 35-45 studs, arena de 280) ainda não estão no jogo: por enquanto o Fornax veste o corpo e os golpes
-    do Golem (11 studs).
+    guia: no jogo desde 28/11 (ver "Fornax completo" em Andares).
   - **Texturas próprias (decisão do designer, 28/11/2026):** a textura do Tripo não é usada; cada personagem ganha UV
     nova e os 5 mapas do guia (seção 9) feitos no Blender. Piloto aprovado: o Fornax (basalto, lava nas frestas,
     Coração de Brasa roxo no peito). Ajustes medidos no Studio: o basalto ficou um degrau mais claro que os hex do guia

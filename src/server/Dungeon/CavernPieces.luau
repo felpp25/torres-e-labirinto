@@ -324,6 +324,80 @@ function CavernPieces.veil(parent: Instance, position: Vector3, alongX: boolean,
 	return { collider = collider, shatter = shatter }
 end
 
+-- ------------------------------------------------------------------ Plataformas dos Poceiros
+
+-- Plataforma da arena (abrigo da ultimate): bloco de pedra com tábuas em cima, postes de metal de Áuren nos cantos, um
+-- braseiro e degraus do lado de dentro (`top` olha para o centro da arena). Peças simples (forma geométrica = Parts).
+function CavernPieces.platform(parent: Instance, top: CFrame, size: number): Model
+	local cfg = Caverns.pieces
+	local model = Instance.new("Model")
+	model.Name = "PlataformaDosPoceiros"
+	local height = cfg.platformHeight
+	local function solid(name: string, s: Vector3, cf: CFrame, material: Enum.Material, color: Color3): Part
+		local p = block(name, s, cf, model, true)
+		p.Transparency = 0
+		p.Material = material
+		p.Color = color
+		p.CastShadow = true
+		return p
+	end
+	solid(
+		"Base",
+		Vector3.new(size, height - 0.4, size),
+		top * CFrame.new(0, -(height + 0.4) / 2, 0),
+		Enum.Material.Rock,
+		STONE
+	)
+	solid(
+		"Tabuas",
+		Vector3.new(size - 0.6, 0.4, size - 0.6),
+		top * CFrame.new(0, -0.2, 0),
+		Enum.Material.WoodPlanks,
+		WOOD
+	)
+	-- degraus à frente (para o centro da arena)
+	local steps = cfg.platformSteps
+	local rise = height / steps
+	for i = 1, steps - 1 do
+		local h = height - rise * i
+		solid(
+			`Degrau_{i}`,
+			Vector3.new(size * 0.5, h, 3),
+			top * CFrame.new(0, -height + h / 2, -(size / 2 + 3 * i - 1.5)),
+			Enum.Material.Rock,
+			STONE
+		)
+	end
+	-- postes nos cantos e um braseiro
+	for _, corner in { Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) } do
+		local offset = corner * (size / 2 - 0.6)
+		solid(
+			"Poste",
+			Vector3.new(0.6, 4, 0.6),
+			top * CFrame.new(offset + Vector3.new(0, 2, 0)),
+			Enum.Material.Metal,
+			AUREN_METAL
+		)
+	end
+	local brazier = solid(
+		"Braseiro",
+		Vector3.new(1.4, 1.4, 1.4),
+		top * CFrame.new(size / 2 - 0.6, 4.7, size / 2 - 0.6),
+		Enum.Material.Neon,
+		Caverns.decor.crackColor
+	)
+	brazier.CanCollide = false
+	local l = Instance.new("PointLight")
+	l.Color = Caverns.decor.lavaLight
+	l.Range = 24
+	l.Brightness = 1.6
+	l.Shadows = false
+	l.Parent = brazier
+	model.WorldPivot = top
+	model.Parent = parent
+	return model
+end
+
 -- ------------------------------------------------------------------ Ponte dos Poceiros
 
 -- `cframe`: meio do tabuleiro, no topo dele; o eixo X do cframe é o comprimento da ponte.

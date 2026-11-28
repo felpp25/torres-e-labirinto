@@ -244,6 +244,13 @@ local Caverns = {
 		riverLavaLevel = -3, -- a superfície da lava, abaixo do chão
 		riverLights = 3,
 		riverOffset = 26, -- gruta com boca do lado: o rio fica a esta distância do meio (a boca do lado fica livre)
+		-- Plataformas dos Poceiros na borda da arena (guia: abrigo da ultimate do Fornax). Ângulos a partir da boca
+		-- (sul), em frações de π: longe da boca e entre as poças de lava (que ficam no arco norte).
+		platformAngles = { 0.3, 0.78, 1.22, 1.7 },
+		platformDistance = 100, -- do centro da arena
+		platformSize = 18, -- lado (cabe o grupo de 4)
+		platformHeight = 6, -- acima da ultimate (o chão em magma)
+		platformSteps = 4, -- degraus do lado de dentro (sobe pulando ou andando)
 		riverColor = Color3.fromRGB(205, 58, 10), -- mais escura que a das rachaduras: a superfície grande estourava amarela
 	},
 
@@ -269,7 +276,9 @@ local Caverns = {
 	arenaDiameter = 280,
 	arenaWallSegments = 28, -- a parede redonda vira um polígono de N lados
 	arenaGarganta = 48, -- comprimento da garganta entre a Antecâmara e a arena
-	bossSpawnOffset = 70, -- o chefão nasce a esta distância do centro, do lado oposto à entrada
+	-- o chefão dorme a esta distância do centro, do lado oposto à entrada (guia: encaixado na parede; era 70)
+	bossSpawnOffset = 88,
+	bossCameraMaxZoom = 75, -- zoom máximo no andar do chefão (o Fornax tem ~40 studs; com 45 ele não cabia na tela)
 
 	-- Fluxo da gruta (guia, "Fluxo de uma gruta", com a mudança do designer de 28/11/2026: as grutas não fecham)
 	wakeDepth = 12, -- a gruta acorda quando alguém passa 12 studs da borda para dentro

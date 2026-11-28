@@ -30,6 +30,9 @@ export type Pool = { position: Vector3, radius: number, kind: "Water" | "Lava" }
 -- passa por cima. `alongX` = o rio corre em X; `halfLength` vai até dentro das paredes.
 export type River = { center: Vector3, alongX: boolean, halfWidth: number, halfLength: number }
 
+-- Plataforma da arena (abrigo da ultimate): `top` = meio do topo, olhando para o centro da arena; `size` = lado
+export type Platform = { top: CFrame, size: number }
+
 export type Gruta = {
 	index: number,
 	kind: Caverns.GrutaKind,
@@ -56,6 +59,7 @@ export type BuiltCavern = {
 	portal: Gruta?, -- andares 1 a 4
 	arena: RoomBuilder.Arena?, -- andar 5 (centro e raio: halfX)
 	arenaPools: { Pool }, -- poças de lava na borda da arena (CavernDecor.plan)
+	arenaPlatforms: { Platform }, -- Plataformas dos Poceiros (CavernDecor.plan; montadas no place)
 	pathCount: number,
 }
 
@@ -259,6 +263,7 @@ function CavernBuilder.build(plan: CavernGenerator.CavernPlan, origin: Vector3, 
 		portal = portal,
 		arena = nil,
 		arenaPools = {},
+		arenaPlatforms = {},
 		pathCount = plan.pathCount,
 	}
 end
@@ -325,6 +330,7 @@ function CavernBuilder.buildBossFloor(floorNumber: number, origin: Vector3, pare
 			bossSpawn = center - Vector3.new(0, 0, Caverns.bossSpawnOffset),
 		},
 		arenaPools = {},
+		arenaPlatforms = {},
 		pathCount = 0,
 	}
 end

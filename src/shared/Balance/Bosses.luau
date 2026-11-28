@@ -6,46 +6,60 @@
 local Types = require(script.Parent.Parent.Types)
 
 -- Fornax, o Coração do Último Poço (chefão da Torre 1; Guia de Designer, seção 6; antes Golem de Obsidiana e Magma e,
--- antes ainda, Guardião da Torre, daí o id "TowerGuardian"): grande; três ataques com aviso no chão. A aparência é o
--- modelo do Tripo (ServerStorage.ChefoesModelos, BossService).
--- Playtest da torre nova (designer, 28/11/2026): "travadão" e fácil. Dano ×2 (era 30 / 22 / 24), aviso 15% mais curto
--- (ainda dá para desviar), recuperação ~40% menor e pausa entre golpes 1,0 -> 0,6 s; anda 9 -> 11 (o jogador anda 18).
--- Golpe pesado em sequência: ~10,7 -> ~31 de dano/s se acertar tudo; 3 golpes pesados derrubam 150 de vida.
+-- antes ainda, Guardião da Torre, daí o id "TowerGuardian"). A aparência é o modelo do Tripo
+-- (ServerStorage.ChefoesModelos), escalado para ~40 studs (guia: 35-45).
+-- Golpes do guia (designer, 28/11: "Fornax completo"), com os MESMOS danos aprovados no playtest de 28/11 (60/44/48,
+-- pausa 0,6 s): só muda a forma.
+-- - Punho de Basalto: esmaga o chão num cone à frente; fase 2+: dois socos (o segundo mira de novo).
+-- - Veios Despertos: pisão; linhas de magma em raios a partir dele (fique entre elas ou pule por cima); fase 2+ as
+--   linhas ficam acesas queimando por alguns segundos.
+-- - Pedra do Poço: arranca um bloco e arremessa no jogador mais longe; o lugar vira poça de magma por um tempo.
+-- - Ultimate Erupção do Último Poço: a cada troca de fase (66% e 33% da vida) o chão inteiro vira magma; quem não
+--   subir nas Plataformas dos Poceiros queima. Depois ele ajoelha e o Coração de Brasa fica exposto (dano ×2).
+-- - Fase 3 (fúria): olhos e núcleo roxos, emenda dois golpes seguidos.
+-- Antes (playtest de 28/11): golpe pesado à frente, pisão em volta e Fissura de Magma em linha, com 10 studs de altura.
 local GUARDIAN_ATTACKS: { Types.BossAttackDef } = {
 	{
-		id = "HeavySlam", -- golpe pesado à frente
-		shape = "Front",
-		telegraphTime = 0.85,
+		id = "BasaltFist", -- Punho de Basalto
+		shape = "Cone",
+		telegraphTime = 0.9,
 		damage = 60,
-		range = 14,
-		width = 10,
-		triggerRange = 12,
-		recovery = 0.5,
-	},
-	{
-		id = "Stomp", -- pisão: área circular ao redor dele (pune quem fica colado)
-		shape = "Circle",
-		telegraphTime = 1.0,
-		damage = 44,
-		range = 14,
+		range = 40, -- do centro dele (o corpo tem ~8 de meia profundidade): ~32 à frente
 		width = 0,
-		triggerRange = 9,
+		angle = 70,
+		triggerRange = 34,
 		recovery = 0.6,
+		phaseRepeats = { 1, 2, 2 },
+		repeatTelegraph = 0.6,
 	},
 	{
-		-- Fissura de Magma (decisão do designer, 26/11/2026): soca o chão e uma rachadura de lava corre em linha reta
-		-- até longe. É o golpe de longe do Golem (sem ele, quem se afastava nunca era atacado): só sai com o alvo a
-		-- 10+ studs; de perto ficam o golpe pesado e o pisão. Faixa de 26 x 5 (até ~30 studs do centro dele).
-		id = "MagmaFissure",
-		shape = "Front",
+		id = "AwakenedVeins", -- Veios Despertos
+		shape = "Rays",
 		telegraphTime = 1.1,
-		damage = 48,
-		range = 26,
+		damage = 44,
+		range = 60,
 		width = 5,
-		triggerRange = 28,
-		minRange = 10,
-		recovery = 0.85,
-		effect = "MagmaFissure",
+		rays = 6,
+		triggerRange = 26, -- quem está perto (embaixo dele)
+		recovery = 0.7,
+		phaseLinger = { 0, 2.5, 3.5 },
+		lingerDamage = 15,
+	},
+	{
+		id = "WellStone", -- Pedra do Poço: no jogador mais longe (qualquer distância)
+		shape = "Throw",
+		telegraphTime = 1.4,
+		damage = 48,
+		range = 8, -- raio do círculo onde a pedra cai
+		width = 0,
+		triggerRange = math.huge,
+		recovery = 0.8,
+		-- teste de 28/11: sem recarga própria, com o jogador longe ele só arremessava (a cada ~3 s, poças somando) e
+		-- nunca chegava perto; com ela, entre um arremesso e outro ele anda até o grupo
+		cooldown = 7,
+		poolRadius = 7,
+		poolDuration = 8,
+		poolDamage = 10,
 	},
 }
 
@@ -65,7 +79,7 @@ local GUARDIAN_BODY: Types.MobDef = {
 	xp = 0, -- (a recompensa do boss está em BossDef)
 	goldMin = 0,
 	goldMax = 0,
-	size = Vector3.new(8, 10, 8),
+	size = Vector3.new(22, 36, 16), -- a caixa (colisão e alvo) do modelo de ~40 studs (era 8 × 10 × 8)
 	color = Color3.fromRGB(90, 70, 130),
 }
 
@@ -136,6 +150,17 @@ local Bosses: { [string]: Types.BossDef } = {
 		healthPerExtraPlayer = 0.5, -- 2 jogadores: 1800 de vida; 4 jogadores: 3000
 		attacks = GUARDIAN_ATTACKS,
 		attackCooldown = 0.6, -- era 1,0 (playtest de 28/11/2026)
+		modelHeight = 40, -- guia: 35-45 studs
+		sleeps = true, -- guia: dorme encaixado na parede e acorda quando o grupo cruza o centro
+		phases = { 0.66, 0.33 },
+		ultimate = {
+			id = "Eruption", -- Erupção do Último Poço
+			telegraphTime = 3.5, -- rugido, tremor e o chão avermelhando
+			duration = 5,
+			damagePerSecond = 20, -- 100 em 5 s: subir nas plataformas é obrigatório
+		},
+		exposed = { duration = 6, damageTaken = 2 }, -- Coração de Brasa exposto
+		comboFromPhase = 3,
 		-- O boss dá o grosso da recompensa da torre (~70%; mobs ~30%): GDD > Progressão global e torres. A Torre 1 dá
 		-- 1/4 do XP (Balance/Towers > xpMultiplier): 375.
 		xp = 1500,

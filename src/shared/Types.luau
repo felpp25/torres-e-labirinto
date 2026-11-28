@@ -134,8 +134,9 @@ export type MobDef = {
 
 -- Um ataque de boss. Cada boss tem a própria lista (tema e moveset únicos); a IA só executa o que está descrito.
 -- "Front": área retangular à frente do boss. "Circle": área circular ao redor dele. "AtPlayers": um círculo embaixo de
--- CADA jogador vivo na arena (raio `range`), em `waves` ondas seguidas; cada onda mira de novo.
-export type BossAttackShape = "Front" | "Circle" | "AtPlayers"
+-- CADA jogador vivo na arena (raio `range`), em `waves` ondas seguidas; cada onda mira de novo. "Cone": leque à frente.
+-- "Rays": linhas saindo dele em raios (pula-se por cima ou fica-se entre elas). "Throw": no jogador mais longe.
+export type BossAttackShape = "Front" | "Circle" | "AtPlayers" | "Cone" | "Rays" | "Throw"
 
 export type BossAttackDef = {
 	id: string,
@@ -149,6 +150,33 @@ export type BossAttackDef = {
 	minRange: number?, -- ... e a pelo menos esta (golpe de longe: de perto ficam os outros); padrão 0
 	recovery: number, -- s parado depois do golpe (janela para o jogador revidar)
 	effect: string?, -- efeito visual no golpe (Telegraph), ex.: "MagmaFissure" (rachadura de lava pela faixa)
+	angle: number?, -- Cone: abertura (graus); `range` = alcance a partir do centro dele
+	rays: number?, -- Rays: quantas linhas (`range` = comprimento, `width` = largura de cada uma)
+	-- Por fase do chefão (índice = fase; falta = 1 / 0): quantas vezes o golpe sai seguido (soco duplo) e quantos
+	-- segundos as linhas de Rays ficam queimando depois do golpe
+	phaseRepeats: { number }?,
+	repeatTelegraph: number?, -- aviso das repetições (s)
+	phaseLinger: { number }?,
+	lingerDamage: number?, -- dano por segundo de quem fica nas linhas acesas (fixo, como a lava)
+	-- Throw: a poça de magma que fica onde a pedra cai
+	poolRadius: number?,
+	poolDuration: number?,
+	poolDamage: number?, -- dano por segundo (fixo)
+	cooldown: number?, -- s mínimos entre dois usos deste golpe (golpe de longe: sem isto, ele só arremessava)
+}
+
+-- Ultimate do chefão (sai ao passar de cada limite de vida de `phases`): o chão vira magma; só quem está nas
+-- plataformas da arena escapa. Depois dela, a janela de dano (`exposed`).
+export type BossUltimateDef = {
+	id: string,
+	telegraphTime: number, -- rugido e o chão avermelhando antes
+	duration: number, -- s com o chão em magma
+	damagePerSecond: number, -- fixo (sem Defesa), em quem não está numa plataforma
+}
+
+export type BossExposedDef = {
+	duration: number, -- s ajoelhado, com o núcleo exposto
+	damageTaken: number, -- multiplicador do dano que ele recebe nesse tempo
 }
 
 export type BossDef = {
@@ -158,6 +186,12 @@ export type BossDef = {
 	healthPerExtraPlayer: number, -- +X da vida base por jogador além do primeiro (coop)
 	attacks: { BossAttackDef },
 	attackCooldown: number, -- s entre o fim da recuperação de um ataque e o próximo
+	modelHeight: number?, -- altura do modelo vestido (studs); o modelo de ServerStorage.ChefoesModelos é escalado
+	sleeps: boolean?, -- começa dormindo e acorda quando alguém passa do centro da arena
+	phases: { number }?, -- limites de vida (fração) que trocam de fase, ex.: {0.66, 0.33} = 3 fases
+	ultimate: BossUltimateDef?, -- sai em cada troca de fase
+	exposed: BossExposedDef?, -- janela de dano depois da ultimate
+	comboFromPhase: number?, -- a partir desta fase emenda dois golpes seguidos
 	xp: number, -- para CADA jogador da run, ao derrotar
 	gold: number,
 }

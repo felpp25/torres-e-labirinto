@@ -63,6 +63,7 @@ Keys.RunAttr = table.freeze({
 	BossName = "BossName",
 	BossHealth = "BossHealth",
 	BossMaxHealth = "BossMaxHealth", -- 0 = nenhum boss ativo (o HUD esconde a barra)
+	BossAlert = "BossAlert", -- aviso grande do chefão (ex.: a ultimate); o HUD mostra quando muda; nil = nenhum
 	-- Contadores do jogador (sobrevivem ao fim da run): o HUD avisa quando o número sobe.
 	TowersCompleted = "TowersCompleted", -- torre concluída ("TORRE CONCLUÍDA")
 	GameOvers = "GameOvers", -- game over

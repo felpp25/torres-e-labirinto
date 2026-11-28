@@ -206,19 +206,22 @@ end
 
 -- Constrói o andar `floorNumber` da run (o anterior é destruído, com os mobs dele) e leva os participantes vivos
 -- para a entrada. Sem `seed`: andar novo (seed sorteada). Com `seed`: refaz exatamente aquele andar.
-local function spawnBoss(run: RunRegistry.Run, tower: Towers.TowerDef, arena: RoomBuilder.Arena, folder: Folder)
+local function spawnBoss(
+	run: RunRegistry.Run,
+	tower: Towers.TowerDef,
+	arena: RoomBuilder.Arena,
+	folder: Folder,
+	platforms: { BossService.ArenaPlatform }?
+)
 	local bossDef = Bosses.byId[tower.bossId]
 	assert(bossDef, `boss desconhecido na {tower.displayName}: {tower.bossId}`)
-	BossService.spawn(
-		run,
-		bossDef,
-		arena,
-		arena.center.Y,
-		folder,
-		tower.statMultiplier,
-		tower.rewardMultiplier,
-		tower.xpMultiplier
-	)
+	BossService.spawn(run, bossDef, {
+		center = arena.center,
+		halfX = arena.halfX,
+		halfZ = arena.halfZ,
+		bossSpawn = arena.bossSpawn,
+		platforms = platforms, -- Plataformas dos Poceiros (caverna): abrigo da ultimate
+	}, arena.center.Y, folder, tower.statMultiplier, tower.rewardMultiplier, tower.xpMultiplier)
 end
 
 -- Labirinto (Torre 2): salas pequenas, mobs dormindo nas salas e o puzzle de placas na sala final.
@@ -374,7 +377,7 @@ local function buildCavern(
 	if isBossFloor and arena then
 		GrutaService.clear(run)
 		PuzzleService.clear(run)
-		spawnBoss(run, tower, arena, built.folder)
+		spawnBoss(run, tower, arena, built.folder, built.arenaPlatforms)
 	else
 		BossService.clear(run)
 		GrutaService.setup(run, built, floorNumber, floorSeed, tower)

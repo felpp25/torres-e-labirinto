@@ -22,9 +22,10 @@ local function apply()
 	local towerId = localPlayer:GetAttribute(Keys.RunAttr.TowerId)
 	local tower = if typeof(towerId) == "number" then Towers.byId[towerId] else nil
 	local cavern = inRun and tower ~= nil and tower.layout == "Cavernas"
-	localPlayer.CameraMaxZoomDistance = if cavern
-		then math.min(Caverns.cameraMaxZoom, defaultMaxZoom)
-		else defaultMaxZoom
+	-- no andar do chefão, mais longe: o Fornax tem ~40 studs
+	local bossFloor = localPlayer:GetAttribute(Keys.RunAttr.IsBossFloor) == true
+	local zoom = if bossFloor then Caverns.bossCameraMaxZoom else Caverns.cameraMaxZoom
+	localPlayer.CameraMaxZoomDistance = if cavern then math.min(zoom, defaultMaxZoom) else defaultMaxZoom
 end
 
 function TowerCameraController.init() end
@@ -32,6 +33,7 @@ function TowerCameraController.init() end
 function TowerCameraController.start()
 	localPlayer:GetAttributeChangedSignal(Keys.InRunAttr):Connect(apply)
 	localPlayer:GetAttributeChangedSignal(Keys.RunAttr.TowerId):Connect(apply)
+	localPlayer:GetAttributeChangedSignal(Keys.RunAttr.IsBossFloor):Connect(apply)
 	apply()
 end
 
