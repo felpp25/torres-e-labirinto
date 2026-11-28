@@ -5,7 +5,8 @@
 
 local Types = require(script.Parent.Parent.Types)
 
--- Golem de Obsidiana e Magma (chefão da Torre 1; id antigo "TowerGuardian", quando era o Guardião da Torre): grande e
+-- Fornax, o Coração do Último Poço (chefão da Torre 1; Guia de Designer, seção 6; antes Golem de Obsidiana e Magma e,
+-- antes ainda, Guardião da Torre, daí o id "TowerGuardian"): grande e
 -- lento; dois ataques com aviso no chão. A aparência é o modelo do Tripo (ServerStorage.ChefoesModelos, BossService).
 local GUARDIAN_ATTACKS: { Types.BossAttackDef } = {
 	{
@@ -47,7 +48,7 @@ local GUARDIAN_ATTACKS: { Types.BossAttackDef } = {
 
 local GUARDIAN_BODY: Types.MobDef = {
 	id = "TowerGuardian",
-	displayName = "Golem de Obsidiana e Magma",
+	displayName = "Fornax",
 	health = 1200, -- vida base com 1 jogador
 	damage = 0, -- (os danos estão nos ataques)
 	defense = 10,
@@ -126,7 +127,7 @@ local GEOMANCER_BODY: Types.MobDef = {
 local Bosses: { [string]: Types.BossDef } = {
 	TowerGuardian = {
 		id = "TowerGuardian",
-		displayName = "Golem de Obsidiana e Magma",
+		displayName = "Fornax",
 		body = GUARDIAN_BODY,
 		healthPerExtraPlayer = 0.5, -- 2 jogadores: 1800 de vida; 4 jogadores: 3000
 		attacks = GUARDIAN_ATTACKS,

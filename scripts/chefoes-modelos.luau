@@ -40,7 +40,19 @@ local J = {
 
 -- peça: malha no asset, centro dela no glTF (o export devolve), pai, junta
 type Piece = { mesh: string, center: Vector3, parent: string, joint: Vector3, lava: boolean? }
-type Spec = { bossId: string, asset: number, yaw: number, pieces: { [string]: Piece } }
+-- textura própria (scripts/blender/texturas.py): ids das IMAGENS (não dos Decals que o Open Cloud devolve: o
+-- InsertService:LoadAsset(decal) mostra o id da imagem em Decal.Texture). O brilho no Roblox = (luz + máscara ×
+-- força × tint) × ColorMap: a cor do brilho vem da ColorMap e o tint fica branco.
+type Maps = {
+	color: string,
+	normal: string,
+	roughness: string,
+	metalness: string,
+	emissive: string,
+	emissiveStrength: number,
+	emissiveTint: Color3,
+}
+type Spec = { bossId: string, asset: number, yaw: number, pieces: { [string]: Piece }, maps: Maps? }
 
 -- Neon (mais claro estoura em branco com o Bloom). Na luz de dia da torre, as bolas no tamanho do Blender e com
 -- 230, 90, 30 pareciam adesivos laranja saindo do corpo: ficam menores e mais escuras aqui (o Blender guarda o raio cheio)
@@ -48,11 +60,72 @@ local LAVA_COLOR = Color3.fromRGB(190, 65, 20)
 local LAVA_SCALE = 0.7
 
 local SPECS: { Spec } = {
-	-- Golem de Obsidiana e Magma (Torre 1) COM ESQUELETO: o designer gerou de novo no Tripo com rig Mixamo; no Blender
-	-- (chefoes_tripo.preparar_golem_rig) foi para 11 studs e 9.800 triângulos. Uma peça só, com os ossos (Bones)
-	-- dentro; o cliente anima os ossos (BossVisualController).
+	-- Fornax (Torre 1; Guia de Designer, seção 6) COM ESQUELETO Mixamo do Tripo e TEXTURA PRÓPRIA (a do Tripo não é
+	-- usada): no Blender (scripts/blender/texturas.py) foi para 11 studs (o corpo do chefão atual; o guia pede 35-45 com
+	-- a arena nova) e 9.899 triângulos, ganhou UV nova e os 5 mapas (basalto, lava nas frestas, Coração de Brasa).
 	{
 		bossId = "TowerGuardian",
+		asset = 133723810211872,
+		yaw = 0,
+		pieces = {
+			Corpo = { mesh = "Fornax", center = Vector3.new(0, 5.5, 0), parent = "", joint = Vector3.zero },
+		},
+		maps = {
+			color = "rbxassetid://119929079227158",
+			normal = "rbxassetid://78378931866883",
+			roughness = "rbxassetid://106040741603606",
+			metalness = "rbxassetid://118398041449776",
+			emissive = "rbxassetid://81585413024998",
+			-- medido no Studio: com 3 a lava estourava em amarelo-branco com o Bloom; com 1,2 fica laranja
+			emissiveStrength = 1.2,
+			emissiveTint = Color3.new(1, 1, 1),
+		},
+	},
+	-- Cavaleiro (chefão da Torre 2 no Guia de Designer, seção 7; nome, golpes e arena a definir): esqueleto Mixamo do
+	-- Tripo e textura própria (armadura Gunmetal, espinhos e costelas de prata, capa roxo-escura, olhos roxos). O jogo
+	-- ainda não usa: a Torre 2 continua com o Kokuryū ("Geomancer") até o cavaleiro ganhar golpes.
+	{
+		bossId = "Cavaleiro",
+		asset = 76337117134214,
+		yaw = 0,
+		pieces = {
+			Corpo = { mesh = "Cavaleiro", center = Vector3.new(0, 5.5, 0), parent = "", joint = Vector3.zero },
+		},
+		maps = {
+			color = "rbxassetid://126095898627537",
+			normal = "rbxassetid://131142891601598",
+			roughness = "rbxassetid://73309721677441",
+			metalness = "rbxassetid://116131996170340",
+			emissive = "rbxassetid://77843290354625",
+			emissiveStrength = 2, -- guia: roxo com força 1,5 a 3
+			emissiveTint = Color3.new(1, 1, 1),
+		},
+	},
+	-- Kokuryū ESTICADO (chefão secreto da Torre 2, numa sala secreta dos andares 1-4; GDD): malha nova do Tripo, com
+	-- esqueleto "Outro" (tripo::Root/Spine/Head) e textura própria (escamas violeta, barriga preta, musgo, pontas dos
+	-- espinhos em chama roxa). 60 studs de comprimento (o tamanho final sai no blockout). O jogo ainda não usa: a
+	-- Torre 2 continua com o Kokuryū enrolado ("Geomancer", abaixo) até a sala secreta existir.
+	{
+		bossId = "Kokuryu",
+		asset = 91658586507149,
+		yaw = 0,
+		pieces = {
+			Corpo = { mesh = "Kokuryu", center = Vector3.new(0, 10, 0), parent = "", joint = Vector3.zero },
+		},
+		maps = {
+			color = "rbxassetid://133304711125606",
+			normal = "rbxassetid://134394226521913",
+			roughness = "rbxassetid://131105820641764",
+			metalness = "rbxassetid://118398041449776",
+			emissive = "rbxassetid://123844308345691",
+			emissiveStrength = 2,
+			emissiveTint = Color3.new(1, 1, 1),
+		},
+	},
+	-- Reserva (o jogo não usa): o Golem de Obsidiana e Magma com o esqueleto Mixamo e a textura do Tripo
+	-- (chefoes_tripo.preparar_golem_rig: 11 studs e 9.800 triângulos), de antes do Fornax.
+	{
+		bossId = "TowerGuardian_Golem",
 		asset = 93271892979410,
 		yaw = 0,
 		pieces = {
@@ -182,10 +255,21 @@ local SPECS: { Spec } = {
 			},
 		},
 	},
-	-- Kokuryū (Torre 2): uma peça só, girando em volta dos pés. Gira 22,5°: com 0 a cabeça olha para o lado; com 45
-	-- ela olha para a frente, mas o corpo enrolado fica de perfil e parece fino.
+	-- Kokuryū (Torre 2) COM ESQUELETO: o designer gerou de novo no Tripo com rig "Outro"; no Blender
+	-- (chefoes_tripo.preparar_kokuryu_rig) a cauda foi consertada (o nó onde ela passa por cima do corpo virou um bloco
+	-- só), a escala foi para 14 studs e o giro de 45° ficou aplicado. Gira mais 22,5° aqui: com 0 a cabeça olha para o
+	-- lado; com 45 ela olha para a frente, mas o corpo enrolado fica de perfil e parece fino.
 	{
 		bossId = "Geomancer",
+		asset = 96991300145861,
+		yaw = 22.5,
+		pieces = {
+			Corpo = { mesh = "KokuryuRig", center = Vector3.new(0, 7.0, 0), parent = "", joint = Vector3.zero },
+		},
+	},
+	-- Reserva (o jogo não usa): o Kokuryū de uma peça, sem esqueleto.
+	{
+		bossId = "Geomancer_Inteiro",
 		asset = 119906539899630,
 		yaw = 22.5,
 		pieces = {
@@ -215,7 +299,14 @@ for _, spec in SPECS do
 	model.Name = spec.bossId
 	local first: BasePart? = nil
 	for name, piece in spec.pieces do
-		local found = source:FindFirstChild(piece.mesh, true)
+		-- a MeshPart pelo nome (o asset pode ter um Model com o mesmo nome por cima dela, como o do Fornax)
+		local found: Instance? = nil
+		for _, d in source:GetDescendants() do
+			if d:IsA("MeshPart") and d.Name == piece.mesh then
+				found = d
+				break
+			end
+		end
 		assert(found and found:IsA("MeshPart"), `falta a malha {piece.mesh} no asset {spec.asset}`)
 		local part = found:Clone()
 		part.Name = name
@@ -232,6 +323,24 @@ for _, spec in SPECS do
 			part.Color = LAVA_COLOR
 			part.TextureID = ""
 			part.CastShadow = false
+		end
+		local maps = spec.maps
+		if maps then
+			part.TextureID = ""
+			for _, old in part:GetChildren() do
+				if old:IsA("SurfaceAppearance") then
+					old:Destroy()
+				end
+			end
+			local look = Instance.new("SurfaceAppearance")
+			look.ColorMap = maps.color
+			look.NormalMap = maps.normal
+			look.RoughnessMap = maps.roughness
+			look.MetalnessMap = maps.metalness
+			look.EmissiveMaskContent = Content.fromUri(maps.emissive)
+			look.EmissiveStrength = maps.emissiveStrength
+			look.EmissiveTint = maps.emissiveTint
+			look.Parent = part
 		end
 		part:SetAttribute("Pai", piece.parent)
 		part:SetAttribute("Junta", (turn * CFrame.new(piece.joint)).Position)
