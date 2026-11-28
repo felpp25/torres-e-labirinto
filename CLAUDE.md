@@ -247,8 +247,17 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     as torres (12, 0, 0), Tanu na ponta da loja e Brokk na ponta da Forja. Falar = levar o personagem até perto e
     apertar F (`user_keyboard_input`); a conversa avança com Espaço. O prompt mais perto ganha: ao lado do balcão, o
     F abre o NPC, não a loja (medido com Tanu).
+  - **Torre 1 = caverna** (`Balance/Towers` > `layout = "Cavernas"`; a Torre 2 é `"Labirinto"`): `CavernGenerator`
+    (grade 7 × 7, só dados; `debugMap` imprime o mapa no Output a cada andar) → `CavernBuilder` (greybox) →
+    `GrutaService` (acordar, Véu, mobs, placas, Portal). No workspace: `Floor_<n>/Gruta_<i>_<papel>_<tamanho>` (i = 1
+    Entrada, depois o caminho em ordem, o Portal por último e os ramos no fim) e `Floor_<n>/Mobs`. Os mobs só nascem
+    quando a gruta acorda (`Room` = índice da gruta). As grutas não fecham: o único `VeuDeCristal` fica na penúltima
+    gruta do caminho, na boca da Gruta do Portal, e some com 80% dos mobs do andar mortos (Attributes `MobsDefeated` /
+    `MobsNeeded` / `GateOpen`). Testar pelo servidor: `PivotTo` para o centro do `Floor` da gruta acorda;
+    `Humanoid.Health = 0` nos mobs conta (`Destroy` NÃO conta: o Died não dispara); pisar nas `Puzzle/Plate_*` da Gruta
+    do Portal acende o `PortalDaDobra`; ficar nele leva ao próximo andar. O andar 5 é fixo (Antecâmara + arena).
   - **Várias runs por servidor** (`server/Runs/RunRegistry`): cada grupo tem a sua run em `workspace.Runs.Run_<id>`,
-    a 1000 studs da anterior. O estado da run (andar, vidas, placas, chefão) fica em Attributes de cada
+    a 2400 studs da anterior (o andar em caverna ocupa até ~1.570). O estado da run (andar, vidas, placas, chefão) fica em Attributes de cada
     participante (`Keys.RunAttr`), não no workspace. Serviços da run recebem a `run` como parâmetro.
 - **Salvamento (DataService):** no Studio usa o DataStore `PlayerData_Studio` (separado do jogo publicado,
   `PlayerData`). Precisa de "Enable Studio Access to API Services" ligado (Configurações da Experiência >

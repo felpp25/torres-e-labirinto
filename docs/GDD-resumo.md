@@ -84,6 +84,40 @@
 
 ## Andares
 
+- **Torre 1 nova: Caverna das Profundezas (decisões do designer, 28/11/2026; detalhes no Guia de Designer, seção 5).**
+  A Torre 1 troca o labirinto de salas pelas cavernas do guia: grutas de 80 a 220 studs ligadas por bocas e
+  gargantas numa grade de 7 × 7 células de 224 studs, sorteada por semente; cada gruta acorda (os mobs nascem) quando
+  o grupo entra; o andar termina no **Portal da Dobra**.
+  - **As grutas não fecham (designer, 28/11, depois de testar):** os túneis ficam sempre abertos. A **única passagem
+    fechada** é a da penúltima gruta do caminho para a Gruta do Portal (a do puzzle): o **Véu de Cristal** fica ali e
+    só abre quando o grupo derrota **80% dos mobs do andar**, para ninguém atravessar até o puzzle sem lutar. Os mobs
+    da Gruta do Portal ficam atrás do Véu e não entram na conta; os dos ramos entram. Quantos mobs cada gruta terá é
+    sorteado no começo do andar (semente + tamanho do grupo), para a meta existir desde a entrada. HUD: "Mobs x/y" e
+    depois "Passagem aberta!". Descartado: o Véu do guia em toda gruta, com o grupo puxado para dentro (testado: o
+    designer não gostou).
+  - **Duração:** a run passa a ter os **30–35 min** do guia (antes 15–20) e a **recompensa por run sobe ~1,8×**, para
+    o ganho por HORA continuar o de hoje (as contas do GDD feitas em horas não mudam; as feitas em runs, como o
+    Kokuryū em 20 runs, continuam valendo em runs). O fator exato sai do tempo medido no playtest da torre nova.
+    Descartados: mesma recompensa por run (a progressão por hora cairia quase pela metade) e manter 15–20 min com
+    grutas menores (foge do tamanho do guia).
+  - **Placas acendem o Portal (designer):** o puzzle de placas continua, dentro da Gruta do Portal: limpar a gruta faz
+    as placas aparecerem; com todas ativas, o Portal da Dobra acende. O Portal é o **checkpoint** (revive os mortos,
+    enche vida e mana) e leva o grupo junto. Descartado: só limpar a gruta (o guia não tem puzzle).
+  - **Torre 2 fica no labirinto atual** até o designer desenhar os andares dela (ruína metalizada).
+  - **Ordem:** primeiro a torre jogável em Parts (formas das grutas, gerador, Véu e Portal, com os mobs de hoje) para
+    medir o tempo da run; depois Terrain, os 4 ambientes do MVP, segredos, peças e efeitos (fases do guia).
+  - **Construído (28/11, greybox em Parts, testado):** gerador por semente (20 sementes por andar, todas válidas),
+    grutas e gargantas, a gruta acorda a 12 studs da borda, mobs a 30+ studs das bocas, a passagem dos 80%, placas na
+    Gruta do Portal, Portal da Dobra (checkpoint, grupo junto), andar 5 fixo (Antecâmara + arena redonda de 280) e o
+    wipe refazendo o mesmo andar. HUD: "Mobs x/y", "Placas", "Portal da Dobra x/y"; zoom máximo da câmera 45 na torre.
+    A Torre 2 continua no labirinto.
+  - **Valores iniciais (o guia não fixa; ajustar no playtest, tudo em `Balance/Caverns`):** Gruta Longa de 120 × 200
+    (o guia diz 240, que ocuparia duas células); tamanho das grutas sorteado por pesos (andares rasos com P e M, fundos
+    com M, Longa e G); mobs para 4 jogadores como no guia e, com menos, × 0,55 / 0,70 / 0,85 (1 / 2 / 3 jogadores),
+    nunca menos de 3; ramos são uma gruta de combate sem prêmio por enquanto.
+  - **Ainda não:** Terrain e ambientes, segredos (Vereda Oculta e Gruta Esquecida), elite (o Caldeirão não tem malha),
+    Brasa de Áuren, o Fornax de 35-45 studs com os golpes do guia (hoje 11 studs na arena de 280), a Lasca-Viva como
+    mob e o fator exato da recompensa (sai do tempo medido da run nova).
 - Cada andar é um labirinto gerado a partir de salas sorteadas: **8 a 12 salas**, sempre com caminho garantido
   da entrada até a sala do puzzle.
 - Um **puzzle simples (30 a 90 s)** abre a escada (o **checkpoint**) para o próximo andar.
