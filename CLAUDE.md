@@ -262,6 +262,12 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     do Portal acende o `PortalDaDobra`; ficar nele leva ao próximo andar. O andar 5 é fixo (Antecâmara + arena).
     Cronômetro no console (`[Tempo]`): cada andar (do começo à passagem, wipes incluídos) e o total no fim da run
     (vitória = queda do chefão; também game over e saída). `GoToFloor` conta como andar concluído.
+    **Caverna em Terrain** (`Dungeon/CavernTerrain` + `CavernDecor`, números em `Balance/Caverns > terrain/decor`):
+    gerada na hora (o Terrain dos testes some ao parar o Play) e apagada por região quando o andar acaba. Não há mais
+    `Floor` nas pastas das grutas (o chão é Terrain em y = 50): ache o centro pela célula do mapa do console
+    (origem 1000, 50, 0 + célula × 224). NÃO teleporte o personagem para um ponto qualquer da gruta: dentro de um
+    rochedo de Terrain ele é empurrado através da casca do chão (a rede de segurança do DungeonService o devolve à
+    entrada). Para fotos, tire os mobs com `Destroy` e prenda a câmera (as Gotas da Fenda são a única luz).
   - **Várias runs por servidor** (`server/Runs/RunRegistry`): cada grupo tem a sua run em `workspace.Runs.Run_<id>`,
     a 2400 studs da anterior (o andar em caverna ocupa até ~1.570). O estado da run (andar, vidas, placas, chefão) fica em Attributes de cada
     participante (`Keys.RunAttr`), não no workspace. Serviços da run recebem a `run` como parâmetro.

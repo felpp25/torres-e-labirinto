@@ -8,8 +8,9 @@
 --   Realistic e ShadowSoftness 0,12, que ficam no Lighting do place (valem para lobby e torre).
 --   Versões anteriores: a do briefing (24, 20, 34; névoa escura 0,4) deixava a rocha preta; a primeira correção
 --   (75, 62, 105; exposição +0,8) achatava tudo num violeta morno.
--- - Torre: o visual de antes do Lobby 1 (luz de dia do template), até as torres ganharem iluminação própria. Sem
---   isso, os andares (greybox, sem luzes) ficariam escuros demais para jogar.
+-- - Caverna: a Torre 1 (andares em caverna de Terrain, Balance/Towers > layout).
+-- - Torre: o visual de antes do Lobby 1 (luz de dia do template), na Torre 2 (labirinto greybox, sem luzes) até ela
+--   ganhar iluminação própria.
 
 export type Preset = {
 	clockTime: number,
@@ -68,6 +69,38 @@ local Lobby1: Preset = {
 	sky = { starCount = 0, celestialBodiesShown = false },
 }
 
+-- Torre em caverna (Torre 1, Caverna das Profundezas): fechada como o lobby, então a mesma regra (luz de fundo toda
+-- no Ambient, sem céu). Ainda sem as luzes de cada ambiente (cristais, lava, musgo: fase dos ambientes do guia);
+-- névoa roxa curta dá profundidade às
+-- grutas grandes. As Gotas da Fenda (estalactites com cristal roxo e luz, CavernDecor) são as fontes de luz.
+local Caverna: Preset = {
+	clockTime = 0,
+	brightness = 3,
+	-- mais baixo que o lobby: as Gotas da Fenda (luz roxa) e os cristais dos ambientes fazem o contraste
+	ambient = Color3.fromRGB(132, 120, 170),
+	outdoorAmbient = Color3.fromRGB(0, 0, 0),
+	environmentDiffuseScale = 0,
+	environmentSpecularScale = 1,
+	exposureCompensation = 0.4,
+	atmosphere = {
+		density = 0.34,
+		offset = 0.1,
+		color = Color3.fromRGB(120, 105, 150),
+		decay = Color3.fromRGB(80, 66, 108),
+		glare = 0.05,
+		haze = 0.8,
+	},
+	bloom = { intensity = 0.6, size = 24, threshold = 1.4 },
+	colorCorrection = {
+		brightness = 0,
+		contrast = 0.14,
+		saturation = 0.05,
+		tintColor = Color3.fromRGB(255, 250, 255),
+	},
+	sunRays = { enabled = false, intensity = 0.01, spread = 0.1 },
+	sky = { starCount = 0, celestialBodiesShown = false },
+}
+
 local Tower: Preset = {
 	clockTime = 14.5,
 	brightness = 3,
@@ -92,5 +125,6 @@ local Tower: Preset = {
 
 return table.freeze({
 	Lobby1 = Lobby1,
+	Caverna = Caverna,
 	Tower = Tower,
 })

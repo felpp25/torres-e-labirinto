@@ -122,6 +122,13 @@ local function spawnPoint(gruta: CavernBuilder.Gruta, rng: Random): Vector3
 		for _, mouth in gruta.mouths do
 			nearest = math.min(nearest, (point - mouth.position).Magnitude)
 		end
+		local free = true
+		for _, obstacle in gruta.obstacles do
+			free = free and (point - obstacle.position).Magnitude >= obstacle.radius + 3
+		end
+		if not free then
+			continue -- em cima de uma rocha ou estalagmite (CavernDecor)
+		end
 		if nearest >= Caverns.spawnMinDistance then
 			return point
 		end
@@ -299,13 +306,15 @@ local function buildGate(built: CavernBuilder.BuiltCavern): Part?
 	if not mouth then
 		return nil
 	end
-	local w, h = Caverns.mouthWidth, Caverns.mouthHeight
+	-- no meio da garganta, na fronteira das células (só a garganta passa ali); mais largo e alto que ela, porque as
+	-- paredes e o teto de rocha da garganta são irregulares
+	local w, h = Caverns.gargantaWidth + 10, Caverns.terrain.gargantaHeight + 6
 	local alongX = mouth.dir == "N" or mouth.dir == "S"
 	local veil = Instance.new("Part")
 	veil.Name = "VeuDeCristal"
 	veil.Anchored = true
 	veil.Size = if alongX then Vector3.new(w, h, 1.5) else Vector3.new(1.5, h, w)
-	veil.CFrame = CFrame.new(mouth.position + Vector3.new(0, h / 2, 0))
+	veil.CFrame = CFrame.new(mouth.gate + Vector3.new(0, h / 2, 0))
 	veil.Color = VEIL_COLOR
 	veil.Material = Enum.Material.Neon
 	veil.Transparency = 0.55

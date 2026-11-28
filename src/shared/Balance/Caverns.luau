@@ -78,6 +78,53 @@ local Caverns = {
 	checkInterval = 0.15, -- s entre verificações (acordar, Véu, Portal)
 
 	cameraMaxZoom = 45, -- guia: zoom máximo ~45 studs dentro da torre
+
+	-- Caverna em Terrain (guia, fase 4 da Torre 1; CavernTerrain): só uma casca de rocha em volta das grutas e das
+	-- gargantas, gerada quando o andar nasce e apagada quando ele acaba. O chão onde se luta é plano.
+	terrain = {
+		enabled = true,
+		shell = 8, -- espessura da rocha em volta dos vazios
+		-- paredes irregulares: na base, de 3 para dentro até 10 para fora do retângulo útil (sem passar da própria
+		-- célula menos 4, para nunca encostar na gruta vizinha); acima de 10 studs avançam até 6 para dentro (guia:
+		-- faixa lisa de 8 junto às paredes, pontas de rocha só acima de 10)
+		wallOut = 10,
+		wallIn = 3,
+		overhang = 6,
+		overhangFrom = 10,
+		-- teto em cúpula (guia): {na borda, no meio}; arena 100+
+		ceilings = {
+			Entrada = { 40, 46 },
+			P = { 45, 55 },
+			M = { 55, 68 },
+			Longa = { 55, 68 },
+			G = { 70, 88 },
+			Portal = { 55, 68 },
+		} :: { [GrutaKind]: { number } },
+		arenaCeiling = { 100, 112 },
+		gargantaHeight = 24, -- guia: garganta de 20 × 24
+		ceilingNoise = 6,
+	},
+
+	-- Decoração (malhas do lobby: ServerStorage.Lobby1Modelos.Formacoes; CavernDecor). Por 10.000 studs² de chão.
+	decor = {
+		stalactites = 3.5, -- Presas do Teto, penduradas; a ponta sempre acima de `stalactiteClearance` do chão
+		stalactiteClearance = 12,
+		stalagmites = 1.4, -- Agulhas de Pedra no chão (obstáculos)
+		boulders = 0.8, -- rochedos de Terrain no chão (domos de rocha: obstáculos que servem de cobertura)
+		boulderRadius = { 5, 9 },
+		-- Gotas da Fenda (estalactite com gota de cristal roxo) com luz: as fontes de luz das grutas até a fase dos
+		-- ambientes (guia: a luz vem das fontes do mundo; poucas PointLights, sem sombra, pelo celular)
+		gotas = 0.7, -- P 1, M 2, G 3 (no mínimo 1 por gruta)
+		gotasMax = 3,
+		arenaGotas = 5,
+		gotaLightRange = 60, -- o máximo do Roblox: com 45 a luz, lá no alto, mal chegava ao chão
+		gotaLightBrightness = 1.8,
+		wallRockSpacing = 34, -- pedras encostadas na base das paredes (fora do chão útil), uma a cada N studs
+		obstacleMaxShare = 0.15, -- guia: obstáculos em no máximo 15% do chão
+		mouthClearance = 16, -- guia: longe das bocas
+		centerClearance = 18, -- livre no meio de cada gruta
+		portalClearance = 50, -- na Gruta do Portal: o Portal (12) e as placas (a 40)
+	},
 }
 
 for index, rule in FLOORS do

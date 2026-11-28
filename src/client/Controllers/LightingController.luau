@@ -9,6 +9,7 @@ local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage"
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Keys = require(Shared:WaitForChild("Keys"))
+local Towers = require(Shared:WaitForChild("Balance"):WaitForChild("Towers"))
 local LightingPresets = require(script.Parent.Parent:WaitForChild("LightingPresets"))
 
 local localPlayer = Players.LocalPlayer
@@ -105,7 +106,13 @@ end
 
 local function refresh()
 	local inRun = localPlayer:GetAttribute(Keys.InRunAttr) == true
-	apply(if inRun then LightingPresets.Tower else LightingPresets.Lobby1)
+	if not inRun then
+		apply(LightingPresets.Lobby1)
+		return
+	end
+	local towerId = localPlayer:GetAttribute(Keys.RunAttr.TowerId)
+	local tower = if typeof(towerId) == "number" then Towers.byId[towerId] else nil
+	apply(if tower and tower.layout == "Cavernas" then LightingPresets.Caverna else LightingPresets.Tower)
 end
 
 function LightingController.init() end
@@ -113,6 +120,7 @@ function LightingController.init() end
 function LightingController.start()
 	refresh()
 	localPlayer:GetAttributeChangedSignal(Keys.InRunAttr):Connect(refresh)
+	localPlayer:GetAttributeChangedSignal(Keys.RunAttr.TowerId):Connect(refresh)
 end
 
 return LightingController

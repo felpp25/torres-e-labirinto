@@ -1,7 +1,8 @@
 --!strict
--- Constrói um andar em CAVERNA (CavernGenerator) em greybox de Parts: piso e paredes de cada gruta, com uma boca no
--- meio da parede onde há ligação, e as gargantas entre as bocas. O andar 5 é fixo: a Antecâmara (gruta de entrada)
--- e a arena redonda do chefão (Guia de Designer, seção 5). A fase de Terrain troca as paredes por rocha escavada.
+-- Constrói um andar em CAVERNA (CavernGenerator): a geometria de cada gruta (retângulo útil e bocas no meio das paredes
+-- onde há ligação), as gargantas entre as bocas e, no andar 5 (fixo), a Antecâmara e a arena redonda do chefão (Guia de
+-- Designer, seção 5). Com `Caverns.terrain.enabled`, as paredes, o chão e o teto são rocha de Terrain (CavernTerrain) e
+-- aqui só ficam as pastas e a geometria; sem ele, o greybox de Parts (piso e paredes retas).
 -- Coordenadas: célula (x, y) -> origem + (x, 0, y) × cellSize; o topo do piso fica na altura da origem.
 
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,9 +13,15 @@ local RoomBuilder = require(script.Parent.RoomBuilder)
 
 export type Mouth = {
 	dir: CavernGenerator.Dir,
-	position: Vector3, -- meio da boca, no chão, no plano da parede
+	position: Vector3, -- meio da boca, no chão, no plano da parede (borda do retângulo útil)
 	outward: Vector3, -- para fora da gruta
+	-- meio da garganta na fronteira entre as duas células: só a garganta passa ali (as paredes irregulares de cada gruta
+	-- ficam dentro da própria célula), então um Véu nesse ponto fecha a passagem inteira
+	gate: Vector3,
 }
+
+-- Rocha, estalagmite ou outro obstáculo no chão (círculo): os mobs não nascem em cima
+export type Obstacle = { position: Vector3, radius: number }
 
 export type Gruta = {
 	index: number,
@@ -22,18 +29,23 @@ export type Gruta = {
 	role: CavernGenerator.Role,
 	pathIndex: number?,
 	center: Vector3, -- centro do piso, na altura do topo do piso
-	halfX: number,
+	halfX: number, -- retângulo útil (o chão plano onde se luta)
 	halfZ: number,
 	mouths: { Mouth },
 	folder: Folder,
+	obstacles: { Obstacle }, -- preenchido pela decoração (CavernDecor)
 }
+
+-- Garganta reta entre duas bocas (pontos no chão, na borda de cada retângulo útil)
+export type Garganta = { from: Vector3, to: Vector3 }
 
 export type BuiltCavern = {
 	folder: Folder,
 	grutas: { Gruta },
+	gargantas: { Garganta },
 	entrance: Gruta,
 	portal: Gruta?, -- andares 1 a 4
-	arena: RoomBuilder.Arena?, -- andar 5
+	arena: RoomBuilder.Arena?, -- andar 5 (centro e raio: halfX)
 	pathCount: number,
 }
 
@@ -54,6 +66,11 @@ local COLORS: { [string]: Color3 } = {
 local WALL_COLOR = Color3.fromRGB(55, 50, 64)
 
 local CavernBuilder = {}
+
+-- Greybox de Parts só sem o Terrain (com ele, as pastas ficam vazias até a decoração e o fluxo das grutas)
+local function solid(): boolean
+	return not Caverns.terrain.enabled
+end
 
 local function makePart(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -96,7 +113,8 @@ local function floorSlab(name: string, center: Vector3, sizeX: number, sizeZ: nu
 	makePart(name, Vector3.new(sizeX, ft, sizeZ), CFrame.new(center - Vector3.new(0, ft / 2, 0)), color, parent)
 end
 
--- Gruta retangular: piso, 4 paredes (com boca nos lados de `links`).
+-- Gruta retangular: piso, 4 paredes (com boca nos lados de `links`). `gateDistance` = do centro até a fronteira da
+-- célula (onde fica o ponto `gate` de cada boca).
 local function buildGruta(
 	index: number,
 	kind: Caverns.GrutaKind,
@@ -106,23 +124,32 @@ local function buildGruta(
 	halfX: number,
 	halfZ: number,
 	links: { [string]: boolean },
+	gateDistance: number,
 	parent: Instance
 ): Gruta
 	local folder = Instance.new("Folder")
 	folder.Name = `Gruta_{index}_{role}_{kind}`
 	folder.Parent = parent
-	floorSlab("Floor", center, halfX * 2, halfZ * 2, COLORS[role], folder)
+	if solid() then
+		floorSlab("Floor", center, halfX * 2, halfZ * 2, COLORS[role], folder)
+	end
 	local t = Caverns.wallThickness
 	local mouths: { Mouth } = {}
 	for dir, outward in OUTWARD do
 		local alongX = dir == "N" or dir == "S"
 		local half = if alongX then halfZ else halfX
 		local length = (if alongX then halfX else halfZ) * 2 + t * 2 -- fecha os cantos
-		local wallCenter = center + outward * (half + t / 2)
 		local hasMouth = links[dir] == true
-		wall(wallCenter, alongX, length, hasMouth, folder)
+		if solid() then
+			wall(center + outward * (half + t / 2), alongX, length, hasMouth, folder)
+		end
 		if hasMouth then
-			table.insert(mouths, { dir = dir, position = center + outward * half, outward = outward })
+			table.insert(mouths, {
+				dir = dir,
+				position = center + outward * half,
+				outward = outward,
+				gate = center + outward * math.max(gateDistance, half),
+			})
 		end
 	end
 	return {
@@ -135,13 +162,15 @@ local function buildGruta(
 		halfZ = halfZ,
 		mouths = mouths,
 		folder = folder,
+		obstacles = {},
 	}
 end
 
--- Garganta reta de `from` até `to` (pontos no chão, alinhados em X ou Z): piso e duas paredes.
-local function garganta(from: Vector3, to: Vector3, parent: Instance)
+-- Garganta reta de `from` até `to` (pontos no chão, alinhados em X ou Z): piso e duas paredes no greybox.
+local function garganta(from: Vector3, to: Vector3, parent: Instance, list: { Garganta })
 	local length = (to - from).Magnitude
-	if length < 0.5 then
+	table.insert(list, { from = from, to = to })
+	if length < 0.5 or not solid() then
 		return
 	end
 	local mid = (from + to) / 2
@@ -172,7 +201,18 @@ function CavernBuilder.build(plan: CavernGenerator.CavernPlan, origin: Vector3, 
 	for _, gp in plan.grutas do
 		local center = origin + Vector3.new(gp.x, 0, gp.y) * Caverns.cellSize
 		local halfX, halfZ = halfSizes(gp.kind, gp.longAxis)
-		local gruta = buildGruta(gp.index, gp.kind, gp.role, gp.pathIndex, center, halfX, halfZ, gp.links, folder)
+		local gruta = buildGruta(
+			gp.index,
+			gp.kind,
+			gp.role,
+			gp.pathIndex,
+			center,
+			halfX,
+			halfZ,
+			gp.links,
+			Caverns.cellSize / 2,
+			folder
+		)
 		table.insert(grutas, gruta)
 		byCell[`{gp.x},{gp.y}`] = gruta
 		if gp.role == "Entrada" then
@@ -182,9 +222,10 @@ function CavernBuilder.build(plan: CavernGenerator.CavernPlan, origin: Vector3, 
 		end
 	end
 	-- Gargantas: uma por ligação, criada pela gruta do lado Leste/Sul da dupla
-	local gargantas = Instance.new("Folder")
-	gargantas.Name = "Gargantas"
-	gargantas.Parent = folder
+	local gargantasFolder = Instance.new("Folder")
+	gargantasFolder.Name = "Gargantas"
+	gargantasFolder.Parent = folder
+	local gargantas: { Garganta } = {}
 	for _, gp in plan.grutas do
 		local a = byCell[`{gp.x},{gp.y}`]
 		for _, dir in { "E", "S" } do
@@ -193,7 +234,7 @@ function CavernBuilder.build(plan: CavernGenerator.CavernPlan, origin: Vector3, 
 				local b = byCell[`{gp.x + step.X},{gp.y + step.Z}`]
 				local halfA = if dir == "E" then a.halfX else a.halfZ
 				local halfB = if dir == "E" then b.halfX else b.halfZ
-				garganta(a.center + step * halfA, b.center - step * halfB, gargantas)
+				garganta(a.center + step * halfA, b.center - step * halfB, gargantasFolder, gargantas)
 			end
 		end
 	end
@@ -202,6 +243,7 @@ function CavernBuilder.build(plan: CavernGenerator.CavernPlan, origin: Vector3, 
 	return {
 		folder = folder,
 		grutas = grutas,
+		gargantas = gargantas,
 		entrance = entrance,
 		portal = portal,
 		arena = nil,
@@ -221,43 +263,47 @@ function CavernBuilder.buildBossFloor(floorNumber: number, origin: Vector3, pare
 	local arenaFolder = Instance.new("Folder")
 	arenaFolder.Name = "Arena"
 	arenaFolder.Parent = folder
-	local ft = Caverns.floorThickness
-	local disc = makePart(
-		"Floor",
-		Vector3.new(ft, Caverns.arenaDiameter + t * 2, Caverns.arenaDiameter + t * 2),
-		CFrame.new(center - Vector3.new(0, ft / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-		COLORS.Arena,
-		arenaFolder
-	)
-	disc.Shape = Enum.PartType.Cylinder
-	-- Parede redonda: polígono de N lados; o lado voltado para o sul (+z) fica aberto (boca para a garganta)
-	local n = Caverns.arenaWallSegments
-	local chord = 2 * (radius + t) * math.sin(math.pi / n) + 0.5
-	for k = 1, n - 1 do
-		local angle = 2 * math.pi * k / n
-		local dir = Vector3.new(math.sin(angle), 0, math.cos(angle))
-		local position = center + dir * (radius + t / 2) + Vector3.new(0, Caverns.wallHeight / 2, 0)
-		makePart(
-			"Wall",
-			Vector3.new(chord, Caverns.wallHeight, t),
-			CFrame.lookAt(position, position + dir),
-			WALL_COLOR,
+	if solid() then
+		local ft = Caverns.floorThickness
+		local disc = makePart(
+			"Floor",
+			Vector3.new(ft, Caverns.arenaDiameter + t * 2, Caverns.arenaDiameter + t * 2),
+			CFrame.new(center - Vector3.new(0, ft / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			COLORS.Arena,
 			arenaFolder
 		)
+		disc.Shape = Enum.PartType.Cylinder
+		-- Parede redonda: polígono de N lados; o lado voltado para o sul (+z) fica aberto (boca para a garganta)
+		local n = Caverns.arenaWallSegments
+		local chord = 2 * (radius + t) * math.sin(math.pi / n) + 0.5
+		for k = 1, n - 1 do
+			local angle = 2 * math.pi * k / n
+			local dir = Vector3.new(math.sin(angle), 0, math.cos(angle))
+			local position = center + dir * (radius + t / 2) + Vector3.new(0, Caverns.wallHeight / 2, 0)
+			makePart(
+				"Wall",
+				Vector3.new(chord, Caverns.wallHeight, t),
+				CFrame.lookAt(position, position + dir),
+				WALL_COLOR,
+				arenaFolder
+			)
+		end
+		-- o lado sul: parede reta com uma boca do tamanho da garganta (o lado do polígono é mais largo que ela)
+		wall(center + Vector3.new(0, 0, radius + t / 2), true, chord, true, arenaFolder)
 	end
-	-- o lado sul: parede reta com uma boca do tamanho da garganta (o lado do polígono é mais largo que ela)
-	wall(center + Vector3.new(0, 0, radius + t / 2), true, chord, true, arenaFolder)
 
 	local entradaKind: Caverns.GrutaKind = "Entrada"
 	local antHalf = Caverns.sizes[entradaKind].x / 2
 	local antCenter = center + Vector3.new(0, 0, radius + Caverns.arenaGarganta + antHalf)
-	local entrance = buildGruta(1, "Entrada", "Entrada", nil, antCenter, antHalf, antHalf, { N = true }, folder)
-	garganta(center + Vector3.new(0, 0, radius), antCenter - Vector3.new(0, 0, antHalf), folder)
+	local entrance = buildGruta(1, "Entrada", "Entrada", nil, antCenter, antHalf, antHalf, { N = true }, 0, folder)
+	local gargantas: { Garganta } = {}
+	garganta(center + Vector3.new(0, 0, radius), antCenter - Vector3.new(0, 0, antHalf), folder, gargantas)
 
 	folder.Parent = parent
 	return {
 		folder = folder,
 		grutas = { entrance },
+		gargantas = gargantas,
 		entrance = entrance,
 		portal = nil,
 		arena = {

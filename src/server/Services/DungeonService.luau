@@ -23,6 +23,9 @@ local MazeGenerator = require(script.Parent.Parent.Dungeon.MazeGenerator)
 local RoomBuilder = require(script.Parent.Parent.Dungeon.RoomBuilder)
 local CavernGenerator = require(script.Parent.Parent.Dungeon.CavernGenerator)
 local CavernBuilder = require(script.Parent.Parent.Dungeon.CavernBuilder)
+local CavernTerrain = require(script.Parent.Parent.Dungeon.CavernTerrain)
+local CavernDecor = require(script.Parent.Parent.Dungeon.CavernDecor)
+local Caverns = require(Shared.Balance.Caverns)
 local RunRegistry = require(script.Parent.Parent.Runs.RunRegistry)
 local CombatService = require(script.Parent.CombatService)
 local EnemyService = require(script.Parent.EnemyService)
@@ -34,6 +37,8 @@ local BossService = require(script.Parent.BossService)
 
 local SPAWN_HEIGHT = 4 -- studs acima do piso
 local PLAYER_SPAWN_SPACING = 4
+local SAFETY_NET_DEPTH = 30 -- studs abaixo do chão do andar: quem passar disso volta para a entrada
+local SAFETY_NET_INTERVAL = 0.25
 
 type FloorState = {
 	number: number,
@@ -45,7 +50,17 @@ type FloorState = {
 	entranceHalfZ: number,
 	-- de frente para onde os jogadores nascem (a boca da gruta de entrada); nil = sem giro
 	facing: Vector3?,
+	terrain: CavernTerrain.Handle?, -- caverna em Terrain do andar (apagada quando ele acaba)
 }
+
+-- Destrói o andar: as peças (mobs, chefão, puzzle juntos) e a rocha de Terrain, se houver.
+local function destroyFloor(floor: FloorState)
+	floor.folder:Destroy()
+	local terrain = floor.terrain
+	if terrain then
+		CavernTerrain.clear(terrain)
+	end
+end
 
 -- Cronômetro da run (console): quanto tempo cada andar levou (do começo dele até a passagem, wipes incluídos) e a
 -- run inteira. Serve para medir a duração real da torre (GDD > Andares: o fator da recompensa sai desse tempo).
@@ -212,6 +227,7 @@ local function buildLabyrinth(
 		entranceHalfX = half,
 		entranceHalfZ = half,
 		facing = nil,
+		terrain = nil,
 	}
 	-- Gerador próprio do conteúdo, derivado da seed (separado do do layout): mesmos mobs e placas ao refazer.
 	local contentRng = Random.new(floorSeed + 1)
@@ -256,6 +272,20 @@ local function buildCavern(
 		built = CavernBuilder.build(plan, run.origin, run.folder)
 		summary = `{#plan.grutas} grutas, {plan.pathCount} no caminho\n{CavernGenerator.debugMap(plan)}`
 	end
+	-- rocha de Terrain (paredes irregulares, teto em cúpula) e as formações de rocha
+	local terrain: CavernTerrain.Handle? = nil
+	if Caverns.terrain.enabled then
+		local t0 = os.clock()
+		terrain = CavernTerrain.build(built, floorSeed)
+		local t1 = os.clock()
+		local pieces = CavernDecor.place(built, floorSeed)
+		summary ..= string.format(
+			"\n  Terrain em %.0f ms, decoração (%d peças) em %.0f ms",
+			(t1 - t0) * 1000,
+			pieces,
+			(os.clock() - t1) * 1000
+		)
+	end
 	local entrance = built.entrance
 	local mouth = entrance.mouths[1]
 	local floor: FloorState = {
@@ -266,6 +296,7 @@ local function buildCavern(
 		entranceHalfX = entrance.halfX,
 		entranceHalfZ = entrance.halfZ,
 		facing = if mouth then mouth.outward else nil,
+		terrain = terrain,
 	}
 	local arena = built.arena
 	if isBossFloor and arena then
@@ -282,7 +313,7 @@ end
 function DungeonService.startFloor(run: RunRegistry.Run, floorNumber: number, seed: number?)
 	local previous = floors[run]
 	if previous then
-		previous.folder:Destroy()
+		destroyFloor(previous)
 		floors[run] = nil
 	end
 
@@ -354,7 +385,7 @@ function DungeonService.clear(run: RunRegistry.Run)
 	timings[run] = nil
 	local floor = floors[run]
 	if floor then
-		floor.folder:Destroy()
+		destroyFloor(floor)
 		floors[run] = nil
 	end
 	BossService.clear(run)
@@ -418,8 +449,34 @@ function DungeonService.init()
 	EnemyService.setWakeSafeZone(isInEntrance)
 end
 
--- O andar 1 é criado quando um grupo entra pelo portal (RunSessionService).
-function DungeonService.start() end
+-- Rede de segurança: quem atravessa o chão (a rocha de Terrain da caverna é só uma casca, com vazio embaixo; medido:
+-- personagem colocado dentro de um rochedo foi empurrado para baixo e caiu até morrer) volta para a entrada do andar,
+-- sem dano. O andar 1 é criado quando um grupo entra pelo portal (RunSessionService).
+function DungeonService.start()
+	while true do
+		task.wait(SAFETY_NET_INTERVAL)
+		for run, floor in floors do
+			if not run.active then
+				continue
+			end
+			for _, player in run.members do
+				local character = player.Character
+				local root = character and character:FindFirstChild("HumanoidRootPart")
+				if
+					character
+					and root
+					and root:IsA("BasePart")
+					and LifeService.isAlive(player)
+					and root.Position.Y < floor.entrance.Y - SAFETY_NET_DEPTH
+				then
+					character:PivotTo(entranceCFrame(floor, memberIndex(run, player)))
+					root.AssemblyLinearVelocity = Vector3.zero
+					print(`[Andar] run {run.id}: {player.Name} caiu do andar e voltou para a entrada`)
+				end
+			end
+		end
+	end
+end
 
 -- Recomeça o andar atual da run com a mesma seed (mesmo labirinto, mobs e placas no estado inicial).
 function DungeonService.restartCurrentFloor(run: RunRegistry.Run)

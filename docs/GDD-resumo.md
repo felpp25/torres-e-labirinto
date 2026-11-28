@@ -128,7 +128,17 @@
     (o guia diz 240, que ocuparia duas células); tamanho das grutas sorteado por pesos (andares rasos com P e M, fundos
     com M, Longa e G); mobs para 4 jogadores como no guia e, com menos, × 0,55 / 0,70 / 0,85 (1 / 2 / 3 jogadores),
     nunca menos de 3; ramos são uma gruta de combate sem prêmio por enquanto.
-  - **Ainda não:** Terrain e ambientes, segredos (Vereda Oculta e Gruta Esquecida), elite (o Caldeirão não tem malha),
+  - **Caverna em Terrain (28/11, etapa 1 da parte gráfica):** cada andar ganha rocha de Terrain só em volta das
+    grutas e gargantas (casca de 8 studs), gerada quando o andar nasce e apagada quando acaba: chão plano onde se
+    luta, paredes irregulares (para fora na base, avançando só acima de 10 studs), teto em cúpula na altura do guia
+    (P 45–55, M/Longa/Portal 55–68, G 70–88, Entrada 40–46, arena 100–112). Decoração com as malhas do lobby:
+    estalactites (Presas do Teto, pontas sempre acima de 12 studs), estalagmites (Agulhas de Pedra) e rochedos de
+    Terrain no chão (obstáculos e cobertura, até 15% do chão, longe das bocas, do Portal e das placas; os mobs não
+    nascem em cima), pedras na base das paredes e **Gotas da Fenda** (estalactite com gota de cristal roxo) com luz
+    roxa, que são as fontes de luz das grutas até a etapa dos ambientes. Luz da torre: caverna escura como o lobby
+    (a Torre 2 continua com a luz de dia). Medido: andar 1 em ~0,25 s, andar 4 em ~0,6 s (o servidor para esse tempo
+    na troca de andar). Rede de segurança: quem atravessar o chão volta para a entrada, sem dano.
+  - **Ainda não:** ambientes, segredos (Vereda Oculta e Gruta Esquecida), elite (o Caldeirão não tem malha),
     Brasa de Áuren, o Fornax de 35-45 studs com os golpes do guia (hoje 11 studs na arena de 280), a Lasca-Viva como
     mob e o fator exato da recompensa (sai do tempo medido da run nova).
 - Cada andar é um labirinto gerado a partir de salas sorteadas: **8 a 12 salas**, sempre com caminho garantido
