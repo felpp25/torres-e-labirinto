@@ -1285,18 +1285,23 @@ local function decorateArena(
 	return placed
 end
 
--- Decora o andar construído (depois do CavernTerrain.build). Devolve quantas peças foram colocadas.
+-- Decora o andar construído (depois do CavernTerrain.build). Devolve quantas peças foram colocadas. `yield`: cede o
+-- thread depois de cada gruta (montagem aos poucos; o sorteio não muda: a mesma semente dá o mesmo andar).
 function CavernDecor.place(
 	built: CavernBuilder.BuiltCavern,
 	env: Env,
 	seed: number,
-	terrain: CavernTerrain.Handle
+	terrain: CavernTerrain.Handle,
+	yield: boolean?
 ): number
 	local k = kit()
 	local rng = Random.new(seed + 77)
 	local placed = 0
 	for _, gruta in built.grutas do
 		placed += decorateGruta(gruta, env, k, terrain, seed, rng, built.arena ~= nil)
+		if yield then
+			task.wait()
+		end
 	end
 	if built.arena then
 		local folder = Instance.new("Folder")

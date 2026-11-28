@@ -297,7 +297,8 @@ local function writeRegion(
 		end
 	end
 	local nx, ny, nz = (hi.X - lo.X) // RES, (hi.Y - lo.Y) // RES, (hi.Z - lo.Z) // RES
-	local slice = 16
+	-- fatias de colunas em X; aos poucos, fatias menores (uma fatia de 16 numa gruta G passava de 100 ms)
+	local slice = if budget.yield then 6 else 16
 	for x0 = 0, nx - 1, slice do
 		local count = min(slice, nx - x0)
 		local materials: { { { Enum.Material } } } = table.create(count)
@@ -336,7 +337,7 @@ local function writeRegion(
 		local region =
 			Region3.new(Vector3.new(lo.X + x0 * RES, lo.Y, lo.Z), Vector3.new(lo.X + (x0 + count) * RES, hi.Y, hi.Z))
 		Terrain:WriteVoxels(region, RES, materials, occupancies)
-		if budget.yield and os.clock() - budget.last > 0.03 then
+		if budget.yield and os.clock() - budget.last > 0.02 then
 			task.wait()
 			budget.last = os.clock()
 		end
@@ -492,10 +493,13 @@ function CavernTerrain.paintFloor(
 	end
 end
 
--- Apaga a caverna do andar (as mesmas regiões que o build escreveu).
-function CavernTerrain.clear(handle: Handle)
+-- Apaga a caverna do andar (as mesmas regiões que o build escreveu). `yield`: cede o thread entre as regiões.
+function CavernTerrain.clear(handle: Handle, yield: boolean?)
 	for _, region in handle.regions do
 		Terrain:FillBlock(region.CFrame, region.Size, AIR)
+		if yield then
+			task.wait()
+		end
 	end
 end
 

@@ -68,12 +68,13 @@ local function setCompass(player: Player, target: Vector3?, steps: number?, goal
 	player:SetAttribute(Keys.CompassGoalAttr, goal)
 end
 
--- Destrói o andar: as peças (mobs, chefão, puzzle juntos) e a rocha de Terrain, se houver.
-local function destroyFloor(floor: FloorState)
+-- Destrói o andar: as peças (mobs, chefão, puzzle juntos) e a rocha de Terrain, se houver. `yield`: apaga a rocha
+-- aos poucos (troca de andar, com os jogadores na tela de passagem).
+local function destroyFloor(floor: FloorState, yield: boolean?)
 	floor.folder:Destroy()
 	local terrain = floor.terrain
 	if terrain then
-		CavernTerrain.clear(terrain)
+		CavernTerrain.clear(terrain, yield)
 	end
 end
 
@@ -339,14 +340,15 @@ local function buildCavern(
 	local terrain: CavernTerrain.Handle? = nil
 	summary ..= `\n  Ambiente: {env.name}`
 	if Caverns.terrain.enabled then
+		-- aos poucos (cede o servidor a cada ~30 ms): os jogadores esperam parados na tela de passagem (startFloor)
 		local t0 = os.clock()
 		CavernDecor.plan(built, env, floorSeed)
-		local handle = CavernTerrain.build(built, floorSeed, env)
+		local handle = CavernTerrain.build(built, floorSeed, env, true)
 		terrain = handle
 		local t1 = os.clock()
-		local pieces = CavernDecor.place(built, env, floorSeed, handle)
+		local pieces = CavernDecor.place(built, env, floorSeed, handle, true)
 		summary ..= string.format(
-			", Terrain em %.0f ms, decoração (%d peças) em %.0f ms",
+			", Terrain em %.0f ms, decoração (%d peças) em %.0f ms (montado aos poucos)",
 			(t1 - t0) * 1000,
 			pieces,
 			(os.clock() - t1) * 1000
@@ -380,12 +382,63 @@ local function buildCavern(
 	return floor, summary
 end
 
+-- Andar sendo montado: uma montagem por run de cada vez
+local building: { [RunRegistry.Run]: boolean } = {}
+
+-- Segura (ou solta) os participantes vivos no lugar enquanto o andar é montado: o andar velho já foi apagado e o
+-- novo ainda não existe embaixo deles.
+local function holdMembers(run: RunRegistry.Run, hold: boolean)
+	for _, player in run.members do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			root.Anchored = hold
+			if hold then
+				root.AssemblyLinearVelocity = Vector3.zero
+			end
+		end
+	end
+end
+
+-- Monta o andar `floorNumber` e leva os participantes vivos para a entrada. Sem `seed`: andar novo (seed sorteada).
+-- Com `seed`: refaz exatamente aquele andar. A caverna é montada AOS POUCOS (o servidor não para ~1 s numa troca de
+-- andar): a função espera a montagem acabar; enquanto isso os participantes ficam parados e o cliente mostra a tela de
+-- passagem (Keys.RunAttr.FloorLoading).
+local startFloorNow: (run: RunRegistry.Run, floorNumber: number, seed: number?) -> ()
+
 function DungeonService.startFloor(run: RunRegistry.Run, floorNumber: number, seed: number?)
+	while building[run] do
+		task.wait()
+	end
+	if not run.active then
+		return
+	end
+	building[run] = true
+	RunRegistry.setState(run, Keys.RunAttr.FloorLoading, true)
+	holdMembers(run, true)
+	local failure: string? = nil
+	local ok = xpcall(startFloorNow, function(e: unknown)
+		failure = debug.traceback(tostring(e), 2)
+	end, run, floorNumber, seed)
+	-- solta os jogadores e tira a tela de passagem mesmo se a montagem falhar
+	holdMembers(run, false)
+	RunRegistry.setState(run, Keys.RunAttr.FloorLoading, false)
+	building[run] = nil
+	if not ok then
+		error(failure or "falha ao montar o andar", 0)
+	end
+end
+
+startFloorNow = function(run: RunRegistry.Run, floorNumber: number, seed: number?)
 	local previous = floors[run]
 	if previous then
-		destroyFloor(previous)
 		floors[run] = nil
+		destroyFloor(previous, true)
 	end
+	-- nada do andar velho roda enquanto o novo é montado (o chefão, as grutas e as placas dele já sumiram)
+	BossService.clear(run)
+	GrutaService.clear(run)
+	PuzzleService.clear(run)
 	-- recomeço do mesmo andar (mesma seed): o mesmo ambiente; andar novo: outro, se der
 	local previousEnvironment: Caverns.EnvironmentId? = if previous then previous.environment else nil
 	local restart = seed ~= nil and previous ~= nil and previous.number == floorNumber
@@ -409,6 +462,14 @@ function DungeonService.startFloor(run: RunRegistry.Run, floorNumber: number, se
 		floor, summary = buildCavern(run, tower, floorNumber, floorSeed, isBossFloor, environment)
 	else
 		floor, summary = buildLabyrinth(run, tower, floorNumber, floorSeed, isBossFloor)
+	end
+	if not run.active then
+		-- a run acabou durante a montagem (todos saíram): o andar novo não fica para trás
+		destroyFloor(floor)
+		BossService.clear(run)
+		GrutaService.clear(run)
+		PuzzleService.clear(run)
+		return
 	end
 	floors[run] = floor
 	RunRegistry.setState(run, Keys.RunAttr.FloorNumber, floorNumber)
@@ -510,7 +571,7 @@ end
 local function onCheckpoint(run: RunRegistry.Run, player: Player)
 	local floorNumber = DungeonService.getCurrentFloor(run)
 	print(`[Andar] run {run.id}: andar {floorNumber} concluído por {player.Name}`)
-	DungeonService.advanceTo(run, floorNumber + 1)
+	task.spawn(DungeonService.advanceTo, run, floorNumber + 1) -- a montagem espera: não trava o laço das placas
 end
 
 -- Está dentro da sala de Entrada do andar de alguma run? (zona segura para ACORDAR mobs)
@@ -531,7 +592,7 @@ end
 local function onPortal(run: RunRegistry.Run)
 	local floorNumber = DungeonService.getCurrentFloor(run)
 	print(`[Andar] run {run.id}: andar {floorNumber} concluído pelo Portal da Dobra`)
-	DungeonService.advanceTo(run, floorNumber + 1)
+	task.spawn(DungeonService.advanceTo, run, floorNumber + 1) -- a montagem espera: não trava o laço das grutas
 end
 
 function DungeonService.init()

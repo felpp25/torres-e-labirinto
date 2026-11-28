@@ -281,6 +281,11 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     `scripts/torre1-pecas.luau`). Giro e flutuação: tag `Gira` + Attributes `GiraGrausPorSegundo`/`Flutua`/`PivoBase`
     (`client/Controllers/CaveFxController`). Rio de lava: `gruta.river` (CavernDecor.plan), escavado no Terrain e
     checado no laço da lava do DungeonService (quem está na Ponte, acima do chão, não queima).
+    **Troca de andar aos poucos:** `DungeonService.startFloor` ESPERA a montagem (Terrain e decoração cedem o thread)
+    com os participantes ancorados e o Attribute `FloorLoading` (tela de passagem: `client/Controllers/
+    FloorLoadingController`); uma montagem por run; se a run acabar no meio, o andar novo é apagado. Quem chama de
+    dentro de um laço (Portal, saída do puzzle) usa `task.spawn`. Nos testes, `"GoToFloor"` só volta quando o andar
+    está pronto.
     As poças de lava (Poços de Calor e arena) queimam (5/s, `CombatService.environmentDamage`, checadas no laço da
     rede de segurança); as rachaduras não.
   - **Várias runs por servidor** (`server/Runs/RunRegistry`): cada grupo tem a sua run em `workspace.Runs.Run_<id>`,

@@ -163,6 +163,10 @@
     andares dos Poços têm gruta só com duas bocas opostas; com o rio fora do meio, 100%. Também: raízes penduradas
     (Musgo-Lume), entulho (pedrinhas na base das paredes, todos os ambientes) e os Cristais Errantes girando e
     flutuando (efeito só no cliente). **O Baú do Poceiro fica para os segredos** (o prêmio ainda não foi decidido).
+  - **Troca de andar aos poucos (28/11, pedido do designer):** a caverna é montada em pedacinhos (o servidor cede a
+    vez a cada ~20 ms) enquanto o grupo espera parado numa **tela de passagem** escura com uma fala da Dobra ("A
+    Dobra rearranja as pedras..."). Medido: a maior parada do servidor caiu de ~1.000 ms para ~60 ms; a troca leva de
+    0,7 s (andar do chefão) a ~2 s (andar 4 com grutas G). Vale também para o wipe (o andar é refeito igual).
   - **Ainda não:** perigos dos ambientes, segredos (Vereda Oculta e Gruta Esquecida), elite (o Caldeirão não tem malha),
     Brasa de Áuren, o Fornax de 35-45 studs com os golpes do guia (hoje 11 studs na arena de 280), a Lasca-Viva como
     mob e o fator exato da recompensa (sai do tempo medido da run nova).
