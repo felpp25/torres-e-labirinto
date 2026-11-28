@@ -11,8 +11,8 @@
   O que se perde no game over é a tentativa (a torre recomeça do andar 1) e o prêmio do boss.
 - **Recompensas: mobs dão pouco, o boss dá o grosso** (XP, Gold e drops). Meta a definir quando o boss existir
   (ex.: ~30% do XP da run nos mobs e ~70% no boss). Evita farm de mobs e faz do boss o objetivo da run.
-  *Protótipo:* mobs 8 XP e 1-3 Gold; boss 1500 XP e 300 Gold por jogador. Uma torre completa leva do nível 1 a
-  perto do 10 (teto atual).
+  *Protótipo:* mobs 8 XP e 1-3 Gold; boss 1500 XP e 300 Gold por jogador. Na Torre 1 o XP é 1/4 disso (mob 2,
+  Fornax 375; playtest de 28/11/2026): a 1ª run solo leva ao nível 6 e o 10 vem em ~4 runs (GDD > Andares).
 - **Salvamento (DataStore):** uma chave por jogador com **vários personagens** por conta (slots); cada personagem
   tem classe, nível, XP, atributos, pontos livres e os 7 slots de equipamento. O **Gold** e o **baú de
   equipamentos** (50 espaços) são da **CONTA**, compartilhados por todos os personagens:
@@ -95,11 +95,24 @@
     sorteado no começo do andar (semente + tamanho do grupo), para a meta existir desde a entrada. HUD: "Mobs x/y" e
     depois "Passagem aberta!". Descartado: o Véu do guia em toda gruta, com o grupo puxado para dentro (testado: o
     designer não gostou).
-  - **Duração:** a run passa a ter os **30–35 min** do guia (antes 15–20) e a **recompensa por run sobe ~1,8×**, para
-    o ganho por HORA continuar o de hoje (as contas do GDD feitas em horas não mudam; as feitas em runs, como o
-    Kokuryū em 20 runs, continuam valendo em runs). O fator exato sai do tempo medido no playtest da torre nova.
-    Descartados: mesma recompensa por run (a progressão por hora cairia quase pela metade) e manter 15–20 min com
-    grutas menores (foge do tamanho do guia).
+  - **Duração:** a decisão era ter os 30–35 min do guia com a recompensa por run ~1,8× maior. **Medido no playtest
+    (28/11, solo, 1ª run): 14:26** (andares de 2:47 a 3:31, Fornax 1:38), quase igual às runs antigas: o ×1,8 fica
+    **descartado** (a premissa da run mais longa não se confirmou).
+  - **Playtest de 28/11 (designer): fácil demais** (nenhuma morte, nenhuma poção; a 1ª run levou do nível 1 ao 10). A
+    passagem dos 80% ficou "muito legal" (obriga a lutar, ganhar XP, Gold e pontos). Ajustes (só na Torre 1, em
+    `Balance/Towers` e `Balance/Bosses`; a Torre 2 fica como está até ser jogada):
+    - **XP ÷ 4** (mob 2, Fornax 375): a 1ª run solo termina no **nível 6** (575 XP; grupo de 4: nível 7) e o nível 10
+      vem em ~4 runs (~1 h). O Gold não mudou. Descartados: metade do XP (nível 8 na 1ª run, não chega no 5–6) e 1/3
+      (nível 7).
+    - **Dano dos mobs × 1,5** (Brutamontes 12 → 18 no andar 1, 26 no andar 4).
+    - **Fornax:** dano × 2 (60 / 44 / 48), aviso 15% mais curto, recuperação ~40% menor, pausa entre golpes 1,0 → 0,6 s,
+      anda 9 → 11 (o jogador anda 18): golpe pesado em sequência ~10,7 → ~31 de dano/s; 3 golpes pesados derrubam 150
+      de vida. Descartados: ×2,5 bem mais rápido (erro vira morte na hora) e ×1,5 um pouco mais rápido.
+    - Meta do designer: o jogador precisa usar poção e tomar pelo menos um game over na primeira tentativa.
+    - **2º playtest (28/11, solo, personagem zerado): aprovado.** 16:09 (andares 3:35 / 2:41 / 3:38 / 4:34, Fornax
+      1:42), terminou no **nível 6** (como previsto), gastou as 3 poções de Vida, sem game over. O designer: "a mecânica
+      da Torre 1 ficou muito boa" (dano, XP, nível); dificuldade que cresce e obriga a decidir rápido e calcular a vida
+      de cada run. Próximo passo: a parte gráfica da torre (fases do guia).
   - **Placas acendem o Portal (designer):** o puzzle de placas continua, dentro da Gruta do Portal: limpar a gruta faz
     as placas aparecerem; com todas ativas, o Portal da Dobra acende. O Portal é o **checkpoint** (revive os mortos,
     enche vida e mana) e leva o grupo junto. Descartado: só limpar a gruta (o guia não tem puzzle).

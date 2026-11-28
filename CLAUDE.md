@@ -208,6 +208,10 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     triângulos soltos: soldar as costuras (`remove_doubles`) antes de separar por pedaço. Gravar a luta para avaliar:
     `video_capture` + folha de contato com OpenCV (`cv2`, instalado); tire os mobs do andar e esconda as paredes da
     arena só no cliente (`LocalTransparencyModifier`), senão a câmera fica atrás delas.
+  - **Piso de Áuren** = `Workspace/Lobby1/Nave/Avenida das Colunas`, um Model só com as 47 `Laje` (as colunas ficam
+    em `Colunas do Salão`). Topo das lajes em y ≈ 0,4 (centro −0,1, apoiadas no chão de −0,6). Em 28/11 o modelo
+    apareceu girado ~4,5° pelo pivô (provável giro sem querer no Studio): virou uma rampa de y −2 a 10 na avenida.
+    Corrigido na v170. Conferir com um perfil de raios (`Raycast` de cima a cada 8 studs) quando o piso parecer torto.
   - Capturas de áreas ainda sem luz (Fase 6): clareie `Lighting.Ambient`/`ExposureCompensation` só para a foto e
     devolva os valores do `LightingPresets.Lobby1` (no Edit o Lighting do place espelha o preset).
 - Câmera no Play (datamodel `Client`): o próprio `execute_luau` devolve o `CameraType` ao valor de antes quando a
@@ -256,6 +260,8 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     `MobsNeeded` / `GateOpen`). Testar pelo servidor: `PivotTo` para o centro do `Floor` da gruta acorda;
     `Humanoid.Health = 0` nos mobs conta (`Destroy` NÃO conta: o Died não dispara); pisar nas `Puzzle/Plate_*` da Gruta
     do Portal acende o `PortalDaDobra`; ficar nele leva ao próximo andar. O andar 5 é fixo (Antecâmara + arena).
+    Cronômetro no console (`[Tempo]`): cada andar (do começo à passagem, wipes incluídos) e o total no fim da run
+    (vitória = queda do chefão; também game over e saída). `GoToFloor` conta como andar concluído.
   - **Várias runs por servidor** (`server/Runs/RunRegistry`): cada grupo tem a sua run em `workspace.Runs.Run_<id>`,
     a 2400 studs da anterior (o andar em caverna ocupa até ~1.570). O estado da run (andar, vidas, placas, chefão) fica em Attributes de cada
     participante (`Keys.RunAttr`), não no workspace. Serviços da run recebem a `run` como parâmetro.
