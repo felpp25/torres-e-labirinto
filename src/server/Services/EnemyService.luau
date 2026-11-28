@@ -6,10 +6,20 @@
 -- - "Melee" (Brutamontes): faixa à frente do mob; se ele morrer durante o aviso, o golpe não sai.
 -- - "Lob" (Arremessador): círculo onde o jogador estava; ataca de longe (precisa de linha de visão) e não se afasta.
 --   A pedra já está no ar: cai mesmo se ele morrer durante o aviso (círculo no chão = perigo, sempre).
+-- - Salto (Lasca-Viva, `leapRange`): com o alvo a média distância, marca um círculo onde ele está, pula em arco e cai
+--   em cima (dano na área do círculo); recarga própria (`leapCooldown`).
+-- - "Charge" (Lasca-Viva): cabeçada. Se encolhe com a faixa do caminho no chão, investe em linha reta (Motion.push,
+--   para antes de paredes) acertando quem está na faixa e fica tonta um instante (janela para bater).
+-- Mobs com `model` vestem o modelo pronto (ServerStorage.PersonagensModelos; EnemyFactory.dress) e o cliente anima
+-- (MobVisualController) pelos Attributes do modelo: Visual, aviso (Keys.BossVisual.Telegraph), Investida e Tonto.
+-- Na morte o modelo esfria (o brilho apaga e a cor vai para o cinza) e solta faíscas roxas (o cristal estourando).
 -- Morte: XP inteiro para cada jogador vivo por perto; Gold sorteado individualmente para cada um.
 
 local CollectionService: CollectionService = game:GetService("CollectionService")
 local Debris: Debris = game:GetService("Debris")
+local ServerStorage: ServerStorage = game:GetService("ServerStorage")
+local TweenService: TweenService = game:GetService("TweenService")
+local RunService: RunService = game:GetService("RunService")
 local PathfindingService: PathfindingService = game:GetService("PathfindingService")
 local Players: Players = game:GetService("Players")
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,6 +30,7 @@ local Keys = require(Shared.Keys)
 local Remotes = require(Shared.Remotes)
 local Combat = require(Shared.Balance.Combat)
 local Progression = require(Shared.Balance.Progression)
+local Motion = require(Shared.Motion)
 
 local EnemyFactory = require(script.Parent.Parent.Enemies.EnemyFactory)
 local Telegraph = require(script.Parent.Parent.Enemies.Telegraph)
@@ -41,11 +52,14 @@ type Enemy = {
 	nextRepathAt: number,
 	originalColors: { [BasePart]: Color3 },
 	aggroed: boolean, -- já viu um jogador (a partir daí persegue mesmo sem linha de visão)
+	highlight: Highlight?, -- aviso no modelo vestido (a cor da peça não muda a textura)
+	nextLeapAt: number, -- recarga do Salto
 }
 
 local WAYPOINT_REACHED_DISTANCE = 2.5
 local ROCK_SIZE = 2.5 -- pedra do "Lob" (só visual: Telegraph.rockFall)
 local GROUND_PROBE = 20 -- studs procurando o chão embaixo do alvo
+local LEAP_AFTER_ATTACK = 0.5 -- s depois do fim de um golpe para poder saltar
 local TORSO_HEIGHT = 3 -- sem chão achado: o chão fica esta distância abaixo do centro do personagem
 
 local EnemyService = {}
@@ -171,6 +185,10 @@ local function setTelegraphColor(enemy: Enemy, active: boolean)
 	for part, color in enemy.originalColors do
 		part.Color = if active then Telegraph.COLOR else color
 	end
+	if enemy.highlight then
+		enemy.highlight.Enabled = active
+	end
+	enemy.model:SetAttribute(Keys.BossVisual.Telegraph, active)
 end
 
 local function hitPlayersInBox(enemy: Enemy, hitCFrame: CFrame, size: Vector3)
@@ -232,6 +250,127 @@ local function lobAttack(enemy: Enemy, target: BasePart)
 	enemy.nextAttackAt = os.clock() + enemy.def.attackCooldown
 end
 
+-- Cabeçada (Lasca-Viva): se encolhe com a faixa do caminho no chão, investe em linha reta acertando quem está na
+-- faixa (a mesma mostrada) e fica tonta. A faixa é congelada no começo do aviso.
+local function chargeAttack(enemy: Enemy, target: BasePart)
+	stop(enemy)
+	enemy.humanoid.AutoRotate = false
+	enemy.humanoid.WalkSpeed = 0
+	local origin = enemy.root.Position
+	enemy.root.CFrame = CFrame.lookAt(origin, Vector3.new(target.Position.X, origin.Y, target.Position.Z))
+	local forward = enemy.root.CFrame.LookVector
+	local distance = enemy.def.hitRange
+	local size = Vector3.new(enemy.def.hitWidth, Combat.hitboxHeight, distance + enemy.def.size.Z)
+	local hitCFrame = enemy.root.CFrame * CFrame.new(0, 0, -distance / 2)
+	local groundY = origin.Y - enemy.root.Size.Y / 2 - enemy.humanoid.HipHeight
+
+	setTelegraphColor(enemy, true)
+	local indicator = Telegraph.rect(hitCFrame, size, groundY)
+	task.wait(enemy.def.telegraphTime)
+	indicator:Destroy()
+	if enemy.humanoid.Health <= 0 then
+		return
+	end
+	setTelegraphColor(enemy, false)
+	-- investida: o mob atravessa a faixa (para antes de paredes); quem está nela leva a cabeçada
+	local chargeTime = enemy.def.chargeTime or 0.3
+	enemy.model:SetAttribute("Investida", true)
+	local ignore: { Instance } = { enemy.model }
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(ignore, player.Character) -- atravessa o jogador (a faixa decide quem leva o golpe)
+		end
+	end
+	Motion.push(enemy.root, Vector3.new(forward.X, 0, forward.Z).Unit, distance / chargeTime, chargeTime, ignore)
+	hitPlayersInBox(enemy, hitCFrame, size)
+	task.wait(chargeTime)
+	enemy.model:SetAttribute("Investida", false)
+	-- tonta: parada, a janela para bater
+	if enemy.humanoid.Health > 0 then
+		enemy.model:SetAttribute("Tonto", true)
+		task.wait(enemy.def.dizzyTime or 0)
+		enemy.model:SetAttribute("Tonto", false)
+	end
+	if enemy.humanoid.Health > 0 then
+		enemy.humanoid.AutoRotate = true
+		enemy.humanoid.WalkSpeed = enemy.def.walkSpeed
+	end
+	enemy.nextAttackAt = os.clock() + enemy.def.attackCooldown
+end
+
+-- Salto: marca o círculo onde o alvo está (congelado), pula em arco e cai em cima; quem ficou no círculo leva o dano.
+local function leapAttack(enemy: Enemy, target: BasePart)
+	stop(enemy)
+	enemy.humanoid.AutoRotate = false
+	enemy.humanoid.WalkSpeed = 0
+	local origin = enemy.root.Position
+	local flatDir = Vector3.new(target.Position.X - origin.X, 0, target.Position.Z - origin.Z)
+	enemy.root.CFrame = CFrame.lookAt(origin, origin + flatDir)
+	local groundY = groundBelow(target.Position)
+	local center = Vector3.new(target.Position.X, groundY, target.Position.Z)
+	local radius = enemy.def.leapRadius or 5
+
+	setTelegraphColor(enemy, true)
+	local indicator = Telegraph.circle(center, radius, groundY)
+	task.wait(enemy.def.leapTelegraph or 0.7)
+	if enemy.humanoid.Health <= 0 then
+		indicator:Destroy()
+		return
+	end
+	setTelegraphColor(enemy, false)
+	-- o voo: o corpo vai preso (âncora) num arco até o meio do círculo
+	enemy.model:SetAttribute("Salto", true)
+	local hover = enemy.def.size.Y / 2 + EnemyFactory.HOVER_HEIGHT
+	local start = enemy.root.Position
+	local finish = Vector3.new(center.X, groundY + hover, center.Z)
+	local airTime = enemy.def.leapAirTime or 0.5
+	local height = enemy.def.leapHeight or 8
+	local look = if flatDir.Magnitude > 0.1 then flatDir.Unit else enemy.root.CFrame.LookVector
+	enemy.root.Anchored = true
+	local t0 = os.clock()
+	while enemy.model.Parent do
+		local a = math.min((os.clock() - t0) / airTime, 1)
+		local position = start:Lerp(finish, a) + Vector3.new(0, 4 * height * a * (1 - a), 0)
+		enemy.root.CFrame = CFrame.lookAt(position, position + look)
+		if a >= 1 then
+			break
+		end
+		RunService.Heartbeat:Wait()
+	end
+	enemy.root.Anchored = false
+	indicator:Destroy()
+	enemy.model:SetAttribute("Salto", false)
+	if enemy.humanoid.Health > 0 then
+		for _, player in Telegraph.playersInRadius(center, radius, groundY) do
+			CombatService.damagePlayer(player, enemy.def.damage * enemy.damageMultiplier)
+		end
+		-- aterrissa meio tonta (metade da tontura da cabeçada)
+		enemy.model:SetAttribute("Tonto", true)
+		task.wait((enemy.def.dizzyTime or 0) / 2)
+		enemy.model:SetAttribute("Tonto", false)
+	end
+	if enemy.humanoid.Health > 0 then
+		enemy.humanoid.AutoRotate = true
+		enemy.humanoid.WalkSpeed = enemy.def.walkSpeed
+	end
+	enemy.nextAttackAt = os.clock() + enemy.def.attackCooldown
+	enemy.nextLeapAt = os.clock() + (enemy.def.leapCooldown or 5)
+end
+
+-- Pode saltar no alvo agora? (média distância, recarga pronta, linha de visão)
+local function canLeap(enemy: Enemy, target: BasePart, distance: number): boolean
+	local range = enemy.def.leapRange
+	local now = os.clock()
+	-- só a recarga do salto e meio segundo depois do golpe anterior (com a recarga normal, a Lasca chegava perto
+	-- antes e nunca saltava: teste de 28/11)
+	return range ~= nil
+		and now >= enemy.nextAttackAt - enemy.def.attackCooldown + LEAP_AFTER_ATTACK
+		and now >= enemy.nextLeapAt
+		and distance >= range[1]
+		and distance <= range[2]
+		and hasLineOfSight(enemy.root.Position, target.Position)
+end
+
 -- Pode atacar daqui? Corpo a corpo: basta o alcance. À distância: alcance + linha de visão (não arremessa por cima
 -- da parede em quem não vê; sem linha de visão, anda até enxergar).
 local function canAttackFrom(enemy: Enemy, target: BasePart, distance: number): boolean
@@ -246,11 +385,15 @@ local function runAI(enemy: Enemy)
 		local target = nearestTarget(enemy)
 		if target then
 			local distance = flatDistance(target.Position, enemy.root.Position)
-			if canAttackFrom(enemy, target, distance) then
+			if canLeap(enemy, target, distance) then
+				leapAttack(enemy, target)
+			elseif canAttackFrom(enemy, target, distance) then
 				if os.clock() >= enemy.nextAttackAt then
 					-- espera o aviso terminar
 					if enemy.def.attack == "Lob" then
 						lobAttack(enemy, target)
+					elseif enemy.def.attack == "Charge" then
+						chargeAttack(enemy, target)
 					else
 						meleeAttack(enemy, target)
 					end
@@ -297,8 +440,35 @@ local function onDied(enemy: Enemy)
 		deathHandler(enemy.def, enemy.root.Position, parent)
 	end
 	for part in enemy.originalColors do
-		part.Transparency = 0.6
+		if part.Transparency < 1 then -- a caixa de um mob vestido continua invisível
+			part.Transparency = 0.6
+		end
 		part.CanCollide = false
+	end
+	if enemy.highlight then
+		-- esfria (guia): o brilho apaga e a cor vai para o cinza; o cristal estoura em faíscas roxas
+		local cool = TweenInfo.new(1.2)
+		for _, d in enemy.model:GetDescendants() do
+			if d:IsA("SurfaceAppearance") then
+				TweenService:Create(d, cool, { Color = Color3.fromRGB(120, 115, 125), EmissiveStrength = 0 } :: any)
+					:Play()
+			end
+		end
+		local burst = Instance.new("ParticleEmitter")
+		burst.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		burst.Color = ColorSequence.new(Color3.fromRGB(176, 110, 255))
+		burst.LightEmission = 1
+		burst.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
+		burst.Lifetime = NumberRange.new(0.4, 0.9)
+		burst.Speed = NumberRange.new(8, 16)
+		burst.SpreadAngle = Vector2.new(180, 180)
+		burst.Rate = 0
+		burst.Parent = enemy.root
+		burst:Emit(30)
+	end
+	local glow = enemy.root:FindFirstChild("Brasa")
+	if glow and glow:IsA("PointLight") then
+		TweenService:Create(glow, TweenInfo.new(1.2), { Brightness = 0 }):Play() -- esfria
 	end
 	Debris:AddItem(enemy.model, Combat.corpseLifetime)
 end
@@ -324,6 +494,26 @@ function EnemyService.spawn(
 	options: SpawnOptions?
 ): Model
 	local model = EnemyFactory.create(def, cframe, statMultiplier)
+	-- modelo pronto (ex.: Lasca-Viva): veste a caixa; o cliente anima pelo Attribute Visual
+	local highlight: Highlight? = nil
+	local folder = ServerStorage:FindFirstChild("PersonagensModelos")
+	local template = def.model and folder and folder:FindFirstChild(def.model)
+	if template and template:IsA("Model") then
+		highlight = EnemyFactory.dress(model, template, def.size, def.modelHeight)
+		model:SetAttribute("Visual", def.model)
+	end
+	if def.backDamage then
+		model:SetAttribute("CostasFrageis", def.backDamage) -- ponto fraco nas costas (CombatService)
+	end
+	if def.glow and model.PrimaryPart then
+		local light = Instance.new("PointLight")
+		light.Name = "Brasa"
+		light.Color = def.glow
+		light.Range = 10
+		light.Brightness = 1.4
+		light.Shadows = false
+		light.Parent = model.PrimaryPart
+	end
 	model.Parent = parent
 	EnemyFactory.setServerOwned(model)
 
@@ -357,6 +547,8 @@ function EnemyService.spawn(
 		nextRepathAt = 0,
 		originalColors = originalColors,
 		aggroed = options ~= nil and options.awake == true,
+		highlight = highlight,
+		nextLeapAt = os.clock() + 0.5, -- não salta no instante em que nasce
 	}
 	humanoid.Died:Connect(function()
 		onDied(enemy)

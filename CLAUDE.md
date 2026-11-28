@@ -189,6 +189,10 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     medidas na malha ou numa vista ortográfica de frente): borda seca entre zonas onde há poucos texels (testa) sai em
     degraus; misture duas composições com uma máscara suave. A `look` do MCP do Blender com alvo sem tamanho (Empty)
     corta a cena: use uma câmera própria (`TX_Camera`) e `mode="camera"`.
+  - **Mobs com modelo** (Lasca-Viva, Torre 1): `MobDef.model` = nome em `ServerStorage.PersonagensModelos`;
+    `EnemyFactory.dress` (o mesmo dos chefões) veste a caixa e o `client/Controllers/MobVisualController` anima os
+    ossos pelos Attributes `Visual`, aviso (`Keys.BossVisual.Telegraph`), `Investida` e `Tonto`. Ponto fraco nas
+    costas: Attribute `CostasFrageis` (CombatService). Testar sem a torre: `"SpawnMob"(player, "LascaViva", 22)`.
   - **Fornax (etapa 4):** o BossService escala o modelo vestido para `modelHeight` (Attribute `Escala` no modelo; o
     cliente escala a subida e descida das poses). Fases, ultimate, janela exposta e sono são dados do BossDef
     (`phases`, `ultimate`, `exposed`, `sleeps`, `comboFromPhase`); Attributes do modelo: `Dormindo`, `Exposto`,

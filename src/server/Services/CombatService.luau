@@ -248,6 +248,18 @@ local function damageEnemy(
 	-- janela de dano de um chefão (ex.: o Coração de Brasa exposto do Fornax): o modelo diz quanto mais ele leva
 	local takenValue = enemy:GetAttribute("DanoRecebido")
 	local taken = if typeof(takenValue) == "number" then takenValue else 1
+	-- ponto fraco nas costas (ex.: o cristal da Lasca-Viva): quem bate de trás tira mais
+	local backValue = enemy:GetAttribute("CostasFrageis")
+	local attackerRoot = attacker.Character and attacker.Character:FindFirstChild("HumanoidRootPart")
+	local enemyRoot = enemy.PrimaryPart
+	if typeof(backValue) == "number" and attackerRoot and attackerRoot:IsA("BasePart") and enemyRoot then
+		local toAttacker = attackerRoot.Position - enemyRoot.Position
+		local flat = Vector3.new(toAttacker.X, 0, toAttacker.Z)
+		local look = enemyRoot.CFrame.LookVector
+		if flat.Magnitude > 0.1 and flat.Unit:Dot(Vector3.new(look.X, 0, look.Z).Unit) < -0.35 then
+			taken *= backValue
+		end
+	end
 	local damage = math.max(1, math.round(Formulas.applyDefense(raw, defense) * taken))
 
 	local dealt = math.min(damage, humanoid.Health) -- só a vida que o golpe realmente tirou carrega a ultimate

@@ -30,6 +30,7 @@ local EnemyService = require(script.Parent.EnemyService)
 local PuzzleService = require(script.Parent.PuzzleService)
 
 local SPAWN_HEIGHT = 4
+local PACK_SPREAD = 5 -- studs do centro do bando até cada mob
 local HEIGHT_TOLERANCE = 25 -- quem está acima ou abaixo disso do piso não conta como dentro da gruta
 
 type GrutaState = {
@@ -210,13 +211,30 @@ local function wake(floor: FloorState, state: GrutaState)
 		* tower.statMultiplier
 	local count = state.planned
 	local support = if tower.supportMob and count >= 2 then math.round(count * tower.supportShare) else 0
+	-- bandos (ex.: Lasca-Viva, guia: 3-4): os mobs de um bando nascem em volta do mesmo ponto
+	local packLeft, packCenter, packIndex = 0, gruta.center, 0
 	for slot = 1, count do
 		local mobId: string = if tower.supportMob and slot > count - support
 			then tower.supportMob
 			else tower.mobPool[rng:NextInteger(1, #tower.mobPool)]
 		local def = Mobs[mobId]
 		assert(def, `mob desconhecido na {tower.displayName}: {mobId}`)
-		local position = spawnPoint(gruta, rng) + Vector3.new(0, SPAWN_HEIGHT, 0)
+		local point: Vector3
+		local pack = def.pack
+		if pack then
+			if packLeft <= 0 then
+				packLeft = rng:NextInteger(pack[1], pack[2])
+				packCenter = spawnPoint(gruta, rng)
+				packIndex = 0
+			end
+			packLeft -= 1
+			packIndex += 1
+			local angle = packIndex / 4 * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
+			point = packCenter + Vector3.new(math.cos(angle), 0, math.sin(angle)) * PACK_SPREAD
+		else
+			point = spawnPoint(gruta, rng)
+		end
+		local position = point + Vector3.new(0, SPAWN_HEIGHT, 0)
 		local model =
 			EnemyService.spawn(def, CFrame.new(position), multiplier, floor.mobsFolder, tower.rewardMultiplier, {
 				awake = true,

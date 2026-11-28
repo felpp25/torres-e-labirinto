@@ -10,6 +10,7 @@ local Types = require(Shared.Types)
 local Keys = require(Shared.Keys)
 
 local HOVER_HEIGHT = 1.2 -- studs entre a base do corpo e o chão (= maior degrau que o mob consegue subir)
+local TELEGRAPH_COLOR = Color3.fromRGB(255, 40, 40) -- o vermelho do aviso (Telegraph.COLOR)
 
 local EnemyFactory = {}
 
@@ -33,6 +34,80 @@ local function makePart(name: string, size: Vector3, cframe: CFrame, color: Colo
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	return part
+end
+
+-- Veste o corpo (a caixa do código) com um modelo pronto (`template`: chefões em ServerStorage.ChefoesModelos, mobs em
+-- ServerStorage.PersonagensModelos), escalado para `modelHeight` (nil = do tamanho dele): as peças do modelo (só
+-- aparência, sem colisão nem consulta) ficam presas por Motor6D (Keys.BossVisual.Joint), cada uma na peça "Pai" dela
+-- (ou no corpo), girando em volta da "Junta" (Attributes do modelo). A caixa fica invisível, mas continua sendo a
+-- colisão e o alvo dos golpes. Grava no modelo o Attribute "Escala" (o cliente escala as poses em studs). Devolve o
+-- Highlight do aviso (desligado), ou nil se o modelo não tem peças.
+function EnemyFactory.dress(model: Model, template: Model, bodySize: Vector3, modelHeight: number?): Highlight?
+	local root = model.PrimaryPart
+	if not root then
+		return nil
+	end
+	local copy = template:Clone()
+	local scale = 1
+	if modelHeight then
+		scale = modelHeight / math.max(copy:GetExtentsSize().Y, 0.1)
+		copy:ScaleTo(scale) -- escala peças e ossos juntos
+	end
+	model:SetAttribute("Escala", scale)
+	local ground = root.CFrame * CFrame.new(0, -(bodySize.Y / 2 + HOVER_HEIGHT), 0)
+	local pivot = copy:GetPivot()
+	local pieces: { [string]: BasePart } = {}
+	for _, child in copy:GetChildren() do
+		if child:IsA("BasePart") then
+			local part = child:Clone()
+			part.CFrame = ground * pivot:ToObjectSpace(child.CFrame)
+			part.Anchored = false
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.Massless = true
+			pieces[child.Name] = part
+		end
+	end
+	copy:Destroy()
+	if next(pieces) == nil then
+		return nil
+	end
+	for _, part in pieces do
+		local parentName = part:GetAttribute("Pai")
+		local joint = part:GetAttribute("Junta")
+		local part0: BasePart = if type(parentName) == "string" and pieces[parentName] then pieces[parentName] else root
+		-- a junta está no espaço do modelo original: escala junto (em volta do pivô)
+		local jointLocal = if typeof(joint) == "Vector3"
+			then template:GetPivot():PointToObjectSpace(joint) * scale
+			else Vector3.zero
+		local jointWorld = ground * CFrame.new(jointLocal)
+		local motor = Instance.new("Motor6D")
+		motor.Name = Keys.BossVisual.Joint
+		motor.Part0 = part0
+		motor.Part1 = part
+		motor.C0 = part0.CFrame:ToObjectSpace(jointWorld)
+		motor.C1 = part.CFrame:ToObjectSpace(jointWorld)
+		motor.Parent = part
+	end
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") then
+			part.Transparency = 1 -- caixa, cabeça, nariz e pernas do greybox
+		end
+	end
+	for _, part in pieces do
+		part.Parent = model
+	end
+	local highlight = Instance.new("Highlight")
+	highlight.FillColor = TELEGRAPH_COLOR
+	highlight.FillTransparency = 0.55
+	highlight.OutlineColor = TELEGRAPH_COLOR
+	highlight.OutlineTransparency = 0.2
+	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	highlight.Enabled = false
+	highlight.Adornee = model
+	highlight.Parent = model
+	return highlight
 end
 
 -- `statMultiplier` escala a vida (dificuldade do andar). O chamador define o Parent e depois chama setServerOwned.

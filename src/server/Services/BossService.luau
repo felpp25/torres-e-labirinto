@@ -77,7 +77,6 @@ type Boss = {
 	readyAt: { [string]: number }, -- golpes com recarga própria (`cooldown`): quando cada um volta
 }
 
-local VISUAL_JOINT = Keys.BossVisual.Joint
 local VISUAL_TELEGRAPH = Keys.BossVisual.Telegraph
 local VISUAL_ATTACK = Keys.BossVisual.Attack
 local THINK_INTERVAL = 0.1
@@ -200,77 +199,14 @@ local function setTelegraphColor(boss: Boss, active: boolean, attackId: string?)
 end
 
 -- Veste o chefão com o modelo dele (ServerStorage.ChefoesModelos.<bossId>, montado por scripts/chefoes-modelos.luau),
--- escalado para `modelHeight`: as peças do modelo (só aparência, sem colisão nem consulta) ficam presas por Motor6D,
--- cada uma na peça "Pai" dela (ou no corpo), girando em volta da "Junta" (Attributes do modelo). O corpo do código (a
--- caixa) fica invisível, mas continua sendo a colisão e o alvo dos golpes. Sem modelo, fica o greybox.
+-- escalado para `modelHeight` (EnemyFactory.dress). Sem modelo, fica o greybox.
 local function dress(model: Model, def: Types.BossDef): Highlight?
 	local folder = ServerStorage:FindFirstChild("ChefoesModelos")
-	local source = folder and folder:FindFirstChild(def.id)
-	local root = model.PrimaryPart
-	if not source or not source:IsA("Model") or not root then
+	local template = folder and folder:FindFirstChild(def.id)
+	if not template or not template:IsA("Model") then
 		return nil
 	end
-	local template = source:Clone()
-	local scale = 1
-	if def.modelHeight then
-		scale = def.modelHeight / math.max(template:GetExtentsSize().Y, 0.1)
-		template:ScaleTo(scale) -- escala peças e ossos juntos
-	end
-	model:SetAttribute("Escala", scale) -- o cliente escala as poses (subir e descer o corpo, em studs)
-	local ground = root.CFrame * CFrame.new(0, -(def.body.size.Y / 2 + EnemyFactory.HOVER_HEIGHT), 0)
-	local pivot = template:GetPivot()
-	local pieces: { [string]: BasePart } = {}
-	for _, child in template:GetChildren() do
-		if child:IsA("BasePart") then
-			local part = child:Clone()
-			part.CFrame = ground * pivot:ToObjectSpace(child.CFrame)
-			part.Anchored = false
-			part.CanCollide = false
-			part.CanQuery = false
-			part.CanTouch = false
-			part.Massless = true
-			pieces[child.Name] = part
-		end
-	end
-	template:Destroy()
-	if next(pieces) == nil then
-		return nil
-	end
-	for _, part in pieces do
-		local parentName = part:GetAttribute("Pai")
-		local joint = part:GetAttribute("Junta")
-		local part0: BasePart = if type(parentName) == "string" and pieces[parentName] then pieces[parentName] else root
-		-- a junta está no espaço do modelo original: escala junto (em volta do pivô)
-		local jointLocal = if typeof(joint) == "Vector3"
-			then source:GetPivot():PointToObjectSpace(joint) * scale
-			else Vector3.zero
-		local jointWorld = ground * CFrame.new(jointLocal)
-		local motor = Instance.new("Motor6D")
-		motor.Name = VISUAL_JOINT
-		motor.Part0 = part0
-		motor.Part1 = part
-		motor.C0 = part0.CFrame:ToObjectSpace(jointWorld)
-		motor.C1 = part.CFrame:ToObjectSpace(jointWorld)
-		motor.Parent = part
-	end
-	for _, part in model:GetChildren() do
-		if part:IsA("BasePart") then
-			part.Transparency = 1 -- caixa, cabeça, nariz e pernas do greybox
-		end
-	end
-	for _, part in pieces do
-		part.Parent = model
-	end
-	local highlight = Instance.new("Highlight")
-	highlight.FillColor = Telegraph.COLOR
-	highlight.FillTransparency = 0.55
-	highlight.OutlineColor = Telegraph.COLOR
-	highlight.OutlineTransparency = 0.2
-	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
-	highlight.Enabled = false
-	highlight.Adornee = model
-	highlight.Parent = model
-	return highlight
+	return EnemyFactory.dress(model, template, def.body.size, def.modelHeight)
 end
 
 -- Escolhe, entre os ataques que alcançam o alvo, um ao acaso.

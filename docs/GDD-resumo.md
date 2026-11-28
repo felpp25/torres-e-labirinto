@@ -181,9 +181,23 @@
     textura; a variante roxa da textura ainda não foi feita, e tingir o brilho deixava a lava vermelho-escura). **4 Plataformas dos Poceiros** na borda da arena (pedra, tábuas,
     degraus e braseiro). Câmera do andar do chefão até 75 studs. Fora por enquanto: as placas de basalto que caem na
     transição (opcional no guia), a Picareta do Último Poço como troféu e a fala do Observador na morte.
+  - **Lasca-Viva (28/11, etapa 4; decisões do designer):** substitui o Brutamontes em todas as grutas da Torre 1 (a
+    Torre 2 continua com Brutamontes e Arremessador), com os **mesmos números** dele (60 de vida, 12 de dano = 18 na
+    Torre 1, golpe a cada 1,5 s; ajustar depois de jogar). Do guia: **Cabeçada** (se encolhe com aviso de 0,6 s e a
+    faixa no chão, investe ~9 studs em linha reta e fica **tonta 0,8 s**), **bandos de 3-4** que nascem juntos (a
+    quantidade por gruta não mudou), **ponto fraco nas costas** (o cristal leva dano ×1,5 de quem bate por trás) e a
+    **morte** (esfria: o brilho apaga e a cor vai para o cinza; o cristal estoura em faíscas roxas). Ganhou uma luz
+    pequena laranja (a brasa de dentro): sem ela, no escuro da caverna, era só uma silhueta preta (guia: luz de
+    recorte nos inimigos). Modelo do Tripo com a textura própria (`ServerStorage.PersonagensModelos.LascaViva`),
+    animado pelos ossos no cliente (anda, se encolhe, investe, tonta).
+    **Depois de testar (designer, 28/11): mais rápidas e com um ataque de pulo.** Andam a 15 (era 12; o jogador anda
+    16). **Salto**: com o alvo entre 12 e 26 studs, marca um círculo de 6 onde ele está (0,8 s de aviso), pula em arco
+    (0,5 s no ar) e cai em cima (o mesmo dano da cabeçada); fica meio tonta (0,4 s); recarga própria de 5 s. Pega quem
+    se afasta do bando. O salto não espera a recarga normal do golpe (só 0,5 s depois do anterior): com ela, a Lasca
+    chegava perto antes e nunca saltava (teste).
   - **Ainda não:** perigos dos ambientes, segredos (Vereda Oculta e Gruta Esquecida), elite (o Caldeirão não tem malha),
-    Brasa de Áuren, a Lasca-Viva como mob (vai substituir o Brutamontes na Torre 1: decisão do designer) e o fator
-    exato da recompensa (sai do tempo medido da run nova).
+    Brasa de Áuren, os outros mobs do guia (Pilão, Gira-Brasa) e o fator exato da recompensa (sai do tempo medido
+    da run nova).
 - Cada andar é um labirinto gerado a partir de salas sorteadas: **8 a 12 salas**, sempre com caminho garantido
   da entrada até a sala do puzzle.
 - Um **puzzle simples (30 a 90 s)** abre a escada (o **checkpoint**) para o próximo andar.

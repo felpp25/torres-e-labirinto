@@ -108,7 +108,8 @@ export type ClassDef = {
 
 -- Ataque do mob. "Melee": golpe à frente (caixa hitRange × hitWidth). "Lob": pedra que cai onde o alvo estava ao
 -- começar o aviso (círculo de raio `areaRadius`); precisa de linha de visão até o alvo.
-export type MobAttack = "Melee" | "Lob"
+-- Melee: golpe à frente; Lob: pedra num círculo onde o jogador estava; Charge: cabeçada (investida em linha reta)
+export type MobAttack = "Melee" | "Lob" | "Charge"
 
 export type MobDef = {
 	id: string,
@@ -130,6 +131,23 @@ export type MobDef = {
 	goldMax: number,
 	size: Vector3,
 	color: Color3,
+	-- Charge: a investida percorre `hitRange` studs (a faixa do aviso, `hitWidth` de largura) em `chargeTime` s;
+	-- depois fica tonto `dizzyTime` s (janela para bater)
+	chargeTime: number?,
+	dizzyTime: number?,
+	backDamage: number?, -- dano recebido pelas costas × isto (ponto fraco: o cristal nas costas)
+	model: string?, -- modelo pronto em ServerStorage.PersonagensModelos (nil = greybox)
+	modelHeight: number?, -- altura do modelo vestido (studs)
+	pack: { number }?, -- nasce em bandos de {mín, máx} juntos (nas grutas da caverna)
+	glow: Color3?, -- luz pequena no corpo (guia: luz de recorte para a silhueta não sumir no escuro)
+	-- Salto (segundo golpe, de média distância): com o alvo entre {mín, máx} studs, marca um círculo onde ele está,
+	-- pula em arco e cai em cima (`damage`); recarga própria
+	leapRange: { number }?,
+	leapRadius: number?,
+	leapTelegraph: number?,
+	leapAirTime: number?,
+	leapHeight: number?,
+	leapCooldown: number?,
 }
 
 -- Um ataque de boss. Cada boss tem a própria lista (tema e moveset únicos); a IA só executa o que está descrito.

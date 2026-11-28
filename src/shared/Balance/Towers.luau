@@ -48,7 +48,7 @@ local TOWER_1: TowerDef = {
 	-- Fácil demais no playtest (nenhuma morte, nenhuma poção): Brutamontes 12 -> 18 de dano no andar 1 (26 no 4)
 	mobDamageMultiplier = 1.5,
 	bossId = "TowerGuardian",
-	mobPool = { "Brute" },
+	mobPool = { "LascaViva" }, -- Crias do Poço (guia); era o Brutamontes (decisão do designer, 28/11)
 	supportMob = nil,
 	supportShare = 0,
 }
