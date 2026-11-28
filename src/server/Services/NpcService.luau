@@ -1,6 +1,7 @@
 --!strict
--- NPCs do lobby (GDD > Missão e história): o Observador (Crônicas), Ariadne, Brokk e Tanu (missão). Modelos greybox
--- montados por código em workspace.Lobby.Npcs, cada um com um ProximityPrompt "Falar" (tecla F, como os balcões).
+-- NPCs do lobby (GDD > Missão e história): o Observador (Crônicas), Ariadne, Brokk e Tanu (missão). Montados por código
+-- em workspace.Lobby.Npcs com os modelos do place (ServerStorage: Observador do Tripo; Ariadne, Brokk e Tanu com as
+-- texturas próprias) ou, sem eles, em greybox; cada um com um ProximityPrompt "Falar" (tecla F, como os balcões).
 -- Falar é validado aqui (vivo, fora da torre, perto, sem spam); o StoryService ou o MissionService decide o que
 -- mostrar e já conta o progresso; o cliente só mostra a conversa (Remote NpcDialogue).
 -- O "!" em cima de quem tem algo novo é do cliente (lê os Attributes da história e da missão).
@@ -173,9 +174,76 @@ local function observerFromModel(model: Model, base: CFrame): (BasePart?, BasePa
 	return body, head
 end
 
+local HEAD_ABOVE_BONE = 0.35 -- o osso da cabeça fica na base do crânio; a "Head" vai no meio do rosto
+local BODY_MAX_WIDTH = 2.2 -- colisão no tronco (os braços abertos da pose A ficam de fora)
+local BODY_MAX_DEPTH = 1.6
+
+-- NPC com o modelo texturizado (malha do Tripo com esqueleto, texturas próprias): ServerStorage.PersonagensModelos.<nome>
+-- (montado por scripts/personagens-modelos.luau; pivô no chão, frente em -z). Cria a "Head" invisível no osso da cabeça
+-- (o nome, o "!" e a câmera da conversa usam ela) e a colisão simples onde fica o prompt. Devolve nil se o modelo não
+-- existe no place (ex.: place gerado pelo rojo build): aí vale o greybox.
+local function characterFromModel(model: Model, base: CFrame, name: string): (BasePart?, BasePart?)
+	local storage = ServerStorage:FindFirstChild("PersonagensModelos")
+	local template = storage and storage:FindFirstChild(name)
+	if not template or not template:IsA("Model") then
+		return nil, nil
+	end
+	local size = template:GetExtentsSize() -- no molde (pivô no chão, eixos do NPC)
+	local copy = template:Clone()
+	copy:PivotTo(base)
+	local headBone: Bone? = nil
+	for _, child in copy:GetChildren() do
+		if child:IsA("BasePart") then
+			child.Anchored = true
+			child.CanCollide = false
+			child.CanTouch = false
+			child.Parent = model
+			for _, bone in child:GetDescendants() do
+				if bone:IsA("Bone") and (bone.Name == "Head" or bone.Name == "mixamorig:Head") then
+					headBone = bone
+				end
+			end
+		end
+	end
+	copy:Destroy()
+	if not headBone then
+		return nil, nil
+	end
+	local height = size.Y
+	local body = makePart(
+		"Body",
+		Vector3.new(math.min(size.X, BODY_MAX_WIDTH), height, math.min(size.Z, BODY_MAX_DEPTH)),
+		base * CFrame.new(0, height / 2, 0),
+		Color3.new(),
+		model
+	)
+	body.Transparency = 1
+	body.CanCollide = true
+	local headAt = headBone.WorldPosition + Vector3.new(0, HEAD_ABOVE_BONE, 0)
+	local head = makePart("Head", Vector3.one, base.Rotation + headAt, Color3.new(), model)
+	head.Transparency = 1
+	head.CanQuery = false
+	return body, head
+end
+
+-- Usa o modelo texturizado quando existe; senão, o greybox do `fallback`.
+local function withModel(
+	name: string,
+	fallback: (model: Model, base: CFrame) -> (BasePart, BasePart)
+): (model: Model, base: CFrame) -> (BasePart, BasePart)
+	return function(model: Model, base: CFrame): (BasePart, BasePart)
+		local body, head = characterFromModel(model, base, name)
+		if body and head then
+			return body, head
+		end
+		model:ClearAllChildren()
+		return fallback(model, base)
+	end
+end
+
 local BUILDERS: { [string]: (model: Model, base: CFrame) -> (BasePart, BasePart) } = {
 	-- Túnica branca e dourada; o carretel de fio vermelho do mito na mão.
-	Ariadne = function(model: Model, base: CFrame): (Part, Part)
+	Ariadne = withModel("Ariadne", function(model: Model, base: CFrame): (Part, Part)
 		local body, head = person(
 			model,
 			base,
@@ -201,9 +269,9 @@ local BUILDERS: { [string]: (model: Model, base: CFrame) -> (BasePart, BasePart)
 		)
 		spool.Shape = Enum.PartType.Cylinder
 		return body, head
-	end,
+	end),
 	-- Anão: baixo e largo, barba ruiva e avental de couro.
-	Brokk = function(model: Model, base: CFrame): (Part, Part)
+	Brokk = withModel("Brokk", function(model: Model, base: CFrame): (Part, Part)
 		local body, head = person(
 			model,
 			base,
@@ -228,9 +296,9 @@ local BUILDERS: { [string]: (model: Model, base: CFrame) -> (BasePart, BasePart)
 			model
 		)
 		return body, head
-	end,
+	end),
 	-- Tanuki: corpo marrom redondo, máscara escura nos olhos, orelhas e chapéu de palha.
-	Tanu = function(model: Model, base: CFrame): (Part, Part)
+	Tanu = withModel("Tanu", function(model: Model, base: CFrame): (Part, Part)
 		local brown = Color3.fromRGB(140, 100, 65)
 		local body, head = person(model, base, 0.9, 1.2, brown, Color3.fromRGB(70, 50, 35), brown)
 		makePart(
@@ -270,7 +338,7 @@ local BUILDERS: { [string]: (model: Model, base: CFrame) -> (BasePart, BasePart)
 		)
 		hat.Shape = Enum.PartType.Cylinder
 		return body, head
-	end,
+	end),
 	-- Manto longo e capuz com o rosto na sombra, olhos de Mana (ciano), partículas e um anel da Fenda (roxo) no chão.
 	-- Flutua um pouco acima do chão. Com o modelo do designer no place, usa ele; senão, o greybox abaixo.
 	Observer = function(model: Model, base: CFrame): (BasePart, BasePart)
