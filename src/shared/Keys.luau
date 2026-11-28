@@ -47,6 +47,14 @@ Keys.RunAttr = table.freeze({
 	PlatesActive = "PlatesActive",
 	PlatesTotal = "PlatesTotal",
 	ExitOpen = "ExitOpen",
+	-- Andar em caverna (Torre 1, GrutaService): mobs derrotados para abrir a passagem da Gruta do Portal e a espera
+	-- no Portal da Dobra
+	MobsDefeated = "MobsDefeated",
+	MobsNeeded = "MobsNeeded", -- 0 = andar sem grutas (labirinto ou andar do chefão)
+	GateOpen = "GateOpen", -- a passagem (Véu de Cristal) para a Gruta do Portal abriu
+	PortalOpen = "PortalOpen",
+	PortalCount = "PortalCount", -- quantos do grupo já estão no Portal
+	PortalNeeded = "PortalNeeded", -- quantos vivos o Portal espera
 	Lives = "Lives", -- vidas do grupo
 	IsBossFloor = "IsBossFloor", -- o andar atual é o do boss
 	BossName = "BossName",

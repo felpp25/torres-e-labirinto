@@ -303,13 +303,15 @@ local function onDied(enemy: Enemy)
 end
 
 -- Cria um mob com IA. `statMultiplier` escala vida e dano (dificuldade do andar e da torre); `rewardMultiplier`
--- escala o XP e o Gold (recompensa da torre; padrão 1).
+-- escala o XP e o Gold (recompensa da torre; padrão 1). `awake`: já nasce acordado, perseguindo quem estiver no
+-- alcance (as grutas da caverna criam os mobs quando o grupo entra); sem ele, dorme até ver alguém.
 function EnemyService.spawn(
 	def: Types.MobDef,
 	cframe: CFrame,
 	statMultiplier: number,
 	parent: Instance,
-	rewardMultiplier: number?
+	rewardMultiplier: number?,
+	awake: boolean?
 ): Model
 	local model = EnemyFactory.create(def, cframe, statMultiplier)
 	model.Parent = parent
@@ -343,7 +345,7 @@ function EnemyService.spawn(
 		waypointIndex = 1,
 		nextRepathAt = 0,
 		originalColors = originalColors,
-		aggroed = false,
+		aggroed = awake == true,
 	}
 	humanoid.Died:Connect(function()
 		onDied(enemy)

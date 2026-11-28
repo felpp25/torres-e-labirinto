@@ -1,8 +1,12 @@
 --!strict
--- Andares das runs: gera o layout (MazeGenerator), constrói (RoomBuilder) no ponto da run no mapa, coloca os mobs e
--- o puzzle e leva os participantes para a entrada. TUDO do andar (layout, mobs, placas) sai da seed: a mesma seed
--- refaz o mesmo andar. Um andar por run (várias runs por servidor).
--- O que fazer quando todos morrem (vidas, game over) é decidido pelo RunSessionService.
+-- Andares das runs, em dois formatos (Balance/Towers > layout):
+-- - "Labirinto": gera o layout (MazeGenerator), constrói (RoomBuilder) no ponto da run no mapa, coloca os mobs e o
+--   puzzle de placas (a saída é o checkpoint).
+-- - "Cavernas" (Torre 1 nova): grutas em grade (CavernGenerator + CavernBuilder); o GrutaService cria os mobs quando
+--   cada gruta acorda e acende o Portal da Dobra (o checkpoint). O andar 5 é fixo (Antecâmara + arena).
+-- TUDO do andar (layout, mobs, placas) sai da seed: a mesma seed refaz o mesmo andar. Um andar por run (várias runs
+-- por servidor). Os participantes vão para a entrada. O que fazer quando todos morrem (vidas, game over) é decidido
+-- pelo RunSessionService.
 
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -17,12 +21,15 @@ local Towers = require(Shared.Balance.Towers)
 
 local MazeGenerator = require(script.Parent.Parent.Dungeon.MazeGenerator)
 local RoomBuilder = require(script.Parent.Parent.Dungeon.RoomBuilder)
+local CavernGenerator = require(script.Parent.Parent.Dungeon.CavernGenerator)
+local CavernBuilder = require(script.Parent.Parent.Dungeon.CavernBuilder)
 local RunRegistry = require(script.Parent.Parent.Runs.RunRegistry)
 local CombatService = require(script.Parent.CombatService)
 local EnemyService = require(script.Parent.EnemyService)
 local LifeService = require(script.Parent.LifeService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local PuzzleService = require(script.Parent.PuzzleService)
+local GrutaService = require(script.Parent.GrutaService)
 local BossService = require(script.Parent.BossService)
 
 local SPAWN_HEIGHT = 4 -- studs acima do piso
@@ -31,7 +38,13 @@ local PLAYER_SPAWN_SPACING = 4
 type FloorState = {
 	number: number,
 	seed: number,
-	built: RoomBuilder.BuiltFloor,
+	folder: Folder,
+	entrance: Vector3, -- centro do piso da entrada (sala ou gruta), na altura do topo do piso
+	-- metade do lado da entrada em X e Z (zona segura para ACORDAR mobs no labirinto)
+	entranceHalfX: number,
+	entranceHalfZ: number,
+	-- de frente para onde os jogadores nascem (a boca da gruta de entrada); nil = sem giro
+	facing: Vector3?,
 }
 
 local DungeonService = {}
@@ -41,10 +54,13 @@ local floors: { [RunRegistry.Run]: FloorState } = {}
 
 -- Ponto de nascimento na entrada, com um pequeno espaçamento por jogador para não nascerem uns dentro dos outros.
 local function entranceCFrame(floor: FloorState, index: number): CFrame
-	local built = floor.built
-	local center = built.roomCenters[built.entrance]
 	local offset = Vector3.new(((index - 1) % 4 - 1.5) * PLAYER_SPAWN_SPACING, SPAWN_HEIGHT, 0)
-	return CFrame.new(center + offset)
+	local position = floor.entrance + offset
+	local facing = floor.facing
+	if facing then
+		return CFrame.lookAt(position, position + facing)
+	end
+	return CFrame.new(position)
 end
 
 local function memberIndex(run: RunRegistry.Run, player: Player): number
@@ -124,61 +140,125 @@ end
 
 -- Constrói o andar `floorNumber` da run (o anterior é destruído, com os mobs dele) e leva os participantes vivos
 -- para a entrada. Sem `seed`: andar novo (seed sorteada). Com `seed`: refaz exatamente aquele andar.
-function DungeonService.startFloor(run: RunRegistry.Run, floorNumber: number, seed: number?)
-	local previous = floors[run]
-	if previous then
-		previous.built.folder:Destroy()
-		floors[run] = nil
-	end
+local function spawnBoss(run: RunRegistry.Run, tower: Towers.TowerDef, arena: RoomBuilder.Arena, folder: Folder)
+	local bossDef = Bosses.byId[tower.bossId]
+	assert(bossDef, `boss desconhecido na {tower.displayName}: {tower.bossId}`)
+	BossService.spawn(run, bossDef, arena, arena.center.Y, folder, tower.statMultiplier, tower.rewardMultiplier)
+end
 
-	local floorSeed = seed or seedRng:NextInteger(1, 2 ^ 31 - 2)
-	local isBossFloor = floorNumber >= Dungeon.floorsPerTower
+-- Labirinto (Torre 2): salas pequenas, mobs dormindo nas salas e o puzzle de placas na sala final.
+local function buildLabyrinth(
+	run: RunRegistry.Run,
+	tower: Towers.TowerDef,
+	floorNumber: number,
+	floorSeed: number,
+	isBossFloor: boolean
+): (FloorState, string)
 	local layout = MazeGenerator.generate(floorSeed, floorNumber, Dungeon, isBossFloor)
 	local ok, problems = MazeGenerator.validate(layout, Dungeon)
 	if not ok then
 		warn(`[Andar] seed {floorSeed} violou regras: {table.concat(problems, "; ")}`)
 	end
-
 	local built = RoomBuilder.build(layout, run.origin, run.folder)
-	local floor: FloorState = { number = floorNumber, seed = floorSeed, built = built }
-	floors[run] = floor
-	-- IsBossFloor antes de FloorNumber: o HUD lê os dois quando o andar muda.
-	RunRegistry.setState(run, Keys.RunAttr.IsBossFloor, isBossFloor)
-	RunRegistry.setState(run, Keys.RunAttr.FloorNumber, floorNumber)
+	local half = Dungeon.roomSize / 2
+	local floor: FloorState = {
+		number = floorNumber,
+		seed = floorSeed,
+		folder = built.folder,
+		entrance = built.roomCenters[built.entrance],
+		entranceHalfX = half,
+		entranceHalfZ = half,
+		facing = nil,
+	}
 	-- Gerador próprio do conteúdo, derivado da seed (separado do do layout): mesmos mobs e placas ao refazer.
 	local contentRng = Random.new(floorSeed + 1)
-	local tower = Towers.byId[run.towerId]
-	assert(tower, `torre desconhecida: {run.towerId}`)
 	local mobCount = spawnMobs(tower, built, layout, floorNumber, contentRng, isBossFloor)
+	GrutaService.clear(run)
 	local arena = built.arena
 	if isBossFloor and arena then
 		PuzzleService.clear(run)
-		local bossDef = Bosses.byId[tower.bossId]
-		assert(bossDef, `boss desconhecido na {tower.displayName}: {tower.bossId}`)
-		BossService.spawn(
-			run,
-			bossDef,
-			arena,
-			arena.center.Y,
-			built.folder,
-			tower.statMultiplier,
-			tower.rewardMultiplier
-		)
+		spawnBoss(run, tower, arena, built.folder)
 	else
 		BossService.clear(run)
 		PuzzleService.setup(run, built.roomCenters[built.goal], built.folder, contentRng)
 	end
-
 	local deadEnds = 0
 	for _, room in layout.rooms do
 		if room.kind == "DeadEnd" then
 			deadEnds += 1
 		end
 	end
+	return floor, `{#layout.rooms} salas, {deadEnds} becos, {mobCount} mobs`
+end
+
+-- Caverna (Torre 1): grutas em grade; os mobs nascem quando cada gruta acorda (GrutaService). Andar 5 fixo.
+local function buildCavern(
+	run: RunRegistry.Run,
+	tower: Towers.TowerDef,
+	floorNumber: number,
+	floorSeed: number,
+	isBossFloor: boolean
+): (FloorState, string)
+	local built: CavernBuilder.BuiltCavern
+	local summary: string
+	if isBossFloor then
+		built = CavernBuilder.buildBossFloor(floorNumber, run.origin, run.folder)
+		summary = "Antecâmara + arena"
+	else
+		local plan = CavernGenerator.generate(floorSeed, floorNumber)
+		local ok, problems = CavernGenerator.validate(plan)
+		if not ok then
+			warn(`[Andar] seed {floorSeed} violou regras: {table.concat(problems, "; ")}`)
+		end
+		built = CavernBuilder.build(plan, run.origin, run.folder)
+		summary = `{#plan.grutas} grutas, {plan.pathCount} no caminho\n{CavernGenerator.debugMap(plan)}`
+	end
+	local entrance = built.entrance
+	local mouth = entrance.mouths[1]
+	local floor: FloorState = {
+		number = floorNumber,
+		seed = floorSeed,
+		folder = built.folder,
+		entrance = entrance.center,
+		entranceHalfX = entrance.halfX,
+		entranceHalfZ = entrance.halfZ,
+		facing = if mouth then mouth.outward else nil,
+	}
+	local arena = built.arena
+	if isBossFloor and arena then
+		GrutaService.clear(run)
+		PuzzleService.clear(run)
+		spawnBoss(run, tower, arena, built.folder)
+	else
+		BossService.clear(run)
+		GrutaService.setup(run, built, floorNumber, floorSeed, tower)
+	end
+	return floor, summary
+end
+
+function DungeonService.startFloor(run: RunRegistry.Run, floorNumber: number, seed: number?)
+	local previous = floors[run]
+	if previous then
+		previous.folder:Destroy()
+		floors[run] = nil
+	end
+
+	local floorSeed = seed or seedRng:NextInteger(1, 2 ^ 31 - 2)
+	local isBossFloor = floorNumber >= Dungeon.floorsPerTower
+	local tower = Towers.byId[run.towerId]
+	assert(tower, `torre desconhecida: {run.towerId}`)
+	-- IsBossFloor antes de FloorNumber: o HUD lê os dois quando o andar muda.
+	RunRegistry.setState(run, Keys.RunAttr.IsBossFloor, isBossFloor)
+	local floor, summary
+	if tower.layout == "Cavernas" then
+		floor, summary = buildCavern(run, tower, floorNumber, floorSeed, isBossFloor)
+	else
+		floor, summary = buildLabyrinth(run, tower, floorNumber, floorSeed, isBossFloor)
+	end
+	floors[run] = floor
+	RunRegistry.setState(run, Keys.RunAttr.FloorNumber, floorNumber)
 	local action = if seed then "recomeçado" else "gerado"
-	print(
-		`[Andar] run {run.id}: andar {floorNumber} {action} (seed {floorSeed}, {#layout.rooms} salas, {deadEnds} becos, {mobCount} mobs)`
-	)
+	print(`[Andar] run {run.id}: andar {floorNumber} {action} (seed {floorSeed}, {summary})`)
 
 	-- Só os participantes vivos vão para a entrada (os mortos renascem lá pelo spawn provider).
 	for _, player in run.members do
@@ -201,11 +281,12 @@ end
 function DungeonService.clear(run: RunRegistry.Run)
 	local floor = floors[run]
 	if floor then
-		floor.built.folder:Destroy()
+		floor.folder:Destroy()
 		floors[run] = nil
 	end
 	BossService.clear(run)
 	PuzzleService.clear(run)
+	GrutaService.clear(run)
 	RunRegistry.setState(run, Keys.RunAttr.IsBossFloor, false)
 	RunRegistry.setState(run, Keys.RunAttr.FloorNumber, nil)
 end
@@ -238,18 +319,28 @@ end
 
 -- Está dentro da sala de Entrada do andar de alguma run? (zona segura para ACORDAR mobs)
 local function isInEntrance(position: Vector3): boolean
-	local half = Dungeon.roomSize / 2
 	for _, floor in floors do
-		local center = floor.built.roomCenters[floor.built.entrance]
-		if math.abs(position.X - center.X) <= half and math.abs(position.Z - center.Z) <= half then
+		local center = floor.entrance
+		if
+			math.abs(position.X - center.X) <= floor.entranceHalfX
+			and math.abs(position.Z - center.Z) <= floor.entranceHalfZ
+		then
 			return true
 		end
 	end
 	return false
 end
 
+-- Portal da Dobra (caverna): o grupo é levado junto para o próximo andar; é o mesmo checkpoint da saída.
+local function onPortal(run: RunRegistry.Run)
+	local floorNumber = DungeonService.getCurrentFloor(run)
+	print(`[Andar] run {run.id}: andar {floorNumber} concluído pelo Portal da Dobra`)
+	DungeonService.advanceTo(run, floorNumber + 1)
+end
+
 function DungeonService.init()
 	PuzzleService.setExitHandler(onCheckpoint)
+	GrutaService.setPortalHandler(onPortal)
 	EnemyService.setWakeSafeZone(isInEntrance)
 end
 

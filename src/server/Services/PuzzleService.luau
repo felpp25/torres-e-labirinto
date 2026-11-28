@@ -22,11 +22,20 @@ local DETECT_HEIGHT = 6 -- altura da região acima da placa/saída onde um perso
 
 type Plate = { part: Part, active: boolean }
 type Puzzle = {
+	folder: Folder,
 	plates: { Plate },
-	exit: Part,
-	exitLabel: TextLabel,
+	exit: Part?, -- nil quando as placas só avisam (`onSolved`): a caverna acende o Portal da Dobra
+	exitLabel: TextLabel?,
 	exitOpen: boolean,
 	exitUsed: boolean,
+	onSolved: (() -> ())?,
+}
+
+-- Andar em caverna (GrutaService): as placas ficam mais longe do centro (`cornerOffset`, o Portal fica no meio) e,
+-- com todas ativas, chamam `onSolved` em vez de abrir uma saída.
+export type PuzzleOptions = {
+	cornerOffset: number?,
+	onSolved: (() -> ())?,
 }
 
 local PuzzleService = {}
@@ -118,10 +127,18 @@ end
 
 local function openExit(run: RunRegistry.Run, puzzle: Puzzle)
 	puzzle.exitOpen = true
-	puzzle.exit.Color = EXIT_OPEN_COLOR
-	puzzle.exit.Material = Enum.Material.Neon
-	puzzle.exitLabel.Text = "Saída aberta: pise para subir"
-	print(`[Puzzle] run {run.id}: todas as placas ativas, saída aberta`)
+	local exit, label = puzzle.exit, puzzle.exitLabel
+	if exit and label then
+		exit.Color = EXIT_OPEN_COLOR
+		exit.Material = Enum.Material.Neon
+		label.Text = "Saída aberta: pise para subir"
+		print(`[Puzzle] run {run.id}: todas as placas ativas, saída aberta`)
+	end
+	local onSolved = puzzle.onSolved
+	if onSolved then
+		print(`[Puzzle] run {run.id}: todas as placas ativas`)
+		onSolved()
+	end
 end
 
 local function check(run: RunRegistry.Run, puzzle: Puzzle)
@@ -146,8 +163,9 @@ local function check(run: RunRegistry.Run, puzzle: Puzzle)
 		publish(run, puzzle)
 	end
 
-	if puzzle.exitOpen and not puzzle.exitUsed then
-		local player = playerOn(puzzle.exit, characters)
+	local exit = puzzle.exit
+	if exit and puzzle.exitOpen and not puzzle.exitUsed then
+		local player = playerOn(exit, characters)
 		if player then
 			puzzle.exitUsed = true -- uma vez por andar
 			onExitReached(run, player)
@@ -157,13 +175,19 @@ end
 
 -- Cria placas e saída na sala do puzzle da run. `center` = centro do piso da sala (altura do topo do piso).
 -- `rng` vem da seed do andar: refazer o andar recria as mesmas placas nos mesmos cantos.
-function PuzzleService.setup(run: RunRegistry.Run, center: Vector3, parent: Instance, rng: Random)
+function PuzzleService.setup(
+	run: RunRegistry.Run,
+	center: Vector3,
+	parent: Instance,
+	rng: Random,
+	options: PuzzleOptions?
+)
 	local folder = Instance.new("Folder")
 	folder.Name = "Puzzle"
 	folder.Parent = parent
 
 	local corners: { Vector3 } = {}
-	local d = Dungeon.plateCornerOffset
+	local d = if options and options.cornerOffset then options.cornerOffset else Dungeon.plateCornerOffset
 	for _, sign in { Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) } do
 		table.insert(corners, center + sign * d)
 	end
@@ -180,10 +204,23 @@ function PuzzleService.setup(run: RunRegistry.Run, center: Vector3, parent: Inst
 		table.insert(plates, { part = part, active = false })
 	end
 
-	local exit = makePad("Exit", Dungeon.exitSize, center, EXIT_LOCKED_COLOR, folder)
-	local label = makeLabel(exit, `Saída trancada: ative as {count} placas`)
+	local onSolved = if options then options.onSolved else nil
+	local exit: Part? = nil
+	local label: TextLabel? = nil
+	if not onSolved then
+		exit = makePad("Exit", Dungeon.exitSize, center, EXIT_LOCKED_COLOR, folder)
+		label = makeLabel(exit :: Part, `Saída trancada: ative as {count} placas`)
+	end
 
-	local puzzle: Puzzle = { plates = plates, exit = exit, exitLabel = label, exitOpen = false, exitUsed = false }
+	local puzzle: Puzzle = {
+		folder = folder,
+		plates = plates,
+		exit = exit,
+		exitLabel = label,
+		exitOpen = false,
+		exitUsed = false,
+		onSolved = onSolved,
+	}
 	puzzles[run] = puzzle
 	publish(run, puzzle)
 end
@@ -208,7 +245,7 @@ function PuzzleService.start()
 		task.wait(Dungeon.puzzleCheckInterval)
 		for run, puzzle in puzzles do
 			-- A sala pode ter sido destruída (andar trocado ou run encerrada) entre as verificações.
-			if run.active and puzzle.exit.Parent then
+			if run.active and puzzle.folder.Parent then
 				check(run, puzzle)
 			end
 		end

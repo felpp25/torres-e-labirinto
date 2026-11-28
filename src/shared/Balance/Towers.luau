@@ -14,6 +14,9 @@ export type TowerDef = {
 	minLevel: number,
 	requiresAccess: boolean, -- precisa do acesso da conta (a chave, que sai só da missão); a Torre 1 é livre
 	keyName: string?, -- nome da chave que libera ESTA torre: preenchido abaixo, "Chave " + a marca dela
+	-- Andares: "Cavernas" (grutas em grade, Véu de Cristal e Portal da Dobra: Balance/Caverns; Torre 1 nova, Guia de
+	-- Designer) ou "Labirinto" (salas pequenas e o puzzle de placas: Balance/Dungeon; a Torre 2 até ganhar o design).
+	layout: "Cavernas" | "Labirinto",
 	-- Força dos mobs e do chefão (vida e dano), por cima da rampa de +15% por andar (Balance/Dungeon).
 	statMultiplier: number,
 	-- XP e Gold dos mobs e do chefão; também o preço base de venda das peças desta torre (Balance/Gear).
@@ -32,6 +35,7 @@ local TOWER_1: TowerDef = {
 	gearMark = "de Osso", -- fundo do abismo: ossos, obsidiana, escuridão
 	minLevel = 1,
 	requiresAccess = false,
+	layout = "Cavernas", -- Caverna das Profundezas (decisão do designer, 28/11/2026)
 	statMultiplier = 1,
 	rewardMultiplier = 1,
 	bossId = "TowerGuardian",
@@ -46,6 +50,7 @@ local TOWER_2: TowerDef = {
 	gearMark = "de Cristal", -- ruínas de cristal, subindo para a superfície
 	minLevel = 10,
 	requiresAccess = true, -- a Chave de Cristal sai só da missão O Caminho de Cristal (Balance/Missions)
+	layout = "Labirinto", -- até o designer desenhar os andares da ruína metalizada
 	-- ×2,25 (decisão do designer, com a Ressonância de Balance/Gear): com o equipamento da Torre 1 dá para jogar os
 	-- primeiros andares, mas o chefão não; com o conjunto Comum da Torre 2 ressoando, sim. ×2: ~4.760 XP e ~900 Gold
 	-- por run solo.

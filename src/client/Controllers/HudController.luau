@@ -28,6 +28,7 @@ local Abilities = require(Balance:WaitForChild("Abilities"))
 local Classes = require(Balance:WaitForChild("Classes"))
 local Run = require(Balance:WaitForChild("Run"))
 local Towers = require(Balance:WaitForChild("Towers"))
+local Caverns = require(Balance:WaitForChild("Caverns"))
 
 local QUEUE_HINT = "Fique no portal: quem pisar nele agora entra no seu grupo"
 local QUEUE_WIDTH = 420
@@ -352,8 +353,19 @@ local function update()
 			local exitOpen = localPlayer:GetAttribute(Keys.RunAttr.ExitOpen) == true
 			local isBossFloor = localPlayer:GetAttribute(Keys.RunAttr.IsBossFloor) == true
 			local tower = localPlayer:GetAttribute(Keys.RunAttr.TowerId)
+			-- caverna (Torre 1): mobs para abrir a passagem da Gruta do Portal; lá, as placas e a espera no Portal
+			local mobsNeeded = localPlayer:GetAttribute(Keys.RunAttr.MobsNeeded)
+			local isCavern = typeof(mobsNeeded) == "number" and mobsNeeded > 0
+			local portalOpen = localPlayer:GetAttribute(Keys.RunAttr.PortalOpen) == true
+			local gateOpen = localPlayer:GetAttribute(Keys.RunAttr.GateOpen) == true
 			local goal = if isBossFloor
 				then "Chefe"
+				elseif isCavern and portalOpen then `Portal da Dobra {numberAttr(Keys.RunAttr.PortalCount)}/{numberAttr(
+					Keys.RunAttr.PortalNeeded
+				)}`
+				elseif isCavern and typeof(total) == "number" and total > 0 then `Placas {active or 0}/{total}`
+				elseif isCavern and gateOpen then "Passagem aberta!"
+				elseif isCavern then `Mobs {numberAttr(Keys.RunAttr.MobsDefeated)}/{mobsNeeded}`
 				elseif exitOpen then "Saída aberta!"
 				else `Placas {active or 0}/{total or 0}`
 			local towerText = if typeof(tower) == "number" then `Torre {tower}  ·  ` else ""
@@ -654,8 +666,15 @@ local function onFloorChanged()
 	local floorNumber = localPlayer:GetAttribute(Keys.RunAttr.FloorNumber)
 	if typeof(floorNumber) == "number" and localPlayer:GetAttribute(Keys.InRunAttr) == true then
 		local isBossFloor = localPlayer:GetAttribute(Keys.RunAttr.IsBossFloor) == true
-		local hint = if isBossFloor
-			then "Último andar: o chefe espera na arena vermelha"
+		local towerId = localPlayer:GetAttribute(Keys.RunAttr.TowerId)
+		local tower = if typeof(towerId) == "number" then Towers.byId[towerId] else nil
+		local isCavern = tower ~= nil and tower.layout == "Cavernas"
+		local hint = if isBossFloor and isCavern
+			then "O Último Poço: o chefe espera na arena"
+			elseif isBossFloor then "Último andar: o chefe espera na arena vermelha"
+			elseif
+				isCavern
+			then `Derrote {math.round(Caverns.gateKillShare * 100)}% dos mobs do andar para abrir a passagem da Gruta do Portal`
 			else "Ative as placas na sala azul para abrir a saída"
 		showToast(`ANDAR {floorNumber}`, hint, if isBossFloor then COLORS.health else COLORS.text, 0.32)
 		if isBossFloor then
