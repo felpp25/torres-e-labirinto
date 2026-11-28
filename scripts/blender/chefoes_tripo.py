@@ -337,3 +337,294 @@ def preparar_golem_rig():
 
 def exportar_golem_rig(mesh, arm) -> dict:
     return LB.export_glb([mesh, arm], os.path.join(OUT_DIR, "GolemRig.glb"))
+
+
+# ------------------------------------------------------------------ Kokuryū com esqueleto (Tripo, rig "Outro")
+#
+# O designer gerou o dragão de novo no Tripo com esqueleto ("Lindwyrm rig.glb": a mesma malha de 4.335 triângulos, 58
+# ossos). O Tripo errou na cauda: onde ela passa por cima do corpo, os tubos do corpo, do laço e da ponta da cauda
+# ficaram FUNDIDOS num nó, e o esqueleto saiu com o laço (Tail_5..16) e a ponta (bone_37..44) como dois ramos do mesmo
+# osso, mais um osso solto no nó (bone_36, com ~700 vértices). Animando, o fim do laço (que está grudado no corpo)
+# girava com a corrente inteira e rasgava o nó. O conserto é nos pesos:
+# - o bone_36 sai e a parte dele vai para o corpo (Tail_4): o nó vira um bloco só;
+# - o laço: a força dos ossos dele some perto das duas pontas (grudadas no corpo) e fica inteira no meio;
+# - a ponta da cauda: os primeiros ossos (saindo do nó) mexem pouco; a cauda solta mexe livre.
+
+KOKURYU_RIG = "Lindwyrm rig.glb"
+KOKURYU_ALTURA = 14.0
+KOKURYU_GIRO = 45.0  # como o modelo sem esqueleto (o Roblox ainda gira mais 22,5°: chefoes-modelos.luau)
+NO_DA_CAUDA = "tripo::Tail_4"  # o osso do corpo que fica com o nó
+OSSO_SOLTO = "bone_36"
+LACO = [f"tripo::Tail_{i}" for i in range(5, 17)]
+PONTA = [f"bone_{i}" for i in range(37, 45)]
+
+
+def importar_kokuryu_rig():
+    col = LB.collection("Kokuryu Rig")
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(BOSSES_DIR, KOKURYU_RIG))
+    new = [o for o in bpy.data.objects if o not in before]
+    for o in new:
+        for c in list(o.users_collection):
+            c.objects.unlink(o)
+        col.objects.link(o)
+    arm = next(o for o in new if o.type == "ARMATURE")
+    # a malha presa ao esqueleto (o importador de glTF também cria uma "Esfera icosaédrica" para desenhar os ossos)
+    mesh = next(o for o in new if o.type == "MESH" and o.parent == arm and len(o.vertex_groups) > 0)
+    for o in new:
+        if o.type == "MESH" and o is not mesh:
+            o.hide_set(True)
+    arm.name = "KokuryuEsqueleto"
+    mesh.name = "KokuryuRig"
+    return mesh, arm
+
+
+def _fade(weights: dict, cadeia: list, peso_do_indice, destino: str) -> None:
+    """Escala os pesos de `cadeia` deste vértice por peso_do_indice(índice médio) e passa o resto para `destino`."""
+    total = sum(weights.get(n, 0.0) for n in cadeia)
+    if total <= 0:
+        return
+    media = sum(weights.get(n, 0.0) * i for i, n in enumerate(cadeia)) / total
+    f = max(0.0, min(1.0, peso_do_indice(media)))
+    for n in cadeia:
+        if n in weights:
+            weights[n] *= f
+    weights[destino] = weights.get(destino, 0.0) + total * (1 - f)
+
+
+def consertar_cauda_kokuryu(mesh, arm) -> dict:
+    groups = {g.name: g for g in mesh.vertex_groups}
+    for nome in [NO_DA_CAUDA, *LACO, *PONTA]:
+        if nome not in groups:
+            groups[nome] = mesh.vertex_groups.new(name=nome)
+    by_index = {g.index: g.name for g in mesh.vertex_groups}
+    n_laco = len(LACO)
+    mudou = 0
+    for v in mesh.data.vertices:
+        w = {by_index[g.group]: g.weight for g in v.groups}
+        antes = dict(w)
+        if OSSO_SOLTO in w:
+            w[NO_DA_CAUDA] = w.get(NO_DA_CAUDA, 0.0) + w.pop(OSSO_SOLTO)
+        _fade(w, LACO, lambda m: math.sin(math.pi * (m + 0.5) / n_laco) ** 0.8, NO_DA_CAUDA)
+        _fade(w, PONTA, lambda m: (m + 0.5) / 2.5, NO_DA_CAUDA)
+        if w != antes:
+            mudou += 1
+            for nome in antes:
+                if nome not in w or w[nome] <= 1e-4:
+                    groups[nome].remove([v.index])
+            for nome, peso in w.items():
+                if peso > 1e-4:
+                    groups[nome].add([v.index], peso, "REPLACE")
+    # o osso solto sai do esqueleto e da malha
+    if OSSO_SOLTO in groups:
+        mesh.vertex_groups.remove(groups[OSSO_SOLTO])
+    bpy.ops.object.select_all(action="DESELECT")
+    arm.hide_set(False)
+    arm.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.data.edit_bones.get(OSSO_SOLTO)
+    if eb:
+        arm.data.edit_bones.remove(eb)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return {"vertices_ajustados": mudou, "ossos": len(arm.data.bones)}
+
+
+def preparar_kokuryu_rig():
+    """Importa, conserta a cauda, põe na altura do jogo e gira (aplicado no esqueleto e na malha)."""
+    mesh, arm = importar_kokuryu_rig()
+    info = consertar_cauda_kokuryu(mesh, arm)
+    info["vertices_do_osso_neutro"] = consertar_osso_neutro(mesh)
+    info["faces_de_solda"] = separar_soldas_kokuryu(mesh)
+    zs = [(mesh.matrix_world @ v.co).z for v in mesh.data.vertices]
+    k = KOKURYU_ALTURA / (max(zs) - min(zs))
+    arm.scale = (k, k, k)
+    arm.rotation_euler = (0, 0, math.radians(KOKURYU_GIRO))
+    bpy.context.view_layer.update()
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in (arm, mesh):
+        o.hide_set(False)
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    return mesh, arm, info
+
+
+def exportar_kokuryu_rig(mesh, arm) -> dict:
+    return LB.export_glb([mesh, arm], os.path.join(OUT_DIR, "KokuryuRig.glb"))
+
+
+# ------------------------------------------------------------------ Kokuryū: teste de "nado no ar" (protótipo)
+#
+# Pedido do designer: esticar o dragão e dar vida a ele, com movimentos fluidos de quem nada no ar. Este é o PROTÓTIPO
+# no Blender (quadros-chave no esqueleto): as mesmas fórmulas vão para o jogo depois (BossVisualController), sem
+# importar animação no Studio.
+# - Esticar: cada osso das correntes do pescoço, do corpo e da ponta da cauda desfaz parte da dobra em relação ao osso
+#   pai (ESTICAR). O laço não estica: é um anel fundido no corpo nas duas pontas.
+# - Nado: ondas que correm pela corrente (de quem está perto da raiz para a ponta), em dois planos; a amplitude cresce
+#   para a ponta da cauda e diminui perto da cabeça (cabeça estável); o corpo inteiro flutua num oito e inclina.
+
+CORRENTE_FRENTE = ["bone_1", "bone_2", "bone_3", "tripo::Head_0", "bone_5", "bone_6", "bone_7", "bone_8", "bone_9",
+                   "bone_10", "bone_11"]
+CORRENTE_CORPO = ["tripo::Tail_0", "tripo::Tail_1", "tripo::Tail_2", "tripo::Tail_3", "tripo::Tail_4"]
+CORRENTE_PONTA = ["bone_37", "bone_38", "bone_39", "bone_40", "bone_41", "bone_42", "bone_43", "bone_44"]
+GARRAS = ["bone_18", "bone_19", "bone_20", "bone_21", "bone_24", "bone_25", "bone_26", "bone_27"]
+# (bone_12 é a ponta do focinho: ondulando sozinho, ele rasgava a boca)
+BIGODES = ["bone_14", "bone_15", "bone_16"]
+
+# quanto de cada dobra é desfeito (0 = como veio, 1 = reto), por corrente; a ponta da cauda pouco (com 0,45 ela
+# virava um espeto reto)
+ESTICAR = {"frente": 0.45, "corpo": 0.4, "ponta": 0.12}
+NADO_SEGUNDOS = 4.0  # um ciclo completo
+NADO_QUADROS = 120
+
+
+def _esticar(arm, nome: str, fracao: float):
+    """Giro (no espaço do osso) que desfaz ESTICAR da dobra entre o osso e o pai, em repouso."""
+    from mathutils import Quaternion
+
+    b = arm.data.bones[nome]
+    if not b.parent:
+        return Quaternion()
+    d_pai = b.parent.matrix_local.to_3x3().col[1].normalized()
+    d = b.matrix_local.to_3x3().col[1].normalized()
+    giro = d.rotation_difference(d_pai)  # no espaço do esqueleto
+    giro = Quaternion().slerp(giro, fracao)
+    rest = b.matrix_local.to_quaternion()
+    return rest.inverted() @ giro @ rest
+
+
+def animar_nado(arm):
+    """Quadros-chave de um ciclo de nado no ar (loop perfeito) nos ossos do Kokuryū."""
+    from mathutils import Quaternion
+
+    bpy.context.scene.frame_start = 0
+    bpy.context.scene.frame_end = NADO_QUADROS - 1
+    bpy.context.scene.render.fps = int(NADO_QUADROS / NADO_SEGUNDOS)
+    arm.animation_data_clear()
+    pb = arm.pose.bones
+    for p in pb:
+        p.rotation_mode = "QUATERNION"
+        p.rotation_quaternion = (1, 0, 0, 0)
+        p.location = (0, 0, 0)
+    base = {n: _esticar(arm, n, ESTICAR["frente"]) for n in CORRENTE_FRENTE if n not in NAO_ESTICAR}
+    base.update({n: _esticar(arm, n, ESTICAR["corpo"]) for n in CORRENTE_CORPO if n not in NAO_ESTICAR})
+    base.update({n: _esticar(arm, n, ESTICAR["ponta"]) for n in CORRENTE_PONTA})
+    tau = math.tau
+    for f in range(0, NADO_QUADROS + 1, 2):
+        fase = tau * f / NADO_QUADROS
+
+        def onda(nome, i, amp_x, amp_z, atraso=0.55, extra=0.0):
+            q = base.get(nome, Quaternion())
+            ox = math.sin(fase - i * atraso + extra) * amp_x
+            oz = math.sin(fase - i * atraso + extra + 1.3) * amp_z
+            p = pb[nome]
+            p.rotation_quaternion = q @ Quaternion((1, 0, 0), ox) @ Quaternion((0, 0, 1), oz)
+            p.keyframe_insert("rotation_quaternion", frame=f)
+
+        # pescoço: a onda nasce no peito e some perto da cabeça (cabeça estável, olhando em volta)
+        n = len(CORRENTE_FRENTE)
+        for i, nome in enumerate(CORRENTE_FRENTE):
+            perto_da_cabeca = i / (n - 1)
+            amp = 0.09 * (1 - 0.6 * perto_da_cabeca)
+            if nome in NAO_ESTICAR:  # perto da raiz: pescoço e corpo saem do mesmo ponto, as ondas se chocariam ali
+                amp *= 0.3
+            onda(nome, i, amp, amp * 0.8)
+        # corpo: onda larga e lenta
+        for i, nome in enumerate(CORRENTE_CORPO):
+            k = 0.3 if nome in NAO_ESTICAR else 1.0
+            onda(nome, i, 0.07 * k, 0.06 * k, atraso=0.5, extra=math.pi)
+        # ponta da cauda: a maior, como barbatana
+        for i, nome in enumerate(CORRENTE_PONTA):
+            amp = 0.10 + 0.05 * i
+            onda(nome, i, amp, amp * 0.7, atraso=0.7, extra=math.pi * 1.4)
+        # laço: só ondula de leve (é um anel preso ao corpo)
+        for i, nome in enumerate(LACO):
+            onda(nome, i, 0.025, 0.02, atraso=0.6, extra=0.8)
+        # garras remando e bigodes ondulando
+        for i, nome in enumerate(GARRAS):
+            onda(nome, i % 4, 0.18, 0.05, atraso=0.8, extra=(0 if i < 4 else math.pi))
+        for i, nome in enumerate(BIGODES):
+            onda(nome, i, 0.15, 0.12, atraso=0.9, extra=2.0)
+        # o corpo inteiro flutua num oito e inclina nas curvas (osso raiz: Y = para cima)
+        raiz = pb["tripo::Root"]
+        raiz.location = (math.sin(fase) * 0.6, math.sin(2 * fase) * 0.35, math.cos(fase) * 0.3)
+        raiz.rotation_quaternion = Quaternion((0, 1, 0), math.sin(fase) * 0.12) @ Quaternion(
+            (0, 0, 1), math.cos(fase) * 0.06
+        )
+        raiz.keyframe_insert("location", frame=f)
+        raiz.keyframe_insert("rotation_quaternion", frame=f)
+    # interpolação suave e ciclo sem emenda
+    act = arm.animation_data.action
+    for fc in act.fcurves if hasattr(act, "fcurves") else []:
+        for kp in fc.keyframe_points:
+            kp.interpolation = "BEZIER"
+        fc.modifiers.new("CYCLES")
+    return act
+
+
+OSSO_NEUTRO = "neutral_bone"
+
+
+def consertar_osso_neutro(mesh) -> int:
+    """O Tripo cria um "neutral_bone" parado na origem, fora do esqueleto, e prende nele alguns vértices (os bigodes
+    finos e folhas do Kokuryū): eles não acompanham o corpo e esticam quando ele se mexe. Cada um copia os pesos do
+    vértice mais perto que está preso a ossos de verdade."""
+    from mathutils.kdtree import KDTree
+
+    neutro = mesh.vertex_groups.get(OSSO_NEUTRO)
+    if neutro is None:
+        return 0
+    me = mesh.data
+    by_index = {g.index: g for g in mesh.vertex_groups}
+    presos, livres = [], []
+    for v in me.vertices:
+        w = {g.group: g.weight for g in v.groups}
+        (presos if w.get(neutro.index, 0.0) > 0.5 else livres).append(v.index)
+    tree = KDTree(len(livres))
+    for i, vi in enumerate(livres):
+        tree.insert(me.vertices[vi].co, i)
+    tree.balance()
+    for vi in presos:
+        _, i, _ = tree.find(me.vertices[vi].co)
+        fonte = me.vertices[livres[i]]
+        neutro.remove([vi])
+        for g in fonte.groups:
+            if g.group != neutro.index and g.weight > 1e-4:
+                by_index[g.group].add([vi], g.weight, "REPLACE")
+    return len(presos)
+
+
+# Soldas do Kokuryū: onde partes do dragão se encostam, o Tripo soldou a malha (faces que ligam uma parte à outra).
+# Movendo pouco não aparece; esticando ou nadando, essas faces rasgam (até ~10x o tamanho). Elas saem: o buraco fica
+# só onde as partes se encostavam. (dominante = o osso de maior peso do vértice)
+CORPO_ALTO = {"tripo::Tail_0", "tripo::Tail_1", "tripo::Tail_2"}
+NO_E_LACO = {NO_DA_CAUDA, *LACO}
+MANDIBULA = {"bone_13"}
+CORPO_TODO = {*CORRENTE_CORPO, *LACO}
+# ossos perto da raiz não esticam (pescoço e corpo saem do mesmo ponto: esticar os dois dobra demais o tubo ali)
+NAO_ESTICAR = {"bone_1", "bone_2", "bone_3", "tripo::Tail_0"}
+
+
+def separar_soldas_kokuryu(mesh) -> int:
+    import bmesh as _bm
+
+    names = {g.index: g.name for g in mesh.vertex_groups}
+    me = mesh.data
+    dom = {}
+    for v in me.vertices:
+        best = max(v.groups, key=lambda g: g.weight, default=None)
+        dom[v.index] = names[best.group] if best else ""
+    bm = _bm.new()
+    bm.from_mesh(me)
+    ruins = []
+    for f in bm.faces:
+        ds = {dom[v.index] for v in f.verts}
+        solda_corpo = bool(ds & CORPO_ALTO) and bool(ds & NO_E_LACO)
+        solda_mandibula = bool(ds & MANDIBULA) and bool(ds & CORPO_TODO)
+        if solda_corpo or solda_mandibula:
+            ruins.append(f)
+    _bm.ops.delete(bm, geom=ruins, context="FACES")
+    bm.to_mesh(me)
+    bm.free()
+    return len(ruins)

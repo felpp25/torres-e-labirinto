@@ -15,7 +15,11 @@
 -- Golem com ESQUELETO (rig Mixamo do Tripo, uma malha só com Bones): as mesmas poses, aplicadas nos ossos
 -- (BONE_MAP): o corpo dobra sem cortes. O giro de cada pose é no espaço do chefão; no osso ele vira
 -- repouso⁻¹ * giro * repouso (o repouso é medido quando o osso aparece, com o Transform ainda zerado).
--- Peça única (ex.: Kokuryū, "Corpo" com a junta nos pés): respira, balança ao andar, recua no aviso e dá um tranco.
+-- Kokuryū com ESQUELETO (dragão-serpente do Tripo, rig "Outro": ossos tripo::Root, Tail_0..16, bone_N): poses
+-- próprias (serpentPose): flutua, o pescoço ondula e a cabeça sobe/desce em volta do eixo do pescoço (medido no
+-- repouso: o dragão fica de lado). Golpes do antigo Geomante: Chuva de Rochas (empina e sacode a cabeça), Onda Sísmica
+-- (sobe o corpo e despenca, a cauda chicoteia) e Rajada de Pedra (recolhe o pescoço e estica para a frente).
+-- Peça única (ex.: um modelo sem esqueleto, "Corpo" com a junta nos pés): respira, balança, recua e dá um tranco.
 --
 -- Eixos de cada junta = os do chefão (frente = -z). Angles(+a, 0, 0) leva para a frente o que pende para baixo (braço,
 -- perna) e para trás o que aponta para cima (tronco). As peças "D" (direita do Golem) ficam em +x.
@@ -63,6 +67,7 @@ type Entry = {
 	bones: { [string]: Bone },
 	boneRest: { [Bone]: CFrame }, -- orientação do osso no espaço do chefão, em repouso
 	boneCurrent: { [Bone]: CFrame },
+	nodAxis: Vector3?, -- Kokuryū: eixo de subir/descer a cabeça (horizontal, de lado para o pescoço)
 	lastPosition: Vector3?,
 	speed: number,
 	clock: number,
@@ -84,7 +89,7 @@ local function collect(entry: Entry)
 		if d:IsA("Motor6D") and d.Name == Keys.BossVisual.Joint and d.Part1 then
 			entry.motors[d.Part1.Name] = d
 		elseif d:IsA("Bone") then
-			local short = string.gsub(d.Name, "^mixamorig:", "")
+			local short = string.gsub(string.gsub(d.Name, "^mixamorig:", ""), "^tripo::", "")
 			entry.bones[short] = d
 		end
 	end
@@ -101,6 +106,7 @@ local function track(instance: Instance)
 		bones = {},
 		boneRest = {},
 		boneCurrent = {},
+		nodAxis = nil,
 		lastPosition = nil,
 		speed = 0,
 		clock = math.random() * 10,
@@ -215,6 +221,120 @@ local function golemPose(entry: Entry, walk: number, now: number, telegraph: boo
 	return pose, speed
 end
 
+-- Ossos do Kokuryū (nomes do Tripo sem o prefixo "tripo::")
+local NECK = { "bone_6", "bone_7", "bone_8", "bone_9", "bone_10" }
+local BODY = { "Tail_0", "Tail_1", "Tail_2" }
+local LOOP = {
+	"Tail_5",
+	"Tail_6",
+	"Tail_7",
+	"Tail_8",
+	"Tail_9",
+	"Tail_10",
+	"Tail_11",
+	"Tail_12",
+	"Tail_13",
+	"Tail_14",
+	"Tail_15",
+	"Tail_16",
+}
+local TIP = { "bone_38", "bone_39", "bone_40", "bone_41", "bone_42", "bone_43", "bone_44" }
+local CLAWS = { "bone_19", "bone_20", "bone_21", "bone_25", "bone_26", "bone_27" }
+
+local function axisRot(axis: Vector3, angle: number): CFrame
+	return CFrame.fromAxisAngle(axis, angle)
+end
+
+-- Pose do Kokuryū, por osso (giro e posição no espaço do chefão). `nod`: girar +a abaixa a cabeça, -a levanta.
+local function serpentPose(entry: Entry, walk: number, now: number, telegraph: boolean, attack: string, nod: Vector3)
+	local t = entry.clock
+	local up = Vector3.new(0, 1, 0)
+	local wanted: Pose = {}
+	local float = math.sin(t * BREATH_HZ * math.pi * 2) * 0.25 + math.sin(t * 2.2) * 0.12 * walk
+	local rootPos = Vector3.new(0, float, 0)
+	local neckLift, neckShake, jaw, headTilt = 0, 0, (math.sin(t * 0.5) + 1) * 0.03, math.sin(t * 0.9) * 0.06
+	local bodyLean, tipWhip = 0, 0
+	local speed = SPEED_RELAX
+
+	local sinceStrike = now - entry.strikeAt
+	local striking = sinceStrike >= 0 and sinceStrike < STRIKE_HOLD
+	local move = if telegraph then attack elseif striking then entry.strikeAttack else ""
+	if move == "RockRain" then -- empina a cabeça, boca aberta, sacode a cada onda de pedras
+		if telegraph then
+			neckLift, jaw, headTilt = -0.15, 0.5, -0.15
+			neckShake = math.sin(t * 9) * 0.05
+			rootPos += Vector3.new(0, 0.6, 0)
+			speed = SPEED_WINDUP
+		else
+			neckLift, jaw = 0.06, 0.25
+			speed = SPEED_STRIKE
+		end
+	elseif move == "SeismicWave" then -- sobe o corpo e despenca; a cauda chicoteia
+		if telegraph then
+			rootPos += Vector3.new(0, 1.0, 0)
+			bodyLean, neckLift, jaw = -0.1, -0.06, 0.3
+			speed = SPEED_WINDUP
+		else
+			rootPos += Vector3.new(0, -0.8, 0)
+			bodyLean, neckLift, tipWhip, jaw = 0.06, 0.08, 0.45, 0.4
+			speed = SPEED_STRIKE
+		end
+	elseif move == "StoneBlast" then -- recolhe o pescoço e estica para a frente com a boca escancarada
+		if telegraph then
+			neckLift, jaw, headTilt = -0.12, 0.3, -0.1
+			speed = SPEED_WINDUP
+		else
+			neckLift, jaw, headTilt = 0.1, 0.7, 0.1
+			speed = SPEED_STRIKE
+		end
+	elseif move ~= "" then
+		if telegraph then
+			neckLift, speed = -0.08, SPEED_WINDUP
+		else
+			neckLift, speed = 0.06, SPEED_STRIKE
+		end
+	end
+
+	wanted.Root = CFrame.new(rootPos)
+	for i, name in NECK do
+		local sway = math.sin(t * 0.6 + i * 0.5) * 0.05 * (1 + walk)
+		local wave = math.sin(t * 0.8 + i * 0.4) * 0.04
+		wanted[name] = axisRot(up, sway + neckShake) * axisRot(nod, neckLift + wave)
+	end
+	wanted.bone_11 = axisRot(nod, headTilt)
+	wanted.bone_13 = axisRot(nod, jaw)
+	for i, name in BODY do
+		wanted[name] = axisRot(nod, bodyLean + math.sin(t * 0.55 + i) * 0.02)
+	end
+	for i, name in LOOP do
+		wanted[name] = axisRot(up, math.sin(t * 0.7 + i * 0.6) * 0.02 * (1 + walk))
+	end
+	for i, name in TIP do
+		wanted[name] = axisRot(up, math.sin(t * 1.2 + i * 0.7) * 0.12 + tipWhip * (if i % 2 == 0 then 1 else -1))
+	end
+	for i, name in CLAWS do
+		wanted[name] = axisRot(nod, math.sin(t * 1.5 + i) * 0.05)
+	end
+	return wanted, speed
+end
+
+-- Leva cada osso para o giro/posição pedido (no espaço do chefão): repouso⁻¹ * giro * repouso. O repouso é medido
+-- antes de girar qualquer osso (o filho herda o giro do pai).
+local function applyBones(entry: Entry, root: BasePart, wanted: { [Bone]: CFrame }, alpha: number)
+	for bone in wanted do
+		if not entry.boneRest[bone] then
+			entry.boneRest[bone] = root.CFrame:ToObjectSpace(bone.TransformedWorldCFrame).Rotation
+		end
+	end
+	for bone, pose in wanted do
+		local rest = entry.boneRest[bone]
+		local target = CFrame.new(rest:VectorToObjectSpace(pose.Position)) * (rest:Inverse() * pose.Rotation * rest)
+		local current = (entry.boneCurrent[bone] or CFrame.identity):Lerp(target, alpha)
+		entry.boneCurrent[bone] = current
+		bone.Transform = current
+	end
+end
+
 -- Peça única com a junta nos pés: o corpo inteiro respira, balança, recua e dá o tranco.
 local function singlePose(entry: Entry, walk: number, now: number, telegraph: boolean): (Pose, number)
 	local t = entry.clock
@@ -268,6 +388,30 @@ local function step(dt: number)
 		end
 		entry.wasTelegraph = telegraph
 
+		-- Kokuryū com esqueleto: poses próprias, por osso
+		local neckBase: Bone? = entry.bones.bone_5
+		local headBone: Bone? = entry.bones.bone_11
+		if entry.bones.Tail_0 and neckBase and headBone then
+			if not entry.nodAxis then
+				-- eixo de subir/descer a cabeça: horizontal, de lado para o pescoço (medido no repouso)
+				local a = root.CFrame:PointToObjectSpace(neckBase.TransformedWorldCFrame.Position)
+				local b = root.CFrame:PointToObjectSpace(headBone.TransformedWorldCFrame.Position)
+				local dir = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
+				entry.nodAxis = if dir.Magnitude > 0.01 then Vector3.new(0, 1, 0):Cross(dir.Unit) else Vector3.xAxis
+			end
+			local nod = entry.nodAxis :: Vector3
+			local byName, speed = serpentPose(entry, walk, now, telegraph, attackId, nod)
+			local wanted: { [Bone]: CFrame } = {}
+			for name, pose in byName do
+				local bone = entry.bones[name]
+				if bone then
+					wanted[bone] = pose
+				end
+			end
+			applyBones(entry, root, wanted, 1 - math.exp(-speed * dt))
+			continue
+		end
+
 		local spine: Bone? = entry.bones.Spine
 		local hips: Bone? = entry.bones.Hips
 		local pose, speed
@@ -279,31 +423,17 @@ local function step(dt: number)
 		local alpha = 1 - math.exp(-speed * dt)
 
 		if spine and hips then
-			-- esqueleto: o Motor6D da malha fica parado; as poses vão para os ossos
-			local targets: { [Bone]: CFrame } = {}
+			-- Golem com esqueleto: o Motor6D da malha fica parado; as poses vão para os ossos (BONE_MAP); a subida e
+			-- descida do corpo vai no quadril
+			local wanted: { [Bone]: CFrame } = {}
 			for poseName, boneName in BONE_MAP do
 				local bone = entry.bones[boneName]
 				if bone then
-					targets[bone] = (pose[poseName] or CFrame.identity).Rotation
+					wanted[bone] = (pose[poseName] or CFrame.identity).Rotation
 				end
 			end
-			local trunk = pose.Tronco or CFrame.identity
-			targets[hips] = CFrame.new(trunk.Position)
-			-- repouso: medido antes de girar qualquer osso (o filho herda o giro do pai)
-			for bone in targets do
-				if not entry.boneRest[bone] then
-					entry.boneRest[bone] = root.CFrame:ToObjectSpace(bone.TransformedWorldCFrame).Rotation
-				end
-			end
-			for bone, wanted in targets do
-				local rest = entry.boneRest[bone]
-				-- giro no espaço do chefão -> espaço do osso; a posição (quadril) também
-				local target = CFrame.new(rest:VectorToObjectSpace(wanted.Position))
-					* (rest:Inverse() * wanted.Rotation * rest)
-				local current = (entry.boneCurrent[bone] or CFrame.identity):Lerp(target, alpha)
-				entry.boneCurrent[bone] = current
-				bone.Transform = current
-			end
+			wanted[hips] = CFrame.new((pose.Tronco or CFrame.identity).Position)
+			applyBones(entry, root, wanted, alpha)
 			continue
 		end
 
