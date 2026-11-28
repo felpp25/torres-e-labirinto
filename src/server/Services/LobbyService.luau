@@ -13,6 +13,7 @@ local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage"
 
 local Shared = ReplicatedStorage.Shared
 local Keys = require(Shared.Keys)
+local PlaceLabel = require(Shared.PlaceLabel)
 local Shop = require(Shared.Balance.Shop)
 local Forge = require(Shared.Balance.Forge)
 local Towers = require(Shared.Balance.Towers)
@@ -59,22 +60,17 @@ local function makePart(name: string, size: Vector3, cframe: CFrame, color: Colo
 	return part
 end
 
+-- Placa com o nome (portais, balcões): o estilo dos nomes de lugar (Shared/PlaceLabel: menor, só de perto, fonte
+-- gótica), mantendo a cor de cada placa.
 local function makeSign(part: BasePart, text: string, color: Color3, height: number)
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(220, 44)
 	gui.StudsOffset = Vector3.new(0, height, 0)
-	gui.AlwaysOnTop = true
-	gui.MaxDistance = 120
 	gui.Parent = part
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.Text = text
-	label.TextColor3 = color
-	label.TextStrokeTransparency = 0
-	label.TextScaled = true
-	label.Font = Enum.Font.GothamBlack
 	label.Parent = gui
+	PlaceLabel.apply(gui, label, color)
 end
 
 local function makePrompt(parent: BasePart, name: string, actionText: string, objectText: string, range: number)

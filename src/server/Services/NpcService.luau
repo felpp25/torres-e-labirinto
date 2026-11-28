@@ -27,12 +27,13 @@ local LOOK_AT = Vector3.new(0, 0, 80) -- os NPCs olham para o spawn do lobby (C�
 -- Onde cada um fica no Lobby 1 (chão em y = 0; GDD > Lobby e loja). Tanu e Brokk na frente dos prédios da Loja do
 -- Tanu e da Forja de Cristal (Mercado das Raízes, LobbyService), do lado OPOSTO ao de quem chega (pela nave, a
 -- noroeste) e a ~13 e ~7 studs do balcão: quem chega fica mais perto do balcão, e o F abre a janela, não a conversa.
--- Tanu do outro lado da porta da loja; Brokk do lado leste da bigorna (a fornalha fica a oeste). Ariadne na avenida,
--- entre as entradas das duas torres, fora do caminho reto spawn -> altar. O Observador ao pé do Altar do Coração.
+-- Tanu do outro lado da porta da loja; Brokk do lado leste da bigorna (a fornalha fica a oeste). Ariadne ao pé da
+-- coluna L3, do lado da avenida, perto do portão da Torre 2 (designer, 28/11: "no lugar do meu boneco"; antes no meio
+-- da avenida, em 12, 0, 0); o chão ali é o Terrain, em y -0,4. O Observador ao pé do Altar do Coração.
 local POSITIONS: { [string]: Vector3 } = {
 	Tanu = Vector3.new(188.5, 0, 157),
 	Brokk = Vector3.new(161.5, 0, 189),
-	Ariadne = Vector3.new(12, 0, 0),
+	Ariadne = Vector3.new(21, -0.4, 11),
 	Observer = Vector3.new(-14, 0, -72),
 }
 

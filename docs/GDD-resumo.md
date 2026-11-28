@@ -413,7 +413,12 @@ Cada classe primária evolui para uma classe avançada (detalhes de habilidades 
     NPCs num ponto só, mudança grande de código e do design da loja).
   - **Ariadne: na Avenida das Colunas, entre as entradas das duas torres** (no caminho de todos; o jogador fala com
     ela em 5 das 9 etapas da missão). Descartados: o Acampamento dos Exploradores (fora do caminho) e o Altar, junto
-    do Observador (~13 s do spawn).
+    do Observador (~13 s do spawn). Em 28/11 o designer a mudou para o pé da coluna L3, ao lado do portão da Torre 2
+    (21, −0,4, 11).
+  - **Nomes dos lugares (designer, 28/11):** menores e só de perto, como os nomes dos NPCs (até 60 studs; antes eram
+    vistos do mapa inteiro), numa fonte "medonha, abissal, sombria": **Grenze Gotisch** (gótica e legível; comparadas
+    Creepster, que parece terror de desenho animado, Fantasy e Special Elite). Vale para os rótulos do place e as
+    placas dos portais (Shared/PlaceLabel).
   - O Observador fica no Altar do Coração (design do lobby).
   - Blender e Tripo só entram na Fase 5 (peças principais); as Fases 1 a 4 usam só o Studio.
   - *Implementado (Fase 1, blockout):* tempos medidos a partir do Círculo Rúnico, a 16 studs/s: portais ~6 s, topo do
