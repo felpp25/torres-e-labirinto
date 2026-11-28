@@ -26,6 +26,10 @@ export type Obstacle = { position: Vector3, radius: number }
 -- Poça (água nas Cisternas, lava nos Poços de Calor): o Terrain afunda o chão num círculo irregular de raio `radius`
 export type Pool = { position: Vector3, radius: number, kind: "Water" | "Lava" }
 
+-- Rio de lava de parede a parede (Poços de Calor), no meio da gruta, perpendicular ao caminho; a Ponte dos Poceiros
+-- passa por cima. `alongX` = o rio corre em X; `halfLength` vai até dentro das paredes.
+export type River = { center: Vector3, alongX: boolean, halfWidth: number, halfLength: number }
+
 export type Gruta = {
 	index: number,
 	kind: Caverns.GrutaKind,
@@ -38,6 +42,7 @@ export type Gruta = {
 	folder: Folder,
 	obstacles: { Obstacle }, -- preenchido pela decoração (CavernDecor)
 	pools: { Pool }, -- planejadas pela decoração antes do Terrain (CavernDecor.plan)
+	river: River?, -- idem
 }
 
 -- Garganta reta entre duas bocas (pontos no chão, na borda de cada retângulo útil)

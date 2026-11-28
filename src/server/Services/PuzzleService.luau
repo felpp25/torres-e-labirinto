@@ -13,6 +13,7 @@ local Keys = require(Shared.Keys)
 local Dungeon = require(Shared.Balance.Dungeon)
 
 local RunRegistry = require(script.Parent.Parent.Runs.RunRegistry)
+local CavernPieces = require(script.Parent.Parent.Dungeon.CavernPieces)
 
 local PLATE_IDLE_COLOR = Color3.fromRGB(150, 60, 60)
 local PLATE_ACTIVE_COLOR = Color3.fromRGB(80, 220, 110)
@@ -29,6 +30,7 @@ type Puzzle = {
 	exitOpen: boolean,
 	exitUsed: boolean,
 	onSolved: (() -> ())?,
+	runic: boolean, -- placas rúnicas da caverna (CavernPieces)
 }
 
 -- Andar em caverna (GrutaService): as placas ficam mais longe do centro (`cornerOffset`, o Portal fica no meio) e,
@@ -36,6 +38,7 @@ type Puzzle = {
 export type PuzzleOptions = {
 	cornerOffset: number?,
 	onSolved: (() -> ())?,
+	runic: boolean?, -- placas de pedra com runa (caverna) em vez dos quadrados coloridos
 }
 
 local PuzzleService = {}
@@ -147,8 +150,12 @@ local function check(run: RunRegistry.Run, puzzle: Puzzle)
 	for _, plate in puzzle.plates do
 		if not plate.active and playerOn(plate.part, characters) then
 			plate.active = true
-			plate.part.Color = PLATE_ACTIVE_COLOR
-			plate.part.Material = Enum.Material.Neon
+			if puzzle.runic then
+				CavernPieces.lightPlate(plate.part)
+			else
+				plate.part.Color = PLATE_ACTIVE_COLOR
+				plate.part.Material = Enum.Material.Neon
+			end
 			changed = true
 		end
 	end
@@ -197,10 +204,14 @@ function PuzzleService.setup(
 		corners[i], corners[j] = corners[j], corners[i]
 	end
 
+	local runic = options ~= nil and options.runic == true
 	local plates: { Plate } = {}
 	local count = rng:NextInteger(Dungeon.minPlates, Dungeon.maxPlates)
 	for i = 1, count do
 		local part = makePad(`Plate_{i}`, Dungeon.plateSize, corners[i], PLATE_IDLE_COLOR, folder)
+		if runic then
+			CavernPieces.plate(part)
+		end
 		table.insert(plates, { part = part, active = false })
 	end
 
@@ -220,6 +231,7 @@ function PuzzleService.setup(
 		exitOpen = false,
 		exitUsed = false,
 		onSolved = onSolved,
+		runic = runic,
 	}
 	puzzles[run] = puzzle
 	publish(run, puzzle)

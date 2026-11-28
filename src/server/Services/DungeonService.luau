@@ -57,6 +57,7 @@ type FloorState = {
 	terrain: CavernTerrain.Handle?, -- caverna em Terrain do andar (apagada quando ele acaba)
 	environment: Caverns.EnvironmentId?, -- ambiente do andar em caverna (o recomeço do andar mantém o mesmo)
 	lava: { CavernBuilder.Pool }?, -- poças de lava que queimam (Poços de Calor e arena do chefão)
+	rivers: { CavernBuilder.River }?, -- rios de lava (Ponte dos Poceiros): queimam quem cai neles
 	guide: CavernPath.Guide?, -- caminho da Bússola (andar em caverna)
 }
 
@@ -278,6 +279,18 @@ local function lavaPools(built: CavernBuilder.BuiltCavern): { CavernBuilder.Pool
 	return if #list > 0 then list else nil
 end
 
+-- Rios de lava do andar (Ponte dos Poceiros). nil = nenhum.
+local function lavaRivers(built: CavernBuilder.BuiltCavern): { CavernBuilder.River }?
+	local list: { CavernBuilder.River } = {}
+	for _, gruta in built.grutas do
+		local river = gruta.river
+		if river then
+			table.insert(list, river)
+		end
+	end
+	return if #list > 0 then list else nil
+end
+
 -- Ambiente do andar em caverna: sorteado pela seed na lista do andar, sem repetir o do andar anterior quando dá.
 local function chooseEnvironment(
 	floorNumber: number,
@@ -352,6 +365,7 @@ local function buildCavern(
 		terrain = terrain,
 		environment = environment,
 		lava = lavaPools(built),
+		rivers = lavaRivers(built),
 		guide = CavernPath.build(built),
 	}
 	local arena = built.arena
@@ -530,11 +544,25 @@ end
 -- Rede de segurança: quem atravessa o chão (a rocha de Terrain da caverna é só uma casca, com vazio embaixo; medido:
 -- personagem colocado dentro de um rochedo foi empurrado para baixo e caiu até morrer) volta para a entrada do andar,
 -- sem dano. O andar 1 é criado quando um grupo entra pelo portal (RunSessionService).
--- Em cima de uma poça de lava que queima? (no chão dela: a raiz do personagem fica ~3 studs acima dos pés)
-local function onLava(pools: { CavernBuilder.Pool }, position: Vector3): boolean
+-- Na lava? Poça: em cima dela (a raiz do personagem fica ~3 studs acima dos pés). Rio: dentro do leito, abaixo do
+-- chão (quem está na Ponte, acima do chão, não queima).
+local NO_POOLS: { CavernBuilder.Pool } = {}
+local NO_RIVERS: { CavernBuilder.River } = {}
+
+local function onLava(floor: FloorState, position: Vector3): boolean
+	local pools: { CavernBuilder.Pool } = floor.lava or NO_POOLS
+	local rivers: { CavernBuilder.River } = floor.rivers or NO_RIVERS
 	for _, pool in pools do
 		local flat = Vector3.new(position.X - pool.position.X, 0, position.Z - pool.position.Z)
 		if flat.Magnitude < pool.radius * Caverns.lavaReach and position.Y < pool.position.Y + 4.5 then
+			return true
+		end
+	end
+	for _, river in rivers do
+		local offset = position - river.center
+		local cross = if river.alongX then offset.Z else offset.X
+		local along = if river.alongX then offset.X else offset.Z
+		if math.abs(cross) < river.halfWidth - 1.5 and math.abs(along) < river.halfLength and offset.Y < 1 then
 			return true
 		end
 	end
@@ -577,8 +605,11 @@ function DungeonService.start()
 				end
 				updateCompass(player, floor, root.Position)
 				-- lava: o primeiro dano vem ao pisar, depois um por segundo
-				local lava = floor.lava
-				if lava and onLava(lava, root.Position) and now >= (nextLavaTick[player] or 0) then
+				if
+					(floor.lava or floor.rivers)
+					and onLava(floor, root.Position)
+					and now >= (nextLavaTick[player] or 0)
+				then
 					nextLavaTick[player] = now + LAVA_TICK
 					CombatService.environmentDamage(player, Caverns.lavaDamage)
 				end

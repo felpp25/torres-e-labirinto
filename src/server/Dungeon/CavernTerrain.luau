@@ -52,6 +52,16 @@ function CavernTerrain.applyColors()
 	end
 end
 
+-- Profundidade do chão no rio de lava (Ponte dos Poceiros) em (x, z): margens em rampa de `riverBank` studs.
+local function riverDepth(river: CavernBuilder.River, x: number, z: number): number
+	local cfg = Caverns.pieces
+	local cross = if river.alongX then z - river.center.Z else x - river.center.X
+	local along = if river.alongX then x else z
+	-- margens irregulares (com a borda reta, a lava parecia um retângulo)
+	local wobble = noise(along / 9, river.center.X * 0.01, river.center.Z * 0.01) * 3
+	return cfg.riverDepth * clamp((river.halfWidth + wobble - abs(cross)) / cfg.riverBank, 0, 1)
+end
+
 -- Profundidade do chão afundado pelas poças em (x, z): 0 fora delas; a borda desce em 3 studs (círculo irregular).
 local function poolDepth(pools: { CavernBuilder.Pool }, x: number, z: number, s: number): number
 	local best = 0
@@ -125,6 +135,7 @@ local function roomFeature(gruta: CavernBuilder.Gruta, seed: number): Feature
 	local s = (seed % 997) * 0.173 + gruta.index * 3.1
 	local sides = { s + 1.1, s + 2.3, s + 3.7, s + 4.9 } -- E, W, S, N
 	local pools = gruta.pools
+	local river = gruta.river
 	local ceil = T.ceilings[gruta.kind]
 	local lowCeiling = ceil[1] - T.overhang - T.ceilingNoise - 6
 	local reach = max(outX, outZ) + T.shell + 2
@@ -145,6 +156,9 @@ local function roomFeature(gruta: CavernBuilder.Gruta, seed: number): Feature
 		local m, part = h, FLOOR
 		if #pools > 0 then
 			m += poolDepth(pools, x, z, s)
+		end
+		if river then
+			m += riverDepth(river, x, z)
 		end
 		if walls < m then
 			m, part = walls, WALL

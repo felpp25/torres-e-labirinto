@@ -32,6 +32,7 @@ local CONTROLLERS: { [string]: Controller } = {
 	BossVisualController = require(Controllers:WaitForChild("BossVisualController")),
 	TowerCameraController = require(Controllers:WaitForChild("TowerCameraController")),
 	CompassController = require(Controllers:WaitForChild("CompassController")),
+	CaveFxController = require(Controllers:WaitForChild("CaveFxController")),
 }
 local CONTROLLER_ORDER: { string } = {
 	"LightingController",
@@ -48,6 +49,7 @@ local CONTROLLER_ORDER: { string } = {
 	"BossVisualController",
 	"TowerCameraController",
 	"CompassController",
+	"CaveFxController",
 }
 
 for _, name in CONTROLLER_ORDER do

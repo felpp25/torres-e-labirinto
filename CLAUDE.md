@@ -276,6 +276,11 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     e cores no código (`terrainColors`, o servidor aplica). A decoração acha paredes pela função de distância
     (`CavernTerrain.wallHit`), não por raycast. Medido: o chão da gruta fica EXATAMENTE em floorY (50,00) em Play; o
     raycast no Terrain logo depois de escrevê-lo no modo Edit deu 48,9 (errado: peças planas saíram enterradas).
+    Peças principais (`Dungeon/CavernPieces`: Portal da Dobra, placas rúnicas, Véu de Cristal, Ponte dos Poceiros) em
+    `ServerStorage.Torre1Modelos.Pecas` (`scripts/torre1-pecas.py` → asset `76250478564731` →
+    `scripts/torre1-pecas.luau`). Giro e flutuação: tag `Gira` + Attributes `GiraGrausPorSegundo`/`Flutua`/`PivoBase`
+    (`client/Controllers/CaveFxController`). Rio de lava: `gruta.river` (CavernDecor.plan), escavado no Terrain e
+    checado no laço da lava do DungeonService (quem está na Ponte, acima do chão, não queima).
     As poças de lava (Poços de Calor e arena) queimam (5/s, `CombatService.environmentDamage`, checadas no laço da
     rede de segurança); as rachaduras não.
   - **Várias runs por servidor** (`server/Runs/RunRegistry`): cada grupo tem a sua run em `workspace.Runs.Run_<id>`,

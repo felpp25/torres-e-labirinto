@@ -68,6 +68,8 @@ export type Environment = {
 	brotos: number, -- Musgo-Lume (brotos que brilham) por 10k
 	brotoLights: number, -- por gruta
 	plants: number, -- grupos de plantas (pacote BONES) por 10k
+	roots: number, -- raízes penduradas do teto por 10k
+	lavaRiver: boolean, -- uma gruta do caminho com rio de lava e a Ponte dos Poceiros (Poços de Calor)
 	-- partículas próprias do ambiente, além dos brilhos brancos e roxos de todos os andares 1 a 4 (o vapor das poças de
 	-- lava não entra aqui: sai de cada poça)
 	particles: "Esporos"?,
@@ -102,6 +104,8 @@ local ENVIRONMENTS: { [EnvironmentId]: Environment } = {
 		brotos = 1.4,
 		brotoLights = 3,
 		plants = 1.6,
+		roots = 1.2,
+		lavaRiver = false,
 		particles = "Esporos",
 	},
 	-- Raso: veios roxos nas paredes, cristais e Cristais Errantes flutuando; roxo
@@ -129,6 +133,8 @@ local ENVIRONMENTS: { [EnvironmentId]: Environment } = {
 		brotos = 0,
 		brotoLights = 0,
 		plants = 0.3,
+		roots = 0,
+		lavaRiver = false,
 		particles = nil,
 	},
 	-- Fundo: rocha avermelhada, lava, vapor; laranja
@@ -156,6 +162,8 @@ local ENVIRONMENTS: { [EnvironmentId]: Environment } = {
 		brotos = 0,
 		brotoLights = 0,
 		plants = 0,
+		roots = 0,
+		lavaRiver = true,
 		particles = nil,
 	},
 	-- Fundo: água rasa, rocha fria, musgo e plantas na beira; ciano
@@ -183,6 +191,8 @@ local ENVIRONMENTS: { [EnvironmentId]: Environment } = {
 		brotos = 0.3,
 		brotoLights = 1,
 		plants = 0.9,
+		roots = 0.4,
+		lavaRiver = false,
 		particles = nil,
 	},
 }
@@ -207,6 +217,35 @@ local Caverns = {
 		[Enum.Material.Asphalt] = Color3.fromRGB(128, 92, 86), -- rocha queimada dos Poços (o escuro do vermelho)
 		[Enum.Material.Pavement] = Color3.fromRGB(116, 132, 150), -- rocha funda das Cisternas
 	} :: { [Enum.Material]: Color3 },
+
+	-- Peças principais (CavernPieces; malhas do scripts/torre1-pecas.py) e o rio de lava da Ponte dos Poceiros
+	pieces = {
+		portalTop = 1.2, -- altura da plataforma do Portal da Dobra (dois degraus de 0,6)
+		portalLightRange = 34,
+		portalLightBrightness = 2,
+		columnHeight = 40, -- coluna de luz enquanto alguém espera no Portal (guia)
+		columnTransparency = 0.85,
+		crystalHeight = 8, -- três Cristais Errantes girando acima do Portal (guia: "cristais girando")
+		crystalRadius = 7.5,
+		crystalScale = 1.8, -- com 1,3 pareciam pequenos perto da plataforma
+		crystalSpin = 25, -- graus por segundo
+		plateScale = 1,
+		veilSheetTransparency = 0.75,
+		veilCrystals = 9,
+		veilShards = 60, -- faíscas quando o Véu estilhaça
+		veilShatterTime = 0.5, -- guia: o Véu quebra em lascas
+		bridgeLength = 44, -- igual à malha (torre1-pecas.py)
+		bridgeWidth = 11,
+		-- Rio de lava (Poços de Calor): atravessa uma gruta do caminho de parede a parede, entre a boca de entrada e a
+		-- de saída; só a Ponte passa por cima. Cair queima (lavaDamage) e dá para sair pela margem (rampa).
+		riverWidth = 22,
+		riverDepth = 6,
+		riverBank = 4, -- a margem desce em 4 studs (rampa que dá para subir andando)
+		riverLavaLevel = -3, -- a superfície da lava, abaixo do chão
+		riverLights = 3,
+		riverOffset = 26, -- gruta com boca do lado: o rio fica a esta distância do meio (a boca do lado fica livre)
+		riverColor = Color3.fromRGB(205, 58, 10), -- mais escura que a das rachaduras: a superfície grande estourava amarela
+	},
 
 	gridSize = 7, -- guia: 7 × 7 células
 	cellSize = 224, -- guia: 224 studs (cabe a Gruta G, de 220)
@@ -342,6 +381,9 @@ local Caverns = {
 		arenaCracks = 10,
 		arenaLavaPools = 3,
 		-- Partículas no ar (designer, 28/11): poucas, só para o clima. Por segundo, por 10k de chão.
+		rubble = 1.4, -- entulho: grupos de pedrinhas (pacote BONES) na base das paredes, por 10k
+		rootColor = Color3.fromRGB(122, 100, 70), -- com 78, 64, 46 a raiz sumia no escuro
+		rootThickness = 2.2, -- engrossa a malha (mesmo comprimento): fina, ela parecia um fio a 30 studs
 		particleRate = 3, -- esporos do Musgo-Lume
 		-- (primeira versão: 2,5 brilhos, 6 brasas e 5 por poça, menores: quase invisíveis na captura)
 		motesRate = 4, -- andares 1 a 4: pontinhos brancos e roxos flutuando ("atmosfera fantasiosa")

@@ -24,13 +24,11 @@ local Mobs = require(Shared.Balance.Mobs)
 local Towers = require(Shared.Balance.Towers)
 
 local CavernBuilder = require(script.Parent.Parent.Dungeon.CavernBuilder)
+local CavernPieces = require(script.Parent.Parent.Dungeon.CavernPieces)
 local RunRegistry = require(script.Parent.Parent.Runs.RunRegistry)
 local EnemyService = require(script.Parent.EnemyService)
 local PuzzleService = require(script.Parent.PuzzleService)
 
-local VEIL_COLOR = Color3.fromRGB(139, 54, 214) -- Arcane Violet (guia)
-local PORTAL_IDLE_COLOR = Color3.fromRGB(60, 50, 80)
-local PORTAL_LIT_COLOR = Color3.fromRGB(193, 138, 255) -- Energy Purple
 local SPAWN_HEIGHT = 4
 local HEIGHT_TOLERANCE = 25 -- quem está acima ou abaixo disso do piso não conta como dentro da gruta
 
@@ -42,14 +40,15 @@ type GrutaState = {
 }
 
 type PortalState = {
-	pad: Part,
+	piece: CavernPieces.Portal,
 	lit: boolean,
+	waiting: boolean, -- alguém no Portal (coluna de luz)
 	firstAt: number?,
 	used: boolean,
 }
 
 type GateState = {
-	veil: Part?, -- nil depois de aberto
+	veil: CavernPieces.Veil?, -- nil depois de aberto
 	open: boolean,
 }
 
@@ -147,7 +146,7 @@ local function openGate(floor: FloorState)
 	gate.open = true
 	local veil = gate.veil
 	if veil then
-		veil:Destroy()
+		veil.shatter() -- estilhaça (guia) e some
 		gate.veil = nil
 	end
 	print(`[Gruta] run {floor.run.id}: {floor.killed}/{floor.needed} mobs derrotados, a passagem para o Portal abriu`)
@@ -160,8 +159,7 @@ local function lightPortal(floor: FloorState)
 		return
 	end
 	portal.lit = true
-	portal.pad.Color = PORTAL_LIT_COLOR
-	portal.pad.Material = Enum.Material.Neon
+	portal.piece.setState("Lit")
 	print(`[Gruta] run {floor.run.id}: Portal da Dobra aceso`)
 	publish(floor)
 end
@@ -173,6 +171,7 @@ local function clearGruta(floor: FloorState, state: GrutaState)
 	if gruta.role == "Portal" then
 		PuzzleService.setup(floor.run, gruta.center, gruta.folder, Random.new(floor.seed + 2), {
 			cornerOffset = Caverns.plateOffset,
+			runic = true,
 			onSolved = function()
 				if floors[floor.run] == floor then
 					lightPortal(floor)
@@ -241,7 +240,7 @@ local function checkPortal(floor: FloorState, roots: { [Player]: BasePart })
 	if not portal or not portal.lit or portal.used then
 		return
 	end
-	local center = portal.pad.Position
+	local center = portal.piece.center
 	local inside, needed = 0, 0
 	for _, root in roots do
 		needed += 1
@@ -252,6 +251,11 @@ local function checkPortal(floor: FloorState, roots: { [Player]: BasePart })
 	end
 	RunRegistry.setState(floor.run, Keys.RunAttr.PortalCount, inside)
 	RunRegistry.setState(floor.run, Keys.RunAttr.PortalNeeded, needed)
+	local waiting = inside > 0
+	if waiting ~= portal.waiting then
+		portal.waiting = waiting
+		portal.piece.setState(if waiting then "Waiting" else "Lit")
+	end
 	if inside > 0 and not portal.firstAt then
 		portal.firstAt = os.clock()
 	end
@@ -281,7 +285,7 @@ local function step(floor: FloorState)
 end
 
 -- Véu de Cristal na boca da penúltima gruta do caminho que dá para a Gruta do Portal.
-local function buildGate(built: CavernBuilder.BuiltCavern): Part?
+local function buildGate(built: CavernBuilder.BuiltCavern): CavernPieces.Veil?
 	local portalGruta = built.portal
 	if not portalGruta then
 		return nil
@@ -310,16 +314,7 @@ local function buildGate(built: CavernBuilder.BuiltCavern): Part?
 	-- paredes e o teto de rocha da garganta são irregulares
 	local w, h = Caverns.gargantaWidth + 10, Caverns.terrain.gargantaHeight + 6
 	local alongX = mouth.dir == "N" or mouth.dir == "S"
-	local veil = Instance.new("Part")
-	veil.Name = "VeuDeCristal"
-	veil.Anchored = true
-	veil.Size = if alongX then Vector3.new(w, h, 1.5) else Vector3.new(1.5, h, w)
-	veil.CFrame = CFrame.new(mouth.gate + Vector3.new(0, h / 2, 0))
-	veil.Color = VEIL_COLOR
-	veil.Material = Enum.Material.Neon
-	veil.Transparency = 0.55
-	veil.Parent = before.folder
-	return veil
+	return CavernPieces.veil(before.folder, mouth.gate, alongX, w, h)
 end
 
 -- Prepara o fluxo do andar em caverna recém-construído (andares 1 a 4). A Entrada não tem mobs.
@@ -349,17 +344,8 @@ function GrutaService.setup(
 	local portal: PortalState? = nil
 	local portalGruta = built.portal
 	if portalGruta then
-		local pad = Instance.new("Part")
-		pad.Name = "PortalDaDobra"
-		pad.Shape = Enum.PartType.Cylinder
-		pad.Anchored = true
-		pad.CanCollide = false
-		pad.Size = Vector3.new(0.4, Caverns.portalRadius * 2, Caverns.portalRadius * 2)
-		pad.CFrame = CFrame.new(portalGruta.center + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90))
-		pad.Color = PORTAL_IDLE_COLOR
-		pad.Material = Enum.Material.SmoothPlastic
-		pad.Parent = portalGruta.folder
-		portal = { pad = pad, lit = false, firstAt = nil, used = false }
+		local piece = CavernPieces.portal(portalGruta.folder, portalGruta.center)
+		portal = { piece = piece, lit = false, waiting = false, firstAt = nil, used = false }
 	end
 	local veil = buildGate(built)
 	local floor: FloorState = {

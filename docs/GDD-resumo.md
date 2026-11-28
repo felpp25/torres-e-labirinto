@@ -152,6 +152,17 @@
     **faíscas vermelhas** no ar do andar do chefão e saindo das poças; **pontinhos brancos e roxos flutuando**, poucos,
     nos outros andares. Os perigos de cada ambiente do guia (faísca dos cristais, gêiseres, correnteza) ficam para
     uma fase própria; os Cristais Errantes ainda não giram (efeito do cliente).
+  - **Peças principais (28/11, etapa 3 da parte gráfica; decisões do designer):** **Portal da Dobra feito por código**
+    (plataforma redonda de pedra lavrada, ~28 de diâmetro, com um círculo de runas que acende e três Cristais
+    Errantes girando em cima; coluna de luz enquanto alguém espera nele), **placas rúnicas** (pedra hexagonal com uma
+    runa que acende ao pisar), **Véu de Cristal** como parede de cristais com uma lâmina de luz, que **estilhaça** em
+    faíscas quando a passagem abre, e a **Ponte dos Poceiros**: nos Poços de Calor, uma gruta de combate com duas
+    bocas opostas ganha um **rio de lava** de parede a parede (22 de largura, margens irregulares em rampa) e a ponte
+    de tábuas e corrimãos de metal de Áuren por cima (se a gruta tem boca do lado, o rio sai do meio para não engolir
+    a boca). **Cair no rio queima (5/s)** e dá para sair andando pela margem; os mobs não nascem nele. Medido: 81% dos
+    andares dos Poços têm gruta só com duas bocas opostas; com o rio fora do meio, 100%. Também: raízes penduradas
+    (Musgo-Lume), entulho (pedrinhas na base das paredes, todos os ambientes) e os Cristais Errantes girando e
+    flutuando (efeito só no cliente). **O Baú do Poceiro fica para os segredos** (o prêmio ainda não foi decidido).
   - **Ainda não:** perigos dos ambientes, segredos (Vereda Oculta e Gruta Esquecida), elite (o Caldeirão não tem malha),
     Brasa de Áuren, o Fornax de 35-45 studs com os golpes do guia (hoje 11 studs na arena de 280), a Lasca-Viva como
     mob e o fator exato da recompensa (sai do tempo medido da run nova).
