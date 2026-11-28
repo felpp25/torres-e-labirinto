@@ -173,6 +173,22 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     cópias soltas do Workspace e o jogo clona o modelo. Textura chega em 1024 (limite do Roblox: 2K não ganha nada).
     Primeiro: o Observador (`scripts/lobby1-observador.luau` → `ServerStorage.Lobby1Modelos.Observador`, 7,6 studs,
     "Head" invisível no capuz para a câmera da conversa e o "!"; o NpcService usa o greybox se o modelo faltar).
+  - **Guia de Designer** (`docs/Guia de Designer — Lobby 1.md`, 27/11): quando discorda de um documento antigo, vale o
+    guia. Seção 9 = texturas.
+  - **Texturas próprias dos personagens** (a do Tripo não é usada): `scripts/blender/texturas.py` importa a malha (o
+    Tripo entregou TODAS com esqueleto), põe na altura, abre UV nova, ASSA os dados no Cycles (posição, zona, ruído, AO
+    perto/longe, bordas pelo Bevel; o mapa normal sai pronto) e COMPÕE os mapas em numpy (mudar cor não precisa assar
+    de novo). PNGs sobem como Decal pelo Open Cloud; o id da IMAGEM sai do `InsertService:LoadAsset(decal)` (Decal.Texture).
+    No Roblox o brilho = (luz + máscara × força × tint) × ColorMap: a cor do brilho vem da ColorMap, tint branco.
+    Medido: EmissiveStrength 3 estourava a lava em amarelo-branco (1,2 = laranja); basalto com os hex do guia virava
+    mancha preta na luz do lobby (um degrau mais claro). Textura nova demora alguns segundos para carregar: captura
+    logo depois da troca mostra a malha branca.
+    Retoque sem mexer na malha (mesma UV no Roblox: só sobem os PNGs novos): `T.dados_da_memoria(chave)` relê os
+    dados assados que ficam no Blender aberto; regra de zonas mudou → `T.marcar_zonas` + `T.assar_dados(..., so_zonas=True)`.
+    Rostos e detalhes da arte (`lobby1-claude-code/Tripo/NPC's/*.png`) são pintados pela POSIÇÃO (frações da altura,
+    medidas na malha ou numa vista ortográfica de frente): borda seca entre zonas onde há poucos texels (testa) sai em
+    degraus; misture duas composições com uma máscara suave. A `look` do MCP do Blender com alvo sem tamanho (Empty)
+    corta a cena: use uma câmera própria (`TX_Camera`) e `mode="camera"`.
   - **Chefões do Tripo** (`lobby1-claude-code/Tripo/Bosses/`): `scripts/blender/chefoes_tripo.py` limpa (o Golem veio
     com um golem pequeno, pedestal, placas e cacos voando: sai por pedaço solto da malha), põe na escala e exporta;
     `scripts/chefoes-modelos.luau` monta `ServerStorage.ChefoesModelos.<bossId>` (assets `106231545121719` Golem e
@@ -181,15 +197,22 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     `client/Controllers/BossVisualController` anima: o Golem tem **esqueleto Mixamo do Tripo** (`GolemRig.glb`, asset
     `93271892979410`, `chefoes_tripo.preparar_golem_rig`; o Open Cloud aceita GLB com esqueleto: a MeshPart chega com
     os Bones dentro) e o controller gira os ossos (`BONE_MAP`: giro no espaço do chefão -> repouso⁻¹ * giro * repouso)
-    com poses por golpe (o servidor manda o id no Attribute `TelegraphAttack`). Reserva: o Golem em pedaços
-    (`segmentar_golem`, `TowerGuardian_Pedacos`), animado pelo `Transform` dos Motor6D. Peça única (Kokuryū) só
-    respira, balança, recua e dá o tranco. O importador de glTF do Blender cria uma "Esfera icosaédrica" para desenhar
+    com poses por golpe (o servidor manda o id no Attribute `TelegraphAttack`). O **Kokuryū** também tem esqueleto
+    (rig "Outro" do Tripo, `KokuryuRig.glb`, asset `96991300145861`, `chefoes_tripo.preparar_kokuryu_rig`: a cauda
+    veio fundida no corpo onde se cruza; o conserto tirou o osso solto do nó e faz o laço e a ponta só mexerem longe
+    dele) com poses de serpente (`serpentPose`; o "subir/descer a cabeça" gira em volta do eixo do pescoço medido no
+    repouso). Reservas que o jogo não usa: `TowerGuardian_Pedacos` (Golem em pedaços, Motor6D) e `Geomancer_Inteiro`
+    (Kokuryū de uma peça). Testar com o pescoço/cauda em pose no Blender antes de exportar: rig do Tripo pode vir
+    errado onde a malha se cruza. O importador de glTF do Blender cria uma "Esfera icosaédrica" para desenhar
     os ossos: não confundir com a malha (pegue a malha filha do esqueleto, com grupos de vértices). Malha do Tripo vem como
     triângulos soltos: soldar as costuras (`remove_doubles`) antes de separar por pedaço. Gravar a luta para avaliar:
     `video_capture` + folha de contato com OpenCV (`cv2`, instalado); tire os mobs do andar e esconda as paredes da
     arena só no cliente (`LocalTransparencyModifier`), senão a câmera fica atrás delas.
   - Capturas de áreas ainda sem luz (Fase 6): clareie `Lighting.Ambient`/`ExposureCompensation` só para a foto e
     devolva os valores do `LightingPresets.Lobby1` (no Edit o Lighting do place espelha o preset).
+- Câmera no Play (datamodel `Client`): o próprio `execute_luau` devolve o `CameraType` ao valor de antes quando a
+  chamada termina (console: "The execute_luau changed camera type. Resetting..."). Para fotografar um ponto, prenda a
+  câmera num `RenderStepped` guardado em `_G` (desconecte o anterior antes de prender outro) e capture enquanto ele roda.
 - `screen_capture`: uma por vez (duas em paralelo: uma deu timeout e a outra veio em branco). BillboardGui não aparece
   na captura do modo Edit. O `execute_luau` não lê `Lighting.Technology` (falta de capability). Captura toda branca
   (até o céu) com o eixo de orientação mexendo = o Studio parou de desenhar o 3D (aconteceu depois de reescrever o

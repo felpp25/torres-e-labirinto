@@ -111,6 +111,13 @@
     humanoide (predefinição Mixamo) e ele substituiu a versão em pedaços: as mesmas poses agora giram os ossos, e o
     corpo dobra sem cortes e sem as bolas de lava. A versão em pedaços fica guardada como reserva. Para os próximos
     chefões e NPCs humanoides do Tripo: gerar com rig Mixamo, pose em T ou A, de frente e sem pedestal.
+  - **Kokuryū com esqueleto (26/11/2026):** o designer gerou o dragão de novo no Tripo com rig (tipo "Outro"). O
+    Tripo errou na cauda: onde ela passa por cima do corpo, os tubos ficaram fundidos num nó e o esqueleto saiu com o
+    laço e a ponta da cauda como ramos soltos, mais um osso perdido no nó; animando, o nó rasgava. No Blender o nó virou
+    um bloco só e o laço e a ponta só mexem longe do nó. Animação própria de serpente: flutua, o pescoço ondula; Chuva
+    de Rochas = empina a cabeça e a sacode a cada onda; Onda Sísmica = sobe o corpo e despenca, com a cauda chicoteando;
+    Rajada de Pedra = recolhe o pescoço e estica para a frente com a boca escancarada. Os golpes continuam os do
+    Geomante (golpes de dragão de verdade ficam para depois).
   - **Terceiro golpe do Golem: Fissura de Magma (decisão do designer, 26/11/2026).** Com só os dois golpes de perto
     (golpe pesado até 12 studs, pisão até 9), quem se afastava nunca era atacado: o Golem anda a 9 studs/s e o jogador
     a 16. A Fissura é o golpe de longe: só sai com o alvo entre 10 e 28 studs; ele ergue o braço direito, soca o chão e
@@ -118,6 +125,30 @@
     pisão, 22, e o golpe pesado, 30) e 1,4 s de pausa. De perto nada mudou. Descartados: a Investida (movimento novo,
     risco de prender o jogador no canto) e o Arremesso de Pedra, guardado para o próximo chefão.
   Os ids internos continuam "TowerGuardian" e "Geomancer". A missão e as falas passaram a citar os nomes novos.
+  - **Guia de Designer (27/11/2026, `docs/Guia de Designer — Lobby 1.md`):** quando discorda deste resumo, vale o guia.
+    Torre 1 = **Fornax** (nome aprovado pelo designer em 28/11; malha nova do Tripo com esqueleto Mixamo); Torre 2 =
+    um cavaleiro de armadura com espinhos (ruína metalizada, mobs esqueletos de metal). Moveset, fases e arena do
+    guia (Fornax de 35-45 studs, arena de 280) ainda não estão no jogo: por enquanto o Fornax veste o corpo e os golpes
+    do Golem (11 studs).
+  - **Texturas próprias (decisão do designer, 28/11/2026):** a textura do Tripo não é usada; cada personagem ganha UV
+    nova e os 5 mapas do guia (seção 9) feitos no Blender. Piloto aprovado: o Fornax (basalto, lava nas frestas,
+    Coração de Brasa roxo no peito). Ajustes medidos no Studio: o basalto ficou um degrau mais claro que os hex do guia
+    (senão o corpo vira uma mancha preta) e a força do brilho é 1,2 (com 3 a lava estoura em amarelo). A cor do brilho
+    vem da textura (o Roblox multiplica o brilho por ela): na fase 3 o roxo entra trocando a textura, não o tint.
+    Feitas as 8 (28/11): Fornax, Lasca-Viva, cavaleiro, esqueleto de metal, Kokuryū (esticado), Ariadne, Brokk e
+    Tanu, com o esqueleto do Tripo de cada um. Modelos em `ServerStorage.ChefoesModelos` (Fornax = TowerGuardian, no
+    jogo; Cavaleiro e Kokuryu guardados) e `ServerStorage.PersonagensModelos` (Lasca-Viva, EsqueletoMetal e os 3 NPCs).
+    Ariadne, Brokk e Tanu já estão no lobby com o modelo novo (28/11; parados na pose do Tripo, braços para baixo),
+    com o retoque pela arte de cada um (rosto pintado, capa e cinto da Ariadne, braços e latão do Brokk com os olhos
+    atrás das lentes, haori aberto com moedas do Tanu);
+    Lasca-Viva e esqueleto ainda não entram nos andares (os mobs continuam com o greybox).
+  - **Kokuryū = chefão secreto da Torre 2 (decisão do designer, 28/11/2026):** não substitui o chefão da torre; entra
+    como um **segundo chefão numa sala secreta** de um dos andares 1 a 4. A sala existe em **5% das runs** (média de
+    20 runs, ~6 h, até a primeira; 64% dos jogadores a acham em 20 runs). Descartados: substituir o chefão (sorteio no
+    andar 5), 3% (média de 33 runs, só 46% em 20 runs) e 10% (vira quase comum: 88% em 20 runs). **Como se acha
+    (designer, 28/11):** a sala aparece num dos andares da Torre 2 e é achada **explorando o andar**: é uma sala
+    secreta, sem aviso. A definir: o que esconde a entrada (parede falsa, passagem estreita...), a recompensa (as
+    lendárias da Torre 2 ficam com ele ou com o cavaleiro?) e se a vitória conta para alguma coisa.
 - *Protótipo:* boss "Guardião da Torre": golpe pesado à frente + pisão em círculo, ambos com aviso no chão;
   1200 de vida (+50% por jogador extra), Defesa 10, imune a empurrão; dá 1500 XP e 300 Gold a cada jogador.
 - **Torre concluída:** aviso "TORRE CONCLUÍDA" e uma run nova começa no andar 1. *Futuro:* voltar a um **lobby**
