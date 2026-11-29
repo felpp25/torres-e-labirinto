@@ -1,0 +1,115 @@
+{
+ "centers": {
+  "LivrosA_Capa1": [
+   0.117,
+   0.657,
+   -0.0
+  ],
+  "LivrosA_Capa2": [
+   -0.464,
+   0.711,
+   -0.0
+  ],
+  "LivrosA_Capa3": [
+   -0.124,
+   0.663,
+   -0.0
+  ],
+  "LivrosA_Paginas": [
+   -0.003,
+   0.71,
+   -0.004
+  ],
+  "LivrosB_Capa1": [
+   0.0,
+   0.552,
+   -0.0
+  ],
+  "LivrosB_Capa2": [
+   -0.398,
+   0.536,
+   0.034
+  ],
+  "LivrosB_Capa3": [
+   0.138,
+   0.536,
+   0.034
+  ],
+  "LivrosB_Paginas": [
+   -0.13,
+   0.469,
+   0.101
+  ],
+  "LivroAberto_Capa1": [
+   -0.006,
+   0.023,
+   -0.0
+  ],
+  "LivroAberto_Paginas": [
+   0.007,
+   0.131,
+   0.012
+  ],
+  "Pergaminho_Haste": [
+   0.0,
+   0.129,
+   -0.0
+  ],
+  "Pergaminho_Papel": [
+   0.0,
+   0.129,
+   -0.0
+  ],
+  "Folha_Papel": [
+   0.0,
+   0.683,
+   -0.0
+  ],
+  "Velas_Cera": [
+   0.0,
+   0.504,
+   -0.0
+  ],
+  "Velas_Chama": [
+   0.042,
+   0.845,
+   0.01
+  ],
+  "VelaDerretida_Cera": [
+   0.0,
+   0.343,
+   -0.0
+  ],
+  "VelaDerretida_Chama": [
+   0.007,
+   0.617,
+   0.005
+  ],
+  "Pote_Barro": [
+   0.0,
+   0.55,
+   -0.0
+  ]
+ },
+ "tris": {
+  "LivrosA_Capa1": 108,
+  "LivrosA_Capa2": 108,
+  "LivrosA_Capa3": 108,
+  "LivrosA_Paginas": 36,
+  "LivrosB_Capa1": 37,
+  "LivrosB_Capa2": 11,
+  "LivrosB_Capa3": 10,
+  "LivrosB_Paginas": 4,
+  "LivroAberto_Capa1": 200,
+  "LivroAberto_Paginas": 264,
+  "Pergaminho_Haste": 176,
+  "Pergaminho_Papel": 780,
+  "Folha_Papel": 592,
+  "Velas_Cera": 162,
+  "Velas_Chama": 36,
+  "VelaDerretida_Cera": 54,
+  "VelaDerretida_Chama": 12,
+  "Pote_Barro": 308
+ },
+ "creditos": "CC0 1.0: Books (CreativeTrio), Books (Kenney), Open Book/Scroll/Parchment (Quaternius), Candles/Candle Melted (Kay Lousberg), Jar (CreativeTrio), via poly.pizza"
+}

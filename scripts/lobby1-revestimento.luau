@@ -72,6 +72,27 @@ local KEEP_RECTS = {
 	{ 50, 75, -22, 22 },
 	{ -158, -72, 40, 84 },
 }
+-- áreas de roleplay (Lobby1/Roleplay/<área>): a caixa de cada área montada, com folga (decisão do designer de 29/11:
+-- sem grama no meio do Arquivo Soterrado)
+local ROLEPLAY_MARGIN = 3
+local roleplay = lobby:FindFirstChild("Roleplay")
+if roleplay then
+	for _, area in roleplay:GetChildren() do
+		local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+		for _, d in area:GetDescendants() do
+			if d:IsA("BasePart") then
+				x0, x1 = math.min(x0, d.Position.X), math.max(x1, d.Position.X)
+				z0, z1 = math.min(z0, d.Position.Z), math.max(z1, d.Position.Z)
+			end
+		end
+		if x0 < x1 then
+			table.insert(
+				KEEP_RECTS,
+				{ x0 - ROLEPLAY_MARGIN, x1 + ROLEPLAY_MARGIN, z0 - ROLEPLAY_MARGIN, z1 + ROLEPLAY_MARGIN }
+			)
+		end
+	end
+end
 -- círculos (x, z, raio): portais, loja, forja, NPCs fora da avenida
 local KEEP_CIRCLES = {
 	{ -55, 0, 18 },

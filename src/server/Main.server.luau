@@ -43,6 +43,7 @@ local SERVICES: { [string]: Service } = {
 	StoryService = require(Services.StoryService),
 	MissionService = require(Services.MissionService),
 	NpcService = require(Services.NpcService),
+	RoleplayService = require(Services.RoleplayService),
 	DevService = require(Services.DevService),
 	LifeService = require(Services.LifeService),
 }
@@ -71,6 +72,7 @@ local SERVICE_ORDER: { string } = {
 	"StoryService", -- antes da missão: na 1ª vitória o capítulo 1 é liberado antes de a missão começar
 	"MissionService",
 	"NpcService", -- depois do LobbyService (os NPCs ficam em workspace.Lobby)
+	"RoleplayService", -- lanternas e a Estante dos Poceiros das áreas de roleplay (workspace.Lobby1)
 	"DevService",
 	"LifeService",
 }

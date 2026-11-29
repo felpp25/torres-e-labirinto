@@ -6,7 +6,7 @@
 --    pega o seu chegando perto (ou pelo prompt), uma vez por conta; salva na hora. O grupo tem
 --    Run.towerCompleteDelay s antes da volta ao lobby;
 -- 3. no lobby, um pedestal de pedra na frente do Marco dos Recordes mostra o troféu SÓ para quem tem (o modelo é de
---    todos; o client/Controllers/TrophyController esconde de quem não tem, pelo Attribute Keys.TrophiesAttr).
+--    todos; o client/Controllers/ShowcaseController esconde de quem não tem, pelo Attribute Keys.TrophiesAttr).
 -- O servidor confere tudo: participante, com direito, vivo e perto.
 
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -202,7 +202,7 @@ function TrophyService.onBossDefeated(run: RunRegistry.Run, towerId: number, pos
 	table.insert(drops, drop)
 end
 
--- Pedestais do lobby (um por troféu): de todos; o troféu em cima só aparece para quem tem (TrophyController)
+-- Pedestais do lobby (um por troféu): de todos; o troféu em cima só aparece para quem tem (ShowcaseController)
 local function buildDisplays()
 	local lobby = workspace:WaitForChild("Lobby", 30) -- criado pelo LobbyService
 	if not lobby then

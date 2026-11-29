@@ -120,6 +120,8 @@ Keys.TabletsAttr = "Tablets"
 Keys.TrophiesAttr = "Trophies"
 -- Attribute do modelo exposto no lobby (TrophyService): o id do troféu; o cliente esconde de quem não tem
 Keys.TrophyDisplayAttr = "TrofeuExposto"
+-- Attribute da Tábua num nicho da Estante dos Poceiros (RoleplayService): o número dela; idem
+Keys.TabletDisplayAttr = "TabuaExposta"
 
 -- Horário (relógio do servidor) em que o item pode ser usado de novo (recarga da poção).
 function Keys.itemReadyAttr(itemId: string): string

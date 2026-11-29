@@ -229,8 +229,9 @@
     ("o primeiro calor a gente sente nos dentes"), 2 ★ trinta braças, 3 ★ as luzes da cidade, 4 o Tomé no Poço Sete, 5
     o homem do Conselho e a Mana, 6 ★ o Último Poço fechado e a picareta, 7 os poços mudando (a Dobra), 8 a pedra do
     Último Poço se mexeu (o Fornax).
-    **Ainda não:** o **Arquivo Soterrado** do lobby (noroeste) para reler as Tábuas (a área não existe ainda; a leitura
-    hoje é só na hora de achar), as outras bocas do guia (Escora Solta, Pedras-Eco: ambientes que ainda não existem),
+    **Releitura (29/11):** no **Arquivo Soterrado** do lobby, a Estante dos Poceiros tem 8 nichos; cada jogador vê só
+    as Tábuas que a conta já achou e relê pelo prompt "Ler" (a mesma janela de quando achou).
+    **Ainda não:** as outras bocas do guia (Escora Solta, Pedras-Eco: ambientes que ainda não existem),
     mob raro, atalho e cosmético na Gruta Esquecida.
   - **Perigos dos ambientes (28/11; decisões do designer):** dano **médio**, fixo como a lava (a Defesa não reduz; a
     esquiva escapa), **só nos jogadores** (as Lascas não levam), **poucos e lentos**, sempre ativos nas grutas de combate
@@ -560,6 +561,12 @@ Cada classe primária evolui para uma classe avançada (detalhes de habilidades 
     repetem entre torres: um conjunto para a Torre 1 e outro para a Torre 2. Exceção aprovada no mesmo dia (teste
     "Tripo + Blender"): os prédios da Loja do Tanu e da Forja de Cristal, gerados no Tripo e completados no Blender
     (morro de grama atrás, no estilo das tocas do Hobbit, e os cristais separados para brilhar).
+  - **Áreas de roleplay (decisões do designer, 29/11/2026):** uma por vez, cada uma aprovada antes da próxima, na
+    ordem Arquivo Soterrado → Acampamento dos Exploradores → Lago Espelhado (sem o sistema do Espelho, que fica para
+    depois) → Galerias Altas → Túnel dos Ecos. Peças principais por código; enchimento pequeno no **"misto"**:
+    modelos CC0 da Poly Pizza, separados por papel e recoloridos para a paleta do jogo. Arquivo Soterrado: Estante dos
+    Poceiros (8 nichos das Tábuas), estantes de pedra (uma quebrada, uma tombada), 3 mesas de leitura com bancos onde
+    se senta, trecho do Piso de Áuren e 4 Lanternas de Áuren que qualquer um acende e apaga (vale para todos).
   - **Mercado das Raízes em "L" (decisão do designer, 26/11/2026):** as bancas saíram; no canto sudeste ficam só os
     dois prédios: a Loja do Tanu no lado leste, de frente para o meio do Mercado, e a Forja de Cristal no lado sul, de
     costas para a rampa das Galerias Altas e de frente para quem vem do spawn (olhando para a Forja, a Loja fica à

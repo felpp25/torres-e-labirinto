@@ -224,6 +224,16 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     triângulos soltos: soldar as costuras (`remove_doubles`) antes de separar por pedaço. Gravar a luta para avaliar:
     `video_capture` + folha de contato com OpenCV (`cv2`, instalado); tire os mobs do andar e esconda as paredes da
     arena só no cliente (`LocalTransparencyModifier`), senão a câmera fica atrás delas.
+  - **Arquivo Soterrado** (fase 6, 29/11; `scripts/lobby1-arquivo.py` -> asset `91827708659863` ->
+    `scripts/lobby1-arquivo.luau`, que monta `Workspace/Lobby1/Roleplay/Arquivo Soterrado` e refaz tudo menos a pasta
+    `Enchimento`): Estante dos Poceiros (8 nichos, Attachments `Nicho_n`), estantes de pedra, mesas com bancos (Seats),
+    trecho do Piso de Áuren e 4 Lanternas de Áuren (Attribute `Lanterna`). O `RoleplayService` põe as Tábuas nos
+    nichos (cada jogador só vê as suas: `client/Controllers/ShowcaseController`) e acende/apaga as lanternas. Enchimento
+    pequeno (livros, pergaminhos, velas) vem da Poly Pizza pelo MCP do Blender (precisa da chave de API do Filipe no
+    addon): cada modelo separado por papel (capa, páginas, cera, chama...) num GLB só (asset `133448412995619`) e
+    recolorido no Roblox por `scripts/lobby1-arquivo-enchimento.luau` (refaz só a pasta `Enchimento`; rodar DEPOIS do
+    `lobby1-arquivo`). v217 = Arquivo com enchimento. Prompt fora da tela não aparece: com a câmera presa em outro
+    lugar, o E não aciona nada.
   - **Piso de Áuren** = `Workspace/Lobby1/Nave/Avenida das Colunas`, um Model só com as 47 `Laje` (as colunas ficam
     em `Colunas do Salão`). Topo das lajes em y ≈ 0,4 (centro −0,1, apoiadas no chão de −0,6). Em 28/11 o modelo
     apareceu girado ~4,5° pelo pivô (provável giro sem querer no Studio): virou uma rampa de y −2 a 10 na avenida.
