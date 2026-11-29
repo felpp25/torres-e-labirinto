@@ -3,7 +3,7 @@
 -- jogador achou (Remote SecretNotice, kind "Tablet") e já guardou na conta; aqui só a tela: laje de pedra com o texto,
 -- "Tábua N de 8" e quantas a conta já tem. Fecha com o botão, Enter ou o botão B (o E é o do prompt). O personagem não fica parado (a
 -- Gruta Esquecida pode ter guardas): a janela é pequena e não esconde o centro da tela.
--- O Arquivo Soterrado do lobby (onde as Tábuas ficam para reler) ainda não existe.
+-- A mesma janela abre no Arquivo Soterrado do lobby, quando o jogador relê uma Tábua na Estante dos Poceiros.
 
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players: Players = game:GetService("Players")

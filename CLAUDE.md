@@ -233,7 +233,24 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     addon): cada modelo separado por papel (capa, páginas, cera, chama...) num GLB só (asset `133448412995619`) e
     recolorido no Roblox por `scripts/lobby1-arquivo-enchimento.luau` (refaz só a pasta `Enchimento`; rodar DEPOIS do
     `lobby1-arquivo`). v217 = Arquivo com enchimento. Prompt fora da tela não aparece: com a câmera presa em outro
-    lugar, o E não aciona nada.
+    lugar, o E não aciona nada. Sem grama no chão do Arquivo: a "grama" das touceiras é a decoração do Terrain sobre
+    Grass/LeafyGrass (o `lobby1-terreno` zera o musgo ali; o `lobby1-revestimento` livra só as áreas de `CLEAR_AREAS`,
+    sem contar caixas de blockout: a das Galerias Altas cobre o lobby quase inteiro). `ONLY_PLANTS` no revestimento
+    refaz só as plantas.
+  - **Acampamento dos Exploradores** (fase 6, 29/11; `scripts/blender/acampamento.py` -> asset `130726490818840` ->
+    `scripts/lobby1-acampamento.luau`, que refaz `Workspace/Lobby1/Roleplay/Acampamento dos Exploradores` inteira):
+    fogueira (Attribute `Lanterna` + `NomeLuz`: o `RoleplayService` acende/apaga; fogo de PARTÍCULAS num Attachment
+    `Fogo` (chamas, miolo, fumaça e brasas com as texturas `rbxasset://textures/particles/fire_main.dds`/`smoke_main`/
+    `sparkles_main`; a chama de malha Neon parecia um cone de plástico e o designer reprovou); a luz tem a tag
+    `Tremula`: o `client/Controllers/FlameController` faz oscilar. Attachment sem pai: `WorldPosition` vira posição
+    local; ponha o `Parent` ANTES), 2 troncos e 2 pedras
+    com Seats, 4 tendas nos lugares do blockout (Seat na entrada; a lona não colide, duas `Parede` invisíveis fecham
+    os lados), mesa de mapas, Quadro de Avisos (Attribute `QuadroDeAvisos`: o prompt "Ler" abre a janela do
+    `client/Controllers/NoticeBoardController`, textos fixos em `Story/Notices`) e enchimento da Poly Pizza no mesmo GLB.
+    Brasa Neon: cor funda (laranja claro estoura em amarelo com o Bloom). Malha antiga com o mesmo nome no Blender
+    fazia o GLB sair com "Nome.001": o `export_glb` agora tira o nome dela. Rótulos dos lugares (BillboardGui
+    `Rotulo`) ficam numa Part-âncora "Rotulo" (o do Arquivo se perdeu na 1ª montagem e foi refeito). v221 = Acampamento;
+    v222 = fogo de partículas.
   - **Piso de Áuren** = `Workspace/Lobby1/Nave/Avenida das Colunas`, um Model só com as 47 `Laje` (as colunas ficam
     em `Colunas do Salão`). Topo das lajes em y ≈ 0,4 (centro −0,1, apoiadas no chão de −0,6). Em 28/11 o modelo
     apareceu girado ~4,5° pelo pivô (provável giro sem querer no Studio): virou uma rampa de y −2 a 10 na avenida.

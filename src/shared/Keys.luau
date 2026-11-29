@@ -13,6 +13,8 @@ Keys.Tags = table.freeze({
 	-- caixa de água com correnteza (o canal das Cisternas): Attributes Direcao (Vector3) e Velocidade (studs/s); o
 	-- client/Controllers/CurrentController empurra o próprio personagem, o HazardService empurra os mobs
 	Current = "Correnteza",
+	-- luz de fogo (a da fogueira do Acampamento): o client/Controllers/FlameController faz tremer, só no cliente
+	FlameLight = "Tremula",
 })
 
 -- Aparência dos chefões vestidos (BossService veste; o client/Controllers/BossVisualController anima).
@@ -122,6 +124,9 @@ Keys.TrophiesAttr = "Trophies"
 Keys.TrophyDisplayAttr = "TrofeuExposto"
 -- Attribute da Tábua num nicho da Estante dos Poceiros (RoleplayService): o número dela; idem
 Keys.TabletDisplayAttr = "TabuaExposta"
+-- Attribute do Quadro de Avisos do Acampamento (Model) e do prompt "Ler" dele (RoleplayService põe; o
+-- client/Controllers/NoticeBoardController abre a janela quando o próprio jogador aciona)
+Keys.NoticeBoardAttr = "QuadroDeAvisos"
 
 -- Horário (relógio do servidor) em que o item pode ser usado de novo (recarga da poção).
 function Keys.itemReadyAttr(itemId: string): string

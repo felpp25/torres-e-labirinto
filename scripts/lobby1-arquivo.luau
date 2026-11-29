@@ -111,9 +111,11 @@ end
 
 local cache = buildCache()
 local area = workspace.Lobby1.Roleplay["Arquivo Soterrado"] :: Model
-local keep = area:FindFirstChild("Enchimento")
+-- ficam: o enchimento (scripts/lobby1-arquivo-enchimento.luau) e a âncora do rótulo do lugar (Part "Rotulo" com o
+-- BillboardGui que o PlaceLabelController estiliza; o do blockout se perdeu na primeira montagem e foi refeito)
+local KEEP = { Enchimento = true, Rotulo = true }
 for _, child in area:GetChildren() do
-	if child ~= keep then
+	if not KEEP[child.Name] then
 		child:Destroy() -- o blockout e a montagem anterior
 	end
 end

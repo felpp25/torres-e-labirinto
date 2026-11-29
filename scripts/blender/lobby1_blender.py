@@ -282,7 +282,12 @@ def export_glb(objects: list, path: str) -> dict:
     bpy.ops.object.select_all(action="DESELECT")
     for ob in objects:
         ob.hide_set(False)
-        ob.data.name = ob.name  # o nó e a malha com o mesmo nome (o .luau procura a peça por ele)
+        # o nó e a malha com o mesmo nome (o .luau procura a peça por ele). Uma malha antiga com esse nome (sobra de
+        # uma montagem anterior) faria o Blender dar "Nome.001" a esta: tira o nome dela antes
+        old = bpy.data.meshes.get(ob.name)
+        if old is not None and old != ob.data:
+            old.name = ob.name + "_antiga"
+        ob.data.name = ob.name
         ob.select_set(True)
     bpy.context.view_layer.objects.active = objects[0]
     props = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()

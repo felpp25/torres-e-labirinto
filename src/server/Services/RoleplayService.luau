@@ -1,7 +1,13 @@
 --!strict
 -- Peças com função das áreas de roleplay do Lobby 1 (BRIEFING-LOBBY1, fase 6). A geometria é do place
--- (scripts/lobby1-arquivo.luau monta o Arquivo Soterrado); aqui só o que reage ao jogador:
--- - Lanternas de Áuren (Models com o Attribute "Lanterna"): acendem e apagam pelo prompt, para todos no servidor;
+-- (scripts/lobby1-arquivo.luau monta o Arquivo Soterrado; scripts/lobby1-acampamento.luau, o Acampamento dos
+-- Exploradores); aqui só o que reage ao jogador:
+-- - luzes acendíveis (Models com o Attribute "Lanterna": as Lanternas de Áuren e a fogueira do Acampamento): acendem e
+--   apagam pelo prompt, para todos no servidor. A peça "Luz" troca Neon/apagada (cor acesa no Attribute "CorAcesa"),
+--   as luzes e partículas do modelo ligam/desligam e as peças com o Attribute "Chama" somem; nome no prompt pelo
+--   Attribute "NomeLuz";
+-- - Quadro de Avisos do Acampamento (Model com Keys.NoticeBoardAttr): prompt "Ler"; a janela é do cliente
+--   (client/Controllers/NoticeBoardController), porque os avisos são fixos (Story/Notices) e não há nada a validar;
 -- - Estante dos Poceiros (Arquivo Soterrado): uma Tábua dos Poceiros em cada um dos 8 nichos (Attachments "Nicho_n").
 --   Cada jogador só vê as que a conta já achou (client/Controllers/ShowcaseController) e lê pelo prompt "Ler" (a mesma
 --   janela de quando achou; o servidor confere se a conta tem a Tábua). Decisão do designer de 29/11: "Estante com 8
@@ -14,6 +20,7 @@ local ServerStorage: ServerStorage = game:GetService("ServerStorage")
 local Shared = ReplicatedStorage.Shared
 local Keys = require(Shared.Keys)
 local Remotes = require(Shared.Remotes)
+local Notices = require(Shared.Story.Notices)
 local Tablets = require(Shared.Story.Tablets)
 
 local PlayerSchema = require(script.Parent.Parent.Data.PlayerSchema)
@@ -33,15 +40,18 @@ local RoleplayService = {}
 
 local function setLantern(model: Model, lit: boolean)
 	model:SetAttribute("Acesa", lit)
+	for _, d in model:GetDescendants() do
+		if d:IsA("Light") or d:IsA("ParticleEmitter") then
+			(d :: any).Enabled = lit -- os dois têm Enabled
+		elseif d:IsA("BasePart") and d:GetAttribute("Chama") == true then
+			d.Transparency = if lit then 0 else 1
+		end
+	end
 	local core = model:FindFirstChild("Luz")
 	if core and core:IsA("BasePart") then
+		local litColor = core:GetAttribute("CorAcesa")
 		core.Material = if lit then Enum.Material.Neon else Enum.Material.SmoothPlastic
-		core.Color = if lit then LIT_COLOR else UNLIT_COLOR
-		for _, d in core:GetChildren() do
-			if d:IsA("Light") then
-				d.Enabled = lit
-			end
-		end
+		core.Color = if not lit then UNLIT_COLOR elseif typeof(litColor) == "Color3" then litColor else LIT_COLOR
 		local prompt = core:FindFirstChildOfClass("ProximityPrompt")
 		if prompt then
 			prompt.ActionText = if lit then "Apagar" else "Acender"
@@ -55,7 +65,8 @@ local function setupLantern(model: Model)
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ObjectText = "Lanterna de Áuren"
+	local name = model:GetAttribute("NomeLuz")
+	prompt.ObjectText = if typeof(name) == "string" then name else "Lanterna de Áuren"
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = PROMPT_DISTANCE
 	prompt.RequiresLineOfSight = false
@@ -152,6 +163,23 @@ local function setupShelf(estante: Model)
 	end
 end
 
+-- ------------------------------------------------------------------ Quadro de Avisos
+
+local function setupBoard(board: Model)
+	local paper = board:FindFirstChild("Bilhetes")
+	if not paper or not paper:IsA("BasePart") or paper:FindFirstChildOfClass("ProximityPrompt") then
+		return
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Ler"
+	prompt.ObjectText = Notices.title
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = PROMPT_DISTANCE
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute(Keys.NoticeBoardAttr, true)
+	prompt.Parent = paper
+end
+
 function RoleplayService.init() end
 
 function RoleplayService.start()
@@ -162,6 +190,8 @@ function RoleplayService.start()
 	for _, d in lobby:GetDescendants() do
 		if d:IsA("Model") and d:GetAttribute("Lanterna") == true then
 			setupLantern(d)
+		elseif d:IsA("Model") and d:GetAttribute(Keys.NoticeBoardAttr) == true then
+			setupBoard(d)
 		end
 	end
 	local roleplay = lobby:FindFirstChild("Roleplay")

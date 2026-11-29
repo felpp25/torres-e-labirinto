@@ -566,7 +566,15 @@ Cada classe primária evolui para uma classe avançada (detalhes de habilidades 
     depois) → Galerias Altas → Túnel dos Ecos. Peças principais por código; enchimento pequeno no **"misto"**:
     modelos CC0 da Poly Pizza, separados por papel e recoloridos para a paleta do jogo. Arquivo Soterrado: Estante dos
     Poceiros (8 nichos das Tábuas), estantes de pedra (uma quebrada, uma tombada), 3 mesas de leitura com bancos onde
-    se senta, trecho do Piso de Áuren e 4 Lanternas de Áuren que qualquer um acende e apaga (vale para todos).
+    se senta, trecho do Piso de Áuren e 4 Lanternas de Áuren que qualquer um acende e apaga (vale para todos). Sem
+    grama no chão do Arquivo (designer).
+    **Acampamento dos Exploradores (29/11):** fogueira que qualquer um acende e apaga (vale para todos; chamas de
+    partículas com fumaça e brasas: a chama de malha estilizada foi reprovada pelo designer), 2 troncos e 2
+    pedras para sentar em volta, 4 tendas de lona com assento na entrada, mesa de mapas com caixas, barris, mochilas,
+    picaretas, sacos e panela, e o **Quadro de Avisos** com **avisos fixos da história** (o jogador só lê; texto livre
+    exigiria o filtro de texto do Roblox): 9 bilhetes de exploradores em três temas (procurar grupo, recados,
+    encontros), textos aprovados pelo designer. Descartados: recados dos jogadores escolhidos de uma lista e o misto
+    dos dois; braseiros (por enquanto). Sons das áreas ficam para uma etapa só, no fim (decisão do designer).
   - **Mercado das Raízes em "L" (decisão do designer, 26/11/2026):** as bancas saíram; no canto sudeste ficam só os
     dois prédios: a Loja do Tanu no lado leste, de frente para o meio do Mercado, e a Forja de Cristal no lado sul, de
     costas para a rampa das Galerias Altas e de frente para quem vem do spawn (olhando para a Forja, a Loja fica à
