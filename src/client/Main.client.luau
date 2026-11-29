@@ -36,6 +36,7 @@ local CONTROLLERS: { [string]: Controller } = {
 	FloorLoadingController = require(Controllers:WaitForChild("FloorLoadingController")),
 	PlaceLabelController = require(Controllers:WaitForChild("PlaceLabelController")),
 	MobVisualController = require(Controllers:WaitForChild("MobVisualController")),
+	TabletController = require(Controllers:WaitForChild("TabletController")),
 }
 local CONTROLLER_ORDER: { string } = {
 	"LightingController",
@@ -56,6 +57,7 @@ local CONTROLLER_ORDER: { string } = {
 	"FloorLoadingController",
 	"PlaceLabelController",
 	"MobVisualController",
+	"TabletController",
 }
 
 for _, name in CONTROLLER_ORDER do

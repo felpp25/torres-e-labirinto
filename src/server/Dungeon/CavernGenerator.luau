@@ -4,6 +4,9 @@
 -- Grade de células (7 × 7). Caminho principal = Entrada + N grutas de combate, a última é a Gruta do Portal (passeio
 -- aleatório sem repetir célula, com retrocesso). Ramos = uma gruta de combate presa a uma gruta do meio do caminho.
 -- Cada ligação vira uma boca no meio da parede das duas grutas e uma garganta entre elas (CavernBuilder).
+-- Segredo (chance do andar, Balance/Caverns > floors): a Gruta Esquecida numa célula livre ao lado de uma gruta de
+-- combate (caminho ou ramo), presa a ela pela Vereda Oculta, que sai do meio de uma parede SEM boca. A ligação não
+-- entra em `links` (não é boca nem garganta): a gruta dona da parede guarda a direção em `hidden`.
 
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -11,7 +14,7 @@ local Caverns = require(ReplicatedStorage.Shared.Balance.Caverns)
 
 -- "N" (-z), "S" (+z), "E" (+x), "W" (-x). Declarado como string: o laço sobre a lista alarga o tipo literal.
 export type Dir = string
-export type Role = "Entrada" | "Caminho" | "Ramo" | "Portal"
+export type Role = "Entrada" | "Caminho" | "Ramo" | "Portal" | "Segredo"
 
 export type GrutaPlan = {
 	index: number,
@@ -22,13 +25,20 @@ export type GrutaPlan = {
 	y: number,
 	longAxis: "X" | "Z", -- eixo do comprimento (`z` do tamanho): o da ligação de chegada (só muda algo na Longa)
 	links: { [Dir]: boolean },
+	side: number?, -- lado sorteado (gruta quadrada; a Gruta Esquecida); nil = o tamanho de Caverns.sizes
+	hidden: Dir?, -- parede com a boca oculta da Vereda (só a gruta dona do segredo)
 }
+
+-- O segredo do andar: a gruta de combate dona da parede (`anchor`), a Gruta Esquecida (`gruta`) e a direção da Vereda
+-- (de `anchor` para `gruta`). Índices de `grutas`.
+export type SecretPlan = { anchor: number, gruta: number, dir: Dir }
 
 export type CavernPlan = {
 	seed: number,
 	floorNumber: number,
 	grutas: { GrutaPlan },
 	pathCount: number, -- grutas de combate no caminho (com a do Portal)
+	secret: SecretPlan?,
 }
 
 local DIRS: { Dir } = { "N", "S", "E", "W" }
@@ -116,7 +126,7 @@ local function axisOf(dir: Dir): "X" | "Z"
 	return if dir == "N" or dir == "S" then "Z" else "X"
 end
 
-local function tryGenerate(rng: Random, seed: number, floorNumber: number): CavernPlan?
+local function tryGenerate(rng: Random, seed: number, floorNumber: number, forceSecret: boolean): CavernPlan?
 	local rule = Caverns.floors[math.clamp(floorNumber, 1, #Caverns.floors)]
 	local combat = rng:NextInteger(rule.path[1], rule.path[2])
 	local start = { rng:NextInteger(0, Caverns.gridSize - 1), rng:NextInteger(0, Caverns.gridSize - 1) }
@@ -137,6 +147,8 @@ local function tryGenerate(rng: Random, seed: number, floorNumber: number): Cave
 			y = cell[2],
 			longAxis = if fromDir then axisOf(fromDir) else "Z",
 			links = {},
+			side = nil,
+			hidden = nil,
 		}
 		table.insert(grutas, gruta)
 		byCell[key(cell[1], cell[2])] = gruta
@@ -187,14 +199,48 @@ local function tryGenerate(rng: Random, seed: number, floorNumber: number): Cave
 		end
 	end
 
-	return { seed = seed, floorNumber = floorNumber, grutas = grutas, pathCount = combat }
+	-- Segredo: uma parede sem boca de uma gruta de combate, com a célula do outro lado livre. O sorteio da chance
+	-- acontece sempre (mesma semente, mesmo andar com ou sem `forceSecret`); sem parede livre, o andar fica sem segredo.
+	local secret: SecretPlan? = nil
+	local roll = rng:NextNumber()
+	if forceSecret or roll < rule.secret then
+		type Spot = { gruta: GrutaPlan, dir: Dir }
+		local spots: { Spot } = {}
+		for _, gruta in grutas do
+			if gruta.role == "Caminho" or gruta.role == "Ramo" then
+				for _, dir in DIRS do
+					local nx, ny = gruta.x + STEP[dir][1], gruta.y + STEP[dir][2]
+					if not gruta.links[dir] and inside(nx, ny) and not byCell[key(nx, ny)] then
+						table.insert(spots, { gruta = gruta, dir = dir })
+					end
+				end
+			end
+		end
+		if #spots > 0 then
+			local spot = spots[rng:NextInteger(1, #spots)]
+			local anchor = spot.gruta
+			local size = Caverns.secret.size
+			local forgotten = add(
+				{ anchor.x + STEP[spot.dir][1], anchor.y + STEP[spot.dir][2] },
+				"Esquecida",
+				"Segredo",
+				nil,
+				spot.dir
+			)
+			forgotten.side = rng:NextInteger(size[1] // 2, size[2] // 2) * 2
+			anchor.hidden = spot.dir
+			secret = { anchor = anchor.index, gruta = forgotten.index, dir = spot.dir }
+		end
+	end
+
+	return { seed = seed, floorNumber = floorNumber, grutas = grutas, pathCount = combat, secret = secret }
 end
 
--- Andar `floorNumber` (1 a 4) a partir da semente.
-function CavernGenerator.generate(seed: number, floorNumber: number): CavernPlan
+-- Andar `floorNumber` (1 a 4) a partir da semente. `forceSecret` (só testes): o andar tem segredo se couber.
+function CavernGenerator.generate(seed: number, floorNumber: number, forceSecret: boolean?): CavernPlan
 	local rng = Random.new(seed)
 	for _ = 1, Caverns.maxAttempts do
-		local plan = tryGenerate(rng, seed, floorNumber)
+		local plan = tryGenerate(rng, seed, floorNumber, forceSecret == true)
 		if plan then
 			return plan
 		end
@@ -208,7 +254,7 @@ function CavernGenerator.validate(plan: CavernPlan): (boolean, { string })
 	local problems: { string } = {}
 	local rule = Caverns.floors[math.clamp(plan.floorNumber, 1, #Caverns.floors)]
 	local byCell: { [string]: GrutaPlan } = {}
-	local entrances, portals, path, branches = 0, 0, 0, 0
+	local entrances, portals, path, branches, secrets = 0, 0, 0, 0, 0
 	for _, gruta in plan.grutas do
 		local k = key(gruta.x, gruta.y)
 		if byCell[k] then
@@ -225,6 +271,8 @@ function CavernGenerator.validate(plan: CavernPlan): (boolean, { string })
 			path += 1
 		elseif gruta.role == "Caminho" then
 			path += 1
+		elseif gruta.role == "Segredo" then
+			secrets += 1
 		else
 			branches += 1
 		end
@@ -237,6 +285,27 @@ function CavernGenerator.validate(plan: CavernPlan): (boolean, { string })
 	end
 	if branches < rule.branches[1] or branches > rule.branches[2] then
 		table.insert(problems, `{branches} ramos (regra {rule.branches[1]}-{rule.branches[2]})`)
+	end
+	-- segredo: no máximo um, fora do caminho, preso pela Vereda a uma gruta de combate vizinha
+	local secret = plan.secret
+	if secrets > 1 or (secrets == 1) ~= (secret ~= nil) then
+		table.insert(problems, `{secrets} grutas de segredo`)
+	end
+	if secret then
+		local anchor, forgotten = plan.grutas[secret.anchor], plan.grutas[secret.gruta]
+		if
+			not anchor
+			or not forgotten
+			or forgotten.role ~= "Segredo"
+			or (anchor.role ~= "Caminho" and anchor.role ~= "Ramo")
+			or anchor.hidden ~= secret.dir
+			or anchor.links[secret.dir]
+			or anchor.x + STEP[secret.dir][1] ~= forgotten.x
+			or anchor.y + STEP[secret.dir][2] ~= forgotten.y
+			or next(forgotten.links) ~= nil
+		then
+			table.insert(problems, "segredo mal preso à gruta vizinha")
+		end
 	end
 	for _, gruta in plan.grutas do
 		for dir in gruta.links do
@@ -267,7 +336,7 @@ function CavernGenerator.validate(plan: CavernPlan): (boolean, { string })
 			end
 		end
 		for _, gruta in plan.grutas do
-			if not seen[gruta] then
+			if not seen[gruta] and gruta.role ~= "Segredo" then -- o segredo é alcançado pela Vereda (conferido acima)
 				table.insert(problems, `gruta {gruta.index} inalcançável`)
 			end
 		end
@@ -275,7 +344,8 @@ function CavernGenerator.validate(plan: CavernPlan): (boolean, { string })
 	return #problems == 0, problems
 end
 
--- Mapa em texto para o Output (debug do guia): E = Entrada, P = Portal, número = posição no caminho, r = ramo.
+-- Mapa em texto para o Output (debug do guia): E = Entrada, P = Portal, número = posição no caminho, r = ramo,
+-- S = Gruta Esquecida (segredo).
 function CavernGenerator.debugMap(plan: CavernPlan): string
 	local byCell: { [string]: GrutaPlan } = {}
 	for _, gruta in plan.grutas do
@@ -291,10 +361,12 @@ function CavernGenerator.debugMap(plan: CavernPlan): string
 				elseif gruta.role == "Entrada" then "E"
 				elseif gruta.role == "Portal" then "P"
 				elseif gruta.role == "Ramo" then "r"
+				elseif gruta.role == "Segredo" then "S"
 				else tostring(gruta.pathIndex)
 			local size = if gruta
 					and gruta.role ~= "Entrada"
 					and gruta.role ~= "Portal"
+					and gruta.role ~= "Segredo"
 				then string.sub(gruta.kind, 1, 1)
 				else " "
 			table.insert(row, mark .. size)

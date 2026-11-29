@@ -4,7 +4,8 @@
 -- do Guia; os outros são valores iniciais para o playtest (o guia pede tudo em tabela de configuração).
 -- Rocha de Terrain (CavernTerrain) e decoração por ambiente (CavernDecor); `terrain.enabled = false` volta ao greybox.
 
-export type GrutaKind = "Entrada" | "P" | "M" | "Longa" | "G" | "Portal"
+-- Esquecida = a Gruta Esquecida dos segredos (fora do caminho; o tamanho de cada uma é sorteado em `secret.size`)
+export type GrutaKind = "Entrada" | "P" | "M" | "Longa" | "G" | "Portal" | "Esquecida"
 
 export type GrutaSize = {
 	x: number, -- largura (studs), perpendicular à boca de entrada no caso da Longa
@@ -16,6 +17,7 @@ export type FloorRule = {
 	path: { number }, -- {mín, máx} grutas de combate no caminho principal, a última é a Gruta do Portal (guia)
 	branches: { number }, -- {mín, máx} ramos: uma gruta de combate fora do caminho cada (guia)
 	weights: { [GrutaKind]: number }, -- sorteio do tamanho das grutas de combate (inicial: rasos menores)
+	secret: number, -- chance de o andar ter um segredo (Vereda Oculta + Gruta Esquecida; guia)
 }
 
 local SIZES: { [GrutaKind]: GrutaSize } = {
@@ -26,16 +28,24 @@ local SIZES: { [GrutaKind]: GrutaSize } = {
 	Longa = { x = 120, z = 200, mobs = { 6, 8 } },
 	G = { x = 220, z = 220, mobs = { 8, 10 } }, -- guia (sem a elite por enquanto: o Caldeirão não tem malha)
 	Portal = { x = 160, z = 160, mobs = { 5, 7 } }, -- guia
+	Esquecida = { x = 90, z = 90, mobs = { 0, 3 } }, -- guia: 80-100 (o lado sai de `secret.size`), 0-3 guardas
 }
 
--- Andares 1 a 4 (o 5 é fixo: Antecâmara + arena do chefão). Guia: grutas no caminho 4-5, 5-6, 6-7, 7-8 e ramos 1,
--- 1-2, 2, 2-3. O segredo (25% a 70%) e a elite entram nas próximas fases.
+-- Andares 1 a 4 (o 5 é fixo: Antecâmara + arena do chefão). Guia: grutas no caminho 4-5, 5-6, 6-7, 7-8, ramos 1,
+-- 1-2, 2, 2-3 e segredo 25%, 40%, 55%, 70%. A elite entra numa próxima fase.
 local FLOORS: { FloorRule } = {
-	{ path = { 4, 5 }, branches = { 1, 1 }, weights = { P = 3, M = 2 } },
-	{ path = { 5, 6 }, branches = { 1, 2 }, weights = { P = 2, M = 3, Longa = 1 } },
-	{ path = { 6, 7 }, branches = { 2, 2 }, weights = { P = 1, M = 3, Longa = 2, G = 1 } },
-	{ path = { 7, 8 }, branches = { 2, 3 }, weights = { M = 2, Longa = 2, G = 2 } },
+	{ path = { 4, 5 }, branches = { 1, 1 }, weights = { P = 3, M = 2 }, secret = 0.25 },
+	{ path = { 5, 6 }, branches = { 1, 2 }, weights = { P = 2, M = 3, Longa = 1 }, secret = 0.4 },
+	{ path = { 6, 7 }, branches = { 2, 2 }, weights = { P = 1, M = 3, Longa = 2, G = 1 }, secret = 0.55 },
+	{ path = { 7, 8 }, branches = { 2, 3 }, weights = { M = 2, Longa = 2, G = 2 }, secret = 0.7 },
 }
+
+-- Boca oculta da Vereda (guia, seção 5 > Segredos; o MVP usa as 4 dos ambientes que existem):
+-- - Rachada: Parede Rachada (todos os ambientes): rachaduras que brilham e pó caindo; alguns golpes a derrubam;
+-- - Raiz: Toca de Raiz (Musgo-Lume): cortina de raízes grossas e esporos saindo; cortar as raízes;
+-- - Cristal: Cristal Adormecido (Veios da Fenda): um cristal apagado que pulsa; um golpe nele abre a parede;
+-- - Cascata: Cortina d'Água (Cisternas): uma cascata na parede com névoa; atravessar.
+export type SecretMouth = "Rachada" | "Raiz" | "Cristal" | "Cascata"
 
 -- Ambientes (guia, seção 5 > Ambientes; MVP: dois rasos e dois fundos). Cada andar sorteia um da sua lista
 -- (`environmentsByFloor`), sem repetir o do andar anterior quando dá. Os números "por 10k" são por 10.000 studs² de
@@ -73,6 +83,7 @@ export type Environment = {
 	-- partículas próprias do ambiente, além dos brilhos brancos e roxos de todos os andares 1 a 4 (o vapor das poças de
 	-- lava não entra aqui: sai de cada poça)
 	particles: "Esporos"?,
+	secretMouths: { SecretMouth }, -- bocas ocultas possíveis no ambiente (sorteio igual entre elas)
 }
 
 local ROCK_LAVENDER = { Color3.fromRGB(215, 208, 232), Color3.fromRGB(190, 182, 210), Color3.fromRGB(228, 222, 240) }
@@ -107,6 +118,7 @@ local ENVIRONMENTS: { [EnvironmentId]: Environment } = {
 		roots = 1.2,
 		lavaRiver = false,
 		particles = "Esporos",
+		secretMouths = { "Rachada", "Raiz" },
 	},
 	-- Raso: veios roxos nas paredes, cristais e Cristais Errantes flutuando; roxo
 	VeiosDaFenda = {
@@ -136,6 +148,7 @@ local ENVIRONMENTS: { [EnvironmentId]: Environment } = {
 		roots = 0,
 		lavaRiver = false,
 		particles = nil,
+		secretMouths = { "Rachada", "Cristal" },
 	},
 	-- Fundo: rocha avermelhada, lava, vapor; laranja
 	PocosDeCalor = {
@@ -165,6 +178,7 @@ local ENVIRONMENTS: { [EnvironmentId]: Environment } = {
 		roots = 0,
 		lavaRiver = true,
 		particles = nil,
+		secretMouths = { "Rachada" },
 	},
 	-- Fundo: água rasa, rocha fria, musgo e plantas na beira; ciano
 	CisternasAfogadas = {
@@ -194,6 +208,7 @@ local ENVIRONMENTS: { [EnvironmentId]: Environment } = {
 		roots = 0.4,
 		lavaRiver = false,
 		particles = nil,
+		secretMouths = { "Rachada", "Cascata" },
 	},
 }
 
@@ -252,6 +267,29 @@ local Caverns = {
 		platformHeight = 6, -- acima da ultimate (o chão em magma)
 		platformSteps = 4, -- degraus do lado de dentro (sobe pulando ou andando)
 		riverColor = Color3.fromRGB(205, 58, 10), -- mais escura que a das rachaduras: a superfície grande estourava amarela
+	},
+
+	-- Segredos (guia, seção 5 > Segredos; decisões do designer de 28/11): no máximo 1 por andar (a chance é do
+	-- andar, em `floors`), nunca no caminho principal nem no andar 5. A Vereda Oculta sai do meio de uma parede SEM boca
+	-- de uma gruta de combate (caminho ou ramo) e leva à Gruta Esquecida, numa célula livre ao lado.
+	secret = {
+		size = { 80, 100 }, -- guia: lado da Gruta Esquecida (quadrada)
+		veredaWidth = 14, -- guia: Vereda Oculta de 14 × 16
+		veredaHeight = 16,
+		plug = 6, -- rocha que fecha a boca (Parede Rachada e Cristal Adormecido) até abrir
+		flatWall = 12, -- a parede fica reta (sem o ruído) até esta distância do meio da boca, dos dois lados
+		guards = { 0, 3 }, -- guia: Lascas-Vivas de guarda (com 4 jogadores; escala com o grupo como as outras grutas)
+		crackHits = 3, -- golpes para derrubar a Parede Rachada (guia: "alguns golpes")
+		rootHits = 2, -- golpes em cada raiz da Toca de Raiz
+		roots = 5, -- raízes na cortina
+		-- Baú do Poceiro (designer: "Gold + chance de peça"): cada jogador abre o seu (loot individual, uma vez por andar
+		-- da run: o wipe refaz o andar, mas o baú não paga de novo)
+		chestGold = { 40, 60 },
+		chestGearChance = 0.25, -- peça da torre: Comum, ou Rara com a mesma chance do chefão (aumentada pela Sorte)
+		interactDistance = 10, -- studs do baú e da Tábua para o pedido valer (o servidor confere)
+		crackColor = Color3.fromRGB(150, 96, 255), -- o roxo das rachaduras da Parede Rachada (as do chão são laranja)
+		sleepingCrystal = Color3.fromRGB(96, 90, 112), -- o Cristal Adormecido apagado (os outros brilham)
+		waterfallColor = Color3.fromRGB(150, 215, 228),
 	},
 
 	gridSize = 7, -- guia: 7 × 7 células
@@ -321,6 +359,7 @@ local Caverns = {
 			Longa = { 55, 68 },
 			G = { 70, 88 },
 			Portal = { 55, 68 },
+			Esquecida = { 40, 50 }, -- guia
 		} :: { [GrutaKind]: { number } },
 		arenaCeiling = { 100, 112 },
 		gargantaHeight = 24, -- guia: garganta de 20 × 24
@@ -404,8 +443,12 @@ local Caverns = {
 for index, rule in FLOORS do
 	assert(rule.path[1] >= 2 and rule.path[1] <= rule.path[2], `Caverns: caminho inválido no andar {index}`)
 	assert(rule.branches[1] <= rule.branches[2], `Caverns: ramos inválidos no andar {index}`)
+	assert(rule.secret >= 0 and rule.secret <= 1, `Caverns: chance de segredo inválida no andar {index}`)
 	for kind: GrutaKind in rule.weights do
-		assert(SIZES[kind] and kind ~= "Entrada" and kind ~= "Portal", `Caverns: tamanho inválido no andar {index}`)
+		assert(
+			SIZES[kind] and kind ~= "Entrada" and kind ~= "Portal" and kind ~= "Esquecida",
+			`Caverns: tamanho inválido no andar {index}`
+		)
 	end
 end
 for kind, size in SIZES do

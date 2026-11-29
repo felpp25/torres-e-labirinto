@@ -43,6 +43,8 @@
 --   TowerUnlocked   servidor -> 1 cliente (TowerUnlockedPayload)   sua conta liberou uma torre (fim da missão)
 --   NpcDialogue     servidor -> 1 cliente (NpcDialoguePayload)     você falou com um NPC do lobby: mostrar a conversa
 --                                                                  (o servidor já contou o progresso da missão)
+--   SecretNotice    servidor -> 1 cliente (SecretNoticePayload)    segredo da caverna: a Vereda abriu, você achou uma
+--                                                                  Tábua (mostrar o texto) ou abriu o Baú do Poceiro
 -- O equipamento em si (peças da conta, slots, gemas e Removedores do baú) chega pelo Attribute "GearData" do Player
 -- (Shared/GearSnapshot).
 
@@ -83,6 +85,7 @@ export type RemoteName =
 	| "TransferEnhance"
 	| "TowerUnlocked"
 	| "NpcDialogue"
+	| "SecretNotice"
 
 export type CombatFeedbackPayload = {
 	target: Model, -- quem foi atingido (inimigo ou personagem de jogador)
@@ -138,6 +141,7 @@ local REMOTE_NAMES: { RemoteName } = {
 	"TransferEnhance",
 	"TowerUnlocked",
 	"NpcDialogue",
+	"SecretNotice",
 }
 
 -- Conversa com um NPC (os textos ficam em Shared/Story; o cliente só mostra). Um destes: `dialogue`, `chapter` ou
@@ -148,6 +152,16 @@ export type NpcDialoguePayload = {
 	chapter: number?, -- id em Story/Chronicles (o Observador contando)
 	canSkip: boolean, -- false na 1ª vez (capítulo novo ou etapa da missão)
 	menu: boolean, -- true: abre o menu para rever os capítulos (o Observador sem nada novo)
+}
+
+-- Segredo da caverna (SecretService). "Opened": a boca oculta abriu (o grupo todo recebe). "Tablet": você achou a
+-- Tábua `tablet` (Story/Tablets; `found` = quantas a conta tem). "Chest": você abriu o Baú do Poceiro (`gold`; a peça,
+-- se veio, chega pelo GearNotice). "Taken": você já abriu este baú (ou já tem todas as Tábuas).
+export type SecretNoticePayload = {
+	kind: "Opened" | "Tablet" | "Chest" | "Taken",
+	tablet: number?,
+	found: number?,
+	gold: number?,
 }
 
 export type TowerUnlockedPayload = {
@@ -164,7 +178,7 @@ export type GearResultPayload = {
 export type GearNoticePayload = {
 	defId: string,
 	rarity: string, -- "Common" | "Rare"
-	source: string, -- "Boss" | "Mob" | "Dev"
+	source: string, -- "Boss" | "Mob" | "Chest" | "Dev"
 	goldInstead: number, -- 0 = a peça foi para o baú; > 0 = baú cheio, virou este Gold
 }
 

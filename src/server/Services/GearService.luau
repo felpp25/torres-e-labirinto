@@ -27,7 +27,7 @@ local ProgressionService = require(script.Parent.ProgressionService)
 
 local REQUEST_COOLDOWN = 0.15 -- s entre pedidos de equipar/tirar do mesmo jogador (anti-spam; técnico)
 
-export type GrantSource = "Boss" | "Mob" | "Dev"
+export type GrantSource = "Boss" | "Mob" | "Chest" | "Dev"
 export type EnhanceOutcome = "Success" | "Fail" | "Refused"
 export type GrantResult = {
 	stored: boolean, -- true = foi para o baú; false = baú cheio, virou Gold

@@ -28,6 +28,9 @@
 --   "CaveEnvironment"("MusgoLume" | "VeiosDaFenda" | "PocosDeCalor" | "CisternasAfogadas") (o próximo andar novo
 --   em caverna sai nesse ambiente; use antes do GoToFloor), "SetTool"(player, "Compass", true/false) (dá ou tira
 --   a ferramenta sem custo; a compra real é pela loja),
+--   Segredos: "ForceSecret"("Rachada" | "Raiz" | "Cristal" | "Cascata" | nil) (o próximo andar novo em caverna tem
+--   segredo, com essa boca; use antes do GoToFloor), "Secret"(player) (JSON: onde fica e como abre),
+--   "OpenSecret"(player) (abre a boca na hora), "SetTablets"(player, {1, 2}) (as Tábuas da conta, sem salvar),
 --   (sai e volta à run: devolve se ficou com direito ao boss), "BossEligible"(player)
 --   Runs (várias por servidor): "Runs"() (JSON: runs ativas, andar, vidas, participantes e esperas nos portais) e
 --   "SetAllFriends"(true/false) (todos contam como amigos: os jogadores de teste do Studio não são amigos).
@@ -73,6 +76,8 @@ local TowerService = require(script.Parent.TowerService)
 local ToolService = require(script.Parent.ToolService)
 local StoryService = require(script.Parent.StoryService)
 local MissionService = require(script.Parent.MissionService)
+local SecretService = require(script.Parent.SecretService)
+local RunRegistry = require(script.Parent.Parent.Runs.RunRegistry)
 local Remotes = require(game:GetService("ReplicatedStorage").Shared.Remotes)
 
 local function store(): DataStore
@@ -107,6 +112,7 @@ local function restoreInPlace(player: Player, saved: PlayerSchema.Profile): bool
 	profile.chaptersSeen = copy.chaptersSeen
 	profile.missions = copy.missions
 	profile.tools = copy.tools
+	profile.tablets = copy.tablets
 	-- O contador nunca volta: os ids dados durante o teste não são reutilizados depois.
 	profile.nextGearId = math.max(profile.nextGearId, copy.nextGearId)
 	for index, savedCharacter in copy.characters do
@@ -123,6 +129,7 @@ local function restoreInPlace(player: Player, saved: PlayerSchema.Profile): bool
 	GearService.publish(player)
 	TowerService.publish(player)
 	ToolService.publish(player)
+	SecretService.publish(player)
 	StoryService.publish(player)
 	MissionService.publish(player)
 	return true
@@ -363,6 +370,28 @@ local COMMANDS: { [string]: Command } = {
 	CaveEnvironment = function(environment: string): string
 		DungeonService.debugForceEnvironment(environment :: any)
 		return environment
+	end,
+
+	ForceSecret = function(kind: string?): string
+		local known = { Rachada = true, Raiz = true, Cristal = true, Cascata = true }
+		assert(kind == nil or known[kind], `boca desconhecida: {kind}`)
+		DungeonService.debugForceSecret(kind)
+		return kind or "sorteio"
+	end,
+
+	Secret = function(player: Player): string
+		local run = RunRegistry.runOf(player)
+		local info = if run then SecretService.debugInfo(run) else nil
+		return if info then HttpService:JSONEncode(info) else "sem segredo neste andar"
+	end,
+
+	OpenSecret = function(player: Player): boolean
+		local run = RunRegistry.runOf(player)
+		return run ~= nil and SecretService.debugOpen(run)
+	end,
+
+	SetTablets = function(player: Player, ids: { number }): boolean
+		return SecretService.debugSetTablets(player, ids)
 	end,
 
 	SetAllFriends = function(enabled: boolean): boolean

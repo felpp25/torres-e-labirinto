@@ -11,6 +11,8 @@
 --    acende.
 -- 4. O Portal leva o grupo quando todos os vivos estão nele, ou `portalGroupWait` s depois do primeiro: é o
 --    checkpoint (o DungeonService decide o resto, sem dependência circular).
+-- 5. A Gruta Esquecida (segredo) acorda como as outras, com 0 a 3 guardas que não contam para a passagem (o segredo é
+--    opcional). A boca oculta, a Tábua e o Baú ficam com o SecretService.
 -- Um andar por run; o servidor verifica as posições e conta os mobs (o cliente não decide nada).
 
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -102,12 +104,22 @@ local function publish(floor: FloorState)
 	RunRegistry.setState(run, Keys.RunAttr.PortalOpen, portal ~= nil and portal.lit)
 end
 
--- Quantos mobs: o sorteio do guia (para 4 jogadores) escalado pelo grupo, nunca menos que o mínimo.
+-- Quantos mobs: o sorteio do guia (para 4 jogadores) escalado pelo grupo, nunca menos que o mínimo. Os guardas da
+-- Gruta Esquecida (0 a 3) não têm mínimo: às vezes ela está vazia.
 local function mobCount(gruta: CavernBuilder.Gruta, rng: Random, players: number): number
-	local range = Caverns.sizes[gruta.kind].mobs
+	local range = if gruta.role == "Segredo" then Caverns.secret.guards else Caverns.sizes[gruta.kind].mobs
 	local base = rng:NextInteger(range[1], range[2])
 	local scale = Caverns.mobScaleBase + Caverns.mobScalePerPlayer * math.clamp(players, 1, 4)
+	if gruta.role == "Segredo" then
+		return math.round(base * scale)
+	end
 	return math.max(Caverns.minMobsPerGruta, math.round(base * scale))
+end
+
+-- Mobs desta gruta contam para abrir a passagem? (os da Gruta do Portal ficam atrás do Véu; os guardas do segredo
+-- são opcionais)
+local function countsForGate(gruta: CavernBuilder.Gruta): boolean
+	return gruta.role ~= "Portal" and gruta.role ~= "Segredo"
 end
 
 -- Ponto livre no piso: longe das paredes e de todas as bocas (sorteio com algumas tentativas).
@@ -188,7 +200,7 @@ local function onMobDied(floor: FloorState, state: GrutaState)
 		return -- andar trocado ou recomeçado
 	end
 	state.alive -= 1
-	if state.gruta.role ~= "Portal" then
+	if countsForGate(state.gruta) then
 		floor.killed += 1
 		if floor.killed >= floor.needed then
 			openGate(floor)
@@ -210,6 +222,10 @@ local function wake(floor: FloorState, state: GrutaState)
 	local multiplier = Formulas.floorStatMultiplier(floor.floorNumber, Dungeon.mobStatGrowthPerFloor)
 		* tower.statMultiplier
 	local count = state.planned
+	if count <= 0 then
+		print(`[Gruta] run {floor.run.id}: gruta {gruta.index} ({gruta.kind}) acordou vazia`)
+		return
+	end
 	local support = if tower.supportMob and count >= 2 then math.round(count * tower.supportShare) else 0
 	-- bandos (ex.: Lasca-Viva, guia: 3-4): os mobs de um bando nascem em volta do mesmo ponto
 	local packLeft, packCenter, packIndex = 0, gruta.center, 0
@@ -354,7 +370,7 @@ function GrutaService.setup(
 		if gruta.role ~= "Entrada" then
 			local planned = mobCount(gruta, Random.new(seed + 1000 + gruta.index), players)
 			table.insert(grutas, { gruta = gruta, phase = "Dormindo", planned = planned, alive = 0 })
-			if gruta.role ~= "Portal" then
+			if countsForGate(gruta) then
 				total += planned
 			end
 		end

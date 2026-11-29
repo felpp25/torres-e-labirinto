@@ -6,6 +6,7 @@
 -- Cada peça vira um Model com o pivô na origem local do .py (a base no chão; o tabuleiro da ponte em y = 0; o topo
 -- das raízes):
 --   Portal: Base, Runas (no topo da base)  ·  Placa: Base, Runa  ·  Ponte: Madeira, Metal  ·  Raiz_n: Peca
+--   Tabua: Pedra, Escrita  ·  Bau: Corpo, Tampa, MetalCorpo, MetalTampa (a tampa gira na dobradiça de trás)
 --
 -- Malha nova: rode o .py, suba o GLB como nova versão do asset (PATCH /assets/v1/assets/{id}), copie os centros do
 -- json para CENTERS e rode este script. O importador gira a malha 180° em Y (ver lobby1-pedras).
@@ -29,6 +30,12 @@ local CENTERS: { [string]: Vector3 } = {
 	Raiz_1 = Vector3.new(0.289, -6.37, 0.811),
 	Raiz_2 = Vector3.new(-2.493, -7.139, 1.408),
 	Raiz_3 = Vector3.new(2.214, -9.576, -0.135),
+	Tabua_1 = Vector3.new(0.012, 2.469, 0.138),
+	TabuaEscrita_1 = Vector3.new(0.008, 2.949, -0.46),
+	BauCorpo_1 = Vector3.new(-0.012, 1.108, -0.024),
+	BauTampa_1 = Vector3.new(-0.02, 2.664, 0.001),
+	BauMetalCorpo_1 = Vector3.new(-0.008, 1.096, -0.02),
+	BauMetalTampa_1 = Vector3.new(-0.005, 2.69, -0.001),
 }
 
 -- modelo -> { nome da peça, malha, deslocamento em Y }
@@ -36,6 +43,13 @@ local MODELS: { [string]: { { any } } } = {
 	Portal = { { "Base", "PortalBase_1", 0 }, { "Runas", "PortalRunas_1", PORTAL_TOP + LIFT } },
 	Placa = { { "Base", "Placa_1", 0 }, { "Runa", "PlacaRuna_1", PLATE_TOP + LIFT } },
 	Ponte = { { "Madeira", "PonteMadeira_1", 0 }, { "Metal", "PonteMetal_1", 0 } },
+	Tabua = { { "Pedra", "Tabua_1", 0 }, { "Escrita", "TabuaEscrita_1", 0 } },
+	Bau = {
+		{ "Corpo", "BauCorpo_1", 0 },
+		{ "Tampa", "BauTampa_1", 0 },
+		{ "MetalCorpo", "BauMetalCorpo_1", 0 },
+		{ "MetalTampa", "BauMetalTampa_1", 0 },
+	},
 }
 for i = 1, 3 do
 	MODELS[`Raiz_{i}`] = { { "Peca", `Raiz_{i}`, 0 } }

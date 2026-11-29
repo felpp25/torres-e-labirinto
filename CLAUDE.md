@@ -297,6 +297,17 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     FloorLoadingController`); uma montagem por run; se a run acabar no meio, o andar novo é apagado. Quem chama de
     dentro de um laço (Portal, saída do puzzle) usa `task.spawn`. Nos testes, `"GoToFloor"` só volta quando o andar
     está pronto.
+    **Segredos** (`SecretService`; peças em `Dungeon/SecretPieces`; números em `Balance/Caverns > secret`): a Gruta
+    Esquecida é uma gruta do andar (role `Segredo`, `S` no mapa do console); a boca oculta fica em
+    `gruta.secretMouth` e o conjunto em `built.secret` (a Vereda NÃO é garganta). Testar: `"ForceSecret"("Rachada" |
+    "Raiz" | "Cristal" | "Cascata")` antes do `"GoToFloor"` (o próximo andar novo tem segredo), `"Secret"(player)`
+    (onde fica), `"OpenSecret"(player)`, `"SetTablets"(player, {1, 2})`. Os golpes acertam a boca pela tag
+    `Breakable` (CombatService avisa o SecretService). O wipe de um andar forçado refaz SEM o segredo (a força vale
+    uma vez). O prompt do Baú e da Tábua é o E (segurar 0,3 s).
+    **Pivô dos modelos guardados da Torre 1** (`Torre1Modelos.Pecas`/`Ambientes`): é o CENTRO da peça principal, não a
+    origem do .py (com `PrimaryPart`, o Roblox ignora o `WorldPivot` que os scripts de cache põem). O
+    `SecretPieces.clone` compensa; o `CavernDecor`/`CavernPieces` ainda não (raízes ficam ~6-9 studs mais altas,
+    drusas e Portal meio enterrados): corrigir = compensar igual, conferindo cada peça na tela.
     As poças de lava (Poços de Calor e arena) queimam (5/s, `CombatService.environmentDamage`, checadas no laço da
     rede de segurança); as rachaduras não.
   - **Várias runs por servidor** (`server/Runs/RunRegistry`): cada grupo tem a sua run em `workspace.Runs.Run_<id>`,
@@ -320,6 +331,8 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     anteriores (v7) recusam carregar e jogam "sem salvar", sem apagar nada.
   - Formato **v9**: ferramentas da conta (`tools`, lista de ids texto, ex.: `["Compass"]`; ids desconhecidos ficam). O
     `PlayerData_Studio` já está em v9 (28/11): commits anteriores (v8) recusam carregar.
+  - Formato **v10**: Tábuas dos Poceiros achadas (`tablets`, ids 1 a 99). O `PlayerData_Studio` já está em v10 (28/11):
+    commits anteriores (v9) recusam carregar.
   - **Todo campo novo salvo aumenta `PlayerSchema.VERSION`** (mesmo opcional), e também todo valor novo num campo
     validado (ex.: raridade "Epic"). O servidor que acha dados de versão maior recusa carregar (joga "sem salvar")
     em vez de apagar o que não conhece.

@@ -283,6 +283,17 @@ end
 
 -- ------------------------------------------------------------------ lugares
 
+-- Bocas da gruta mais a boca oculta da Vereda (segredo): a decoração deixa as duas livres
+local function allMouths(gruta: Gruta): { CavernBuilder.Mouth }
+	local hidden = gruta.secretMouth
+	if not hidden then
+		return gruta.mouths
+	end
+	local list = table.clone(gruta.mouths)
+	table.insert(list, hidden)
+	return list
+end
+
 -- Ponto do chão livre para algo de raio `r` (nil se não achou). `band`: distância mínima até a borda do retângulo útil
 -- (a faixa lisa de 8 studs para obstáculos; negativa = pode avançar sob a parede, como as poças de água).
 local function floorSpot(gruta: Gruta, r: number, rng: Random, band: number?): Vector3?
@@ -297,7 +308,7 @@ local function floorSpot(gruta: Gruta, r: number, rng: Random, band: number?): V
 	for _ = 1, 25 do
 		local p = gruta.center + Vector3.new(rng:NextNumber(-mx, mx), 0, rng:NextNumber(-mz, mz))
 		local ok = (p - gruta.center).Magnitude >= clear + r
-		for _, mouth in gruta.mouths do
+		for _, mouth in allMouths(gruta) do
 			ok = ok and (p - mouth.position).Magnitude >= decor.mouthClearance + r
 		end
 		for _, o in gruta.obstacles do
@@ -327,7 +338,7 @@ local function wallSpot(gruta: Gruta, terrain: CavernTerrain.Handle, rng: Random
 	local half = if alongX then gruta.halfZ else gruta.halfX
 	local along = if alongX then Vector3.xAxis else Vector3.zAxis
 	local t = rng:NextNumber(-halfAlong + 12, halfAlong - 12)
-	for _, mouth in gruta.mouths do
+	for _, mouth in allMouths(gruta) do
 		if mouth.dir == side and math.abs(t) < Caverns.mouthWidth / 2 + 8 then
 			return nil, nil
 		end
@@ -344,7 +355,7 @@ local function wallFoot(hit: Vector3, normal: Vector3, floorY: number, inset: nu
 end
 
 local function nearMouth(gruta: Gruta, p: Vector3, extra: number): boolean
-	for _, mouth in gruta.mouths do
+	for _, mouth in allMouths(gruta) do
 		if (p - mouth.position).Magnitude < Caverns.decor.mouthClearance + extra then
 			return true
 		end
@@ -390,7 +401,8 @@ local function planRiver(built: CavernBuilder.BuiltCavern, env: Env, rng: Random
 	type Candidate = { gruta: Gruta, pathAlongZ: boolean }
 	local candidates: { Candidate } = {}
 	for _, gruta in built.grutas do
-		if gruta.role == "Caminho" or gruta.role == "Ramo" then
+		-- (a gruta com a boca oculta da Vereda fica sem rio: ele iria de parede a parede, por cima da boca)
+		if (gruta.role == "Caminho" or gruta.role == "Ramo") and not gruta.secretMouth then
 			local dirs: { [string]: boolean } = {}
 			for _, mouth in gruta.mouths do
 				dirs[mouth.dir] = true
@@ -1092,7 +1104,7 @@ local function decorateGruta(
 			local outward = OUTWARD[side]
 			local along = if alongX then Vector3.xAxis else Vector3.zAxis
 			local mouthHere = false
-			for _, mouth in gruta.mouths do
+			for _, mouth in allMouths(gruta) do
 				mouthHere = mouthHere or mouth.dir == side
 			end
 			local n = math.max(1, math.floor(length / decor.wallRockSpacing))

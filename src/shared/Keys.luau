@@ -7,6 +7,9 @@ local Keys = {}
 -- Tags do CollectionService (o Roblox replica tags para os clientes).
 Keys.Tags = table.freeze({
 	Enemy = "Enemy",
+	-- peça que os golpes acertam sem ser inimigo (a boca oculta de um segredo: parede, raiz, cristal); o
+	-- CombatService avisa o SecretService
+	Breakable = "Breakable",
 })
 
 -- Aparência dos chefões vestidos (BossService veste; o client/Controllers/BossVisualController anima).
@@ -106,6 +109,9 @@ end
 Keys.CompassTargetAttr = "CompassTarget"
 Keys.CompassStepsAttr = "CompassSteps"
 Keys.CompassGoalAttr = "CompassGoal"
+
+-- Tábuas dos Poceiros achadas pela conta (Story/Tablets): ids separados por vírgula, ex.: "1,2,5"; "" = nenhuma
+Keys.TabletsAttr = "Tablets"
 
 -- Horário (relógio do servidor) em que o item pode ser usado de novo (recarga da poção).
 function Keys.itemReadyAttr(itemId: string): string

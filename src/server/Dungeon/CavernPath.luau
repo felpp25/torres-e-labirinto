@@ -6,7 +6,8 @@
 -- - dentro de uma gruta: a boca de saída para a próxima gruta do caminho (na Gruta do Portal, o meio dela);
 -- - numa garganta: a ponta dela que fica mais perto do destino (a seta não vira para trás no meio da passagem);
 -- - num recanto da parede (fora do retângulo útil): conta a gruta mais próxima.
--- Na arena do chefão não aponta nada. Não leva a segredos nem a ramos.
+-- Na arena do chefão não aponta nada. Não leva a segredos nem a ramos; de dentro da Gruta Esquecida (ou da Vereda),
+-- aponta a saída pela Vereda.
 
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -137,6 +138,21 @@ function CavernPath.build(built: CavernBuilder.BuiltCavern): Guide
 			b = grutaAt(built.grutas, garganta.to),
 			pa = garganta.from,
 			pb = garganta.to,
+		})
+	end
+	-- Segredo: a Gruta Esquecida fica uma gruta além da vizinha (sai pela Vereda); a Vereda conta como garganta
+	local secret = built.secret
+	if secret then
+		local anchorDist = guide.dist[secret.anchor]
+		if anchorDist then
+			guide.dist[secret.gruta] = anchorDist + 1
+			guide.exit[secret.gruta] = secret.entrance
+		end
+		table.insert(guide.links, {
+			a = secret.anchor,
+			b = secret.gruta,
+			pa = secret.mouth.position,
+			pb = secret.entrance.position,
 		})
 	end
 	return guide

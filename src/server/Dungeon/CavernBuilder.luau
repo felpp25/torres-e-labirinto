@@ -4,6 +4,9 @@
 -- Designer, seção 5). Com `Caverns.terrain.enabled`, as paredes, o chão e o teto são rocha de Terrain (CavernTerrain) e
 -- aqui só ficam as pastas e a geometria; sem ele, o greybox de Parts (piso e paredes retas).
 -- Coordenadas: célula (x, y) -> origem + (x, 0, y) × cellSize; o topo do piso fica na altura da origem.
+-- Segredo (CavernGenerator): a Gruta Esquecida é uma gruta como as outras (role "Segredo", com a boca da Vereda); a
+-- gruta vizinha guarda a boca oculta em `secretMouth` (não está em `mouths`: não é passagem conhecida) e o andar
+-- guarda o conjunto em `secret`.
 
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -46,10 +49,24 @@ export type Gruta = {
 	obstacles: { Obstacle }, -- preenchido pela decoração (CavernDecor)
 	pools: { Pool }, -- planejadas pela decoração antes do Terrain (CavernDecor.plan)
 	river: River?, -- idem
+	secretMouth: Mouth?, -- boca oculta da Vereda nesta parede (a decoração deixa livre, como uma boca)
 }
 
 -- Garganta reta entre duas bocas (pontos no chão, na borda de cada retângulo útil)
 export type Garganta = { from: Vector3, to: Vector3 }
+
+-- Segredo do andar: a Vereda Oculta vai da boca oculta da gruta `anchor` (`mouth`) até a boca da Gruta Esquecida
+-- (`gruta`, `entrance`). `kind` e `open` são decididos antes do Terrain (DungeonService): com a boca fechada (Parede
+-- Rachada, Cristal Adormecido), a rocha tapa a Vereda até o SecretService abrir.
+export type Secret = {
+	anchor: Gruta,
+	gruta: Gruta,
+	mouth: Mouth,
+	entrance: Mouth,
+	vereda: Garganta, -- de `mouth.position` até `entrance.position`
+	kind: Caverns.SecretMouth,
+	open: boolean,
+}
 
 export type BuiltCavern = {
 	folder: Folder,
@@ -61,6 +78,7 @@ export type BuiltCavern = {
 	arenaPools: { Pool }, -- poças de lava na borda da arena (CavernDecor.plan)
 	arenaPlatforms: { Platform }, -- Plataformas dos Poceiros (CavernDecor.plan; montadas no place)
 	pathCount: number,
+	secret: Secret?,
 }
 
 local OUTWARD: { [string]: Vector3 } = {
@@ -69,11 +87,13 @@ local OUTWARD: { [string]: Vector3 } = {
 	E = Vector3.new(1, 0, 0),
 	W = Vector3.new(-1, 0, 0),
 }
+local OPPOSITE: { [string]: string } = { N = "S", S = "N", E = "W", W = "E" }
 local COLORS: { [string]: Color3 } = {
 	Entrada = Color3.fromRGB(80, 120, 85),
 	Caminho = Color3.fromRGB(92, 88, 104),
 	Ramo = Color3.fromRGB(110, 92, 80),
 	Portal = Color3.fromRGB(70, 92, 140),
+	Segredo = Color3.fromRGB(120, 80, 140),
 	Arena = Color3.fromRGB(110, 55, 50),
 	Garganta = Color3.fromRGB(78, 74, 88),
 }
@@ -178,6 +198,8 @@ local function buildGruta(
 		folder = folder,
 		obstacles = {},
 		pools = {},
+		river = nil,
+		secretMouth = nil,
 	}
 end
 
@@ -198,7 +220,10 @@ local function garganta(from: Vector3, to: Vector3, parent: Instance, list: { Ga
 	end
 end
 
-local function halfSizes(kind: Caverns.GrutaKind, longAxis: "X" | "Z"): (number, number)
+local function halfSizes(kind: Caverns.GrutaKind, longAxis: "X" | "Z", side: number?): (number, number)
+	if side then
+		return side / 2, side / 2
+	end
 	local size = Caverns.sizes[kind]
 	if longAxis == "X" then
 		return size.z / 2, size.x / 2
@@ -215,7 +240,13 @@ function CavernBuilder.build(plan: CavernGenerator.CavernPlan, origin: Vector3, 
 	local portal: Gruta? = nil
 	for _, gp in plan.grutas do
 		local center = origin + Vector3.new(gp.x, 0, gp.y) * Caverns.cellSize
-		local halfX, halfZ = halfSizes(gp.kind, gp.longAxis)
+		local halfX, halfZ = halfSizes(gp.kind, gp.longAxis, gp.side)
+		-- a Gruta Esquecida tem a boca da Vereda (para o lado da gruta dona do segredo), sem garganta
+		local links: { [string]: boolean } = gp.links
+		local secretPlan = plan.secret
+		if secretPlan and secretPlan.gruta == gp.index then
+			links = { [OPPOSITE[secretPlan.dir]] = true }
+		end
 		local gruta = buildGruta(
 			gp.index,
 			gp.kind,
@@ -224,7 +255,7 @@ function CavernBuilder.build(plan: CavernGenerator.CavernPlan, origin: Vector3, 
 			center,
 			halfX,
 			halfZ,
-			gp.links,
+			links,
 			Caverns.cellSize / 2,
 			folder
 		)
@@ -254,6 +285,32 @@ function CavernBuilder.build(plan: CavernGenerator.CavernPlan, origin: Vector3, 
 		end
 	end
 	assert(entrance and portal, "andar em caverna sem Entrada ou sem Portal")
+	-- Segredo: a boca oculta no meio da parede da gruta vizinha e a Vereda até a boca da Gruta Esquecida
+	local secret: Secret? = nil
+	local secretPlan = plan.secret
+	if secretPlan then
+		local anchor, forgotten = grutas[secretPlan.anchor], grutas[secretPlan.gruta]
+		local outward = OUTWARD[secretPlan.dir]
+		local half = if secretPlan.dir == "E" or secretPlan.dir == "W" then anchor.halfX else anchor.halfZ
+		local mouth: Mouth = {
+			dir = secretPlan.dir,
+			position = anchor.center + outward * half,
+			outward = outward,
+			gate = anchor.center + outward * Caverns.cellSize / 2,
+		}
+		anchor.secretMouth = mouth
+		local entranceMouth = forgotten.mouths[1]
+		assert(entranceMouth, "Gruta Esquecida sem a boca da Vereda")
+		secret = {
+			anchor = anchor,
+			gruta = forgotten,
+			mouth = mouth,
+			entrance = entranceMouth,
+			vereda = { from = mouth.position, to = entranceMouth.position },
+			kind = "Rachada", -- o DungeonService escolhe pelo ambiente antes do Terrain
+			open = false,
+		}
+	end
 	folder.Parent = parent
 	return {
 		folder = folder,
@@ -265,6 +322,7 @@ function CavernBuilder.build(plan: CavernGenerator.CavernPlan, origin: Vector3, 
 		arenaPools = {},
 		arenaPlatforms = {},
 		pathCount = plan.pathCount,
+		secret = secret,
 	}
 end
 
@@ -332,6 +390,7 @@ function CavernBuilder.buildBossFloor(floorNumber: number, origin: Vector3, pare
 		arenaPools = {},
 		arenaPlatforms = {},
 		pathCount = 0,
+		secret = nil,
 	}
 end
 

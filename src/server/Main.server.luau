@@ -30,6 +30,7 @@ local SERVICES: { [string]: Service } = {
 	TrainingAreaService = require(Services.TrainingAreaService),
 	PuzzleService = require(Services.PuzzleService),
 	GrutaService = require(Services.GrutaService),
+	SecretService = require(Services.SecretService),
 	BossService = require(Services.BossService),
 	DungeonService = require(Services.DungeonService),
 	LobbyService = require(Services.LobbyService),
@@ -55,6 +56,7 @@ local SERVICE_ORDER: { string } = {
 	"TrainingAreaService",
 	"PuzzleService",
 	"GrutaService", -- grutas da caverna (Torre 1): usa o PuzzleService para as placas do Portal
+	"SecretService", -- segredos da caverna (Vereda Oculta, Tábuas, Baú): usado pelo DungeonService
 	"BossService",
 	"DungeonService",
 	"LobbyService",

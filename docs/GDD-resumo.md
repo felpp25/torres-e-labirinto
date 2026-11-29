@@ -162,7 +162,7 @@
     a boca). **Cair no rio queima (5/s)** e dá para sair andando pela margem; os mobs não nascem nele. Medido: 81% dos
     andares dos Poços têm gruta só com duas bocas opostas; com o rio fora do meio, 100%. Também: raízes penduradas
     (Musgo-Lume), entulho (pedrinhas na base das paredes, todos os ambientes) e os Cristais Errantes girando e
-    flutuando (efeito só no cliente). **O Baú do Poceiro fica para os segredos** (o prêmio ainda não foi decidido).
+    flutuando (efeito só no cliente). O Baú do Poceiro ficou para os segredos (abaixo).
   - **Troca de andar aos poucos (28/11, pedido do designer):** a caverna é montada em pedacinhos (o servidor cede a
     vez a cada ~20 ms) enquanto o grupo espera parado numa **tela de passagem** escura com uma fala da Dobra ("A
     Dobra rearranja as pedras..."). Medido: a maior parada do servidor caiu de ~1.000 ms para ~60 ms; a troca leva de
@@ -195,7 +195,36 @@
     (0,5 s no ar) e cai em cima (o mesmo dano da cabeçada); fica meio tonta (0,4 s); recarga própria de 5 s. Pega quem
     se afasta do bando. O salto não espera a recarga normal do golpe (só 0,5 s depois do anterior): com ela, a Lasca
     chegava perto antes e nunca saltava (teste).
-  - **Ainda não:** perigos dos ambientes, segredos (Vereda Oculta e Gruta Esquecida), elite (o Caldeirão não tem malha),
+  - **Segredos (28/11; decisões do designer):** a chance do guia por andar (25%, 40%, 55%, 70%; nunca no andar 5;
+    medido em 400 andares de cada: 24%, 38%, 55%, 75%). A **Gruta Esquecida** (quadrada, 80 a 100, teto 40-50) fica
+    numa célula livre ao lado de uma gruta de combate (caminho ou ramo), nunca no caminho; a **Vereda Oculta** (14 ×
+    16) sai do meio de uma parede SEM boca dessa gruta (a parede fica lisa ali). As **4 bocas do guia** dos ambientes
+    que existem, sorteadas entre as do ambiente, sempre com duas pistas (visual + partícula):
+    - **Parede Rachada** (todos): rachaduras roxas que brilham na rocha e pó caindo; **3 golpes** a derrubam (a cada
+      golpe o pó cai e as rachaduras acendem mais; a rocha some e as pedras saltam);
+    - **Toca de Raiz** (Musgo-Lume): cortina de 5 raízes na frente de um buraco com luz verde e esporos saindo; **2
+      golpes em cada raiz**; a passagem abre quando a última cai;
+    - **Cristal Adormecido** (Veios da Fenda): uma drusa apagada e cinza ao pé da parede, com faíscas roxas fracas;
+      **1 golpe** acende o cristal e a parede cede;
+    - **Cortina d'Água** (Cisternas): uma cascata (faixas de água rolando, névoa e respingos, luz ciano) na frente da
+      boca; atravessa-se andando.
+    Abriu: o grupo todo vê "VEREDA OCULTA". Os golpes que acertam a boca são os mesmos do combate (qualquer golpe ou
+    habilidade). Dentro: **0 a 3 Lascas-Vivas** de guarda (escala com o grupo; não contam para o Véu: o segredo é
+    opcional), o **Baú do Poceiro** e, se alguém do grupo ainda não tem as 8, uma **Tábua dos Poceiros** ("Tábua ou
+    Baú": a Tábua some quando o grupo inteiro já tem todas). **Baú** (designer: "Gold + chance de peça"): cada jogador
+    abre o seu, **40 a 60 Gold** e **25%** de uma peça da torre (Rara com a chance do chefão, pela Sorte de quem abre).
+    **Tábua:** cada jogador fica com a PRÓXIMA que a conta não tem (a história em ordem), uma por andar, e lê numa
+    janela; a conta guarda (save **v10**, `tablets`). O wipe refaz o andar igual (a boca fecha de novo), mas quem já
+    pegou a Tábua ou abriu o Baú daquele andar não pega de novo na mesma run (nem saindo e voltando). A Bússola não
+    aponta segredos; de dentro da Gruta Esquecida, aponta a saída pela Vereda.
+    **As 8 Tábuas** (textos aprovados pelo designer; ★ = do guia; em `Shared/Story/Tablets`): 1 a primeira descida
+    ("o primeiro calor a gente sente nos dentes"), 2 ★ trinta braças, 3 ★ as luzes da cidade, 4 o Tomé no Poço Sete, 5
+    o homem do Conselho e a Mana, 6 ★ o Último Poço fechado e a picareta, 7 os poços mudando (a Dobra), 8 a pedra do
+    Último Poço se mexeu (o Fornax).
+    **Ainda não:** o **Arquivo Soterrado** do lobby (noroeste) para reler as Tábuas (a área não existe ainda; a leitura
+    hoje é só na hora de achar), as outras bocas do guia (Escora Solta, Pedras-Eco: ambientes que ainda não existem),
+    mob raro, atalho e cosmético na Gruta Esquecida.
+  - **Ainda não:** perigos dos ambientes, elite (o Caldeirão não tem malha),
     Brasa de Áuren, os outros mobs do guia (Pilão, Gira-Brasa) e o fator exato da recompensa (sai do tempo medido
     da run nova).
 - Cada andar é um labirinto gerado a partir de salas sorteadas: **8 a 12 salas**, sempre com caminho garantido

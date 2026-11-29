@@ -8,6 +8,9 @@
 -- no chão. Poças planejadas pela decoração (gruta.pools) afundam o chão; as de água ficam cheias até rente ao chão.
 -- A decoração acha paredes e chão pela MESMA função de distância (`wallHit`), sem raycast: exata e sem esperar a
 -- física do Terrain atualizar.
+-- Segredo (built.secret): a parede da gruta vizinha fica reta em volta da boca oculta e a Vereda Oculta é um túnel
+-- estreito até a Gruta Esquecida. Fechada (Parede Rachada, Cristal Adormecido), a Vereda começa `secret.plug` studs
+-- dentro da rocha; `openSecret` reescreve só aquele pedaço com ela aberta.
 --
 -- Regra medida no Studio (scripts/lobby1-terreno.luau): na rocha, a superfície fica em centro da célula + ocupação × 4,
 -- então ocupação = distância para dentro da rocha ÷ 4. Regiões precisam estar na grade de 4 studs (fora dela o
@@ -17,8 +20,6 @@ local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage"
 
 local Caverns = require(ReplicatedStorage.Shared.Balance.Caverns)
 local CavernBuilder = require(script.Parent.CavernBuilder)
-
-export type Handle = { regions: { Region3 }, features: { Feature } }
 
 local RES = 4
 local Terrain = workspace.Terrain
@@ -38,6 +39,8 @@ export type Feature = { lo: Vector3, hi: Vector3, margin: MarginFn }
 
 -- Contexto da geração: ambiente e altura do chão do andar (todas as grutas do andar ficam na mesma altura)
 type Context = { env: Caverns.Environment, floorY: number, seed: number }
+
+export type Handle = { regions: { Region3 }, features: { Feature }, ctx: Context }
 
 local CavernTerrain = {}
 
@@ -136,6 +139,10 @@ local function roomFeature(gruta: CavernBuilder.Gruta, seed: number): Feature
 	local sides = { s + 1.1, s + 2.3, s + 3.7, s + 4.9 } -- E, W, S, N
 	local pools = gruta.pools
 	local river = gruta.river
+	-- boca oculta da Vereda: a parede fica reta (sem ruído) em volta dela, para a rocha que a tapa ser lisa e plana
+	local hidden = gruta.secretMouth
+	local flatWall = Caverns.secret.flatWall
+	local hiddenDir = if hidden then hidden.dir else ""
 	local ceil = T.ceilings[gruta.kind]
 	local lowCeiling = ceil[1] - T.overhang - T.ceilingNoise - 6
 	local reach = max(outX, outZ) + T.shell + 2
@@ -149,6 +156,13 @@ local function roomFeature(gruta: CavernBuilder.Gruta, seed: number): Feature
 		end
 		local offX = wallOffset(z, h, if dx >= 0 then sides[1] else sides[2], outX)
 		local offZ = wallOffset(x, h, if dz >= 0 then sides[3] else sides[4], outZ)
+		if hidden then
+			if (hiddenDir == "E" and dx >= 0) or (hiddenDir == "W" and dx < 0) then
+				offX *= clamp((abs(dz) - flatWall) / 8, 0, 1)
+			elseif (hiddenDir == "S" and dz >= 0) or (hiddenDir == "N" and dz < 0) then
+				offZ *= clamp((abs(dx) - flatWall) / 8, 0, 1)
+			end
+		end
 		local walls = smin(hx + offX - adx, hz + offZ - adz, 10)
 		local rel = min(max(adx / hx, adz / hz), 1)
 		local ceilingH = ceil[2] - (ceil[2] - ceil[1]) * rel * rel + noise(x / 28 + s, z / 28, s) * T.ceilingNoise
@@ -214,6 +228,50 @@ local function corridorFeature(g: CavernBuilder.Garganta, seed: number): Feature
 	local hi = if alongX
 		then Vector3.new(b0 + ext + T.shell, floorY + height + T.shell + 4, lateral + pad)
 		else Vector3.new(lateral + pad, floorY + height + T.shell + 4, b0 + ext + T.shell)
+	return { lo = snapLo(lo), hi = snapHi(hi), margin = margin }
+end
+
+-- Vereda Oculta: túnel estreito e reto da boca oculta (na parede da gruta vizinha) até a boca da Gruta Esquecida.
+-- Lê `secret.open` a cada chamada: fechada, começa `plug` studs dentro da rocha (a parede continua inteira).
+local function veredaFeature(secret: CavernBuilder.Secret, seed: number): Feature
+	local T = Caverns.terrain
+	local cfg = Caverns.secret
+	local p0 = secret.mouth.position
+	local d = secret.mouth.outward
+	local length = (secret.entrance.position - p0):Dot(d)
+	local floorY = p0.Y
+	local alongX = abs(d.X) > 0.5
+	local halfW = cfg.veredaWidth / 2
+	local height = cfg.veredaHeight
+	local ext = 8
+	local s = (seed % 971) * 0.157 + p0.X * 0.011 + p0.Z * 0.007
+	local margin = function(x: number, y: number, z: number): (number, number)
+		local rel = Vector3.new(x - p0.X, 0, z - p0.Z)
+		local t = rel:Dot(d)
+		local l = if alongX then z - p0.Z else x - p0.X
+		local h = y - floorY
+		local startAt = if secret.open then -ext else cfg.plug
+		local ends = min(t - startAt, (length + ext) - t)
+		local side = halfW + 0.4 + noise(t / 7 + s, h / 7, s) * 1.2 - abs(l)
+		local top = height + noise(t / 9, s, l / 9) * 1.5 - h
+		local m, part = h, FLOOR
+		if side < m then
+			m, part = side, WALL
+		end
+		if top < m then
+			m, part = top, CEILING
+		end
+		if ends < m then
+			m, part = ends, WALL
+		end
+		return m, part
+	end
+	local a = p0 - d * (ext + T.shell)
+	local b = p0 + d * (length + ext + T.shell)
+	local pad = halfW + T.shell + 4
+	local side = if alongX then Vector3.zAxis else Vector3.xAxis
+	local lo = Vector3.new(min(a.X, b.X), floorY - T.shell - 2, min(a.Z, b.Z)) - side * pad
+	local hi = Vector3.new(max(a.X, b.X), floorY + height + T.shell + 4, max(a.Z, b.Z)) + side * pad
 	return { lo = snapLo(lo), hi = snapHi(hi), margin = margin }
 end
 
@@ -398,6 +456,10 @@ function CavernTerrain.build(
 	if arena then
 		table.insert(features, arenaFeature(arena.center, arena.halfX, seed, built.arenaPools))
 	end
+	local secret = built.secret
+	if secret then
+		table.insert(features, veredaFeature(secret, seed))
+	end
 	local ctx: Context = { env = env, floorY = built.entrance.center.Y, seed = seed }
 	local budget = { last = os.clock(), yield = yield == true }
 	local regions: { Region3 } = {}
@@ -410,7 +472,28 @@ function CavernTerrain.build(
 			fillWater(gruta.pools, gruta.center.Y, (seed % 997) * 0.173 + gruta.index * 3.1)
 		end
 	end
-	return { regions = regions, features = features }
+	return { regions = regions, features = features, ctx = ctx }
+end
+
+-- Abre a boca oculta (Parede Rachada, Cristal Adormecido): marca a Vereda como aberta e reescreve só a rocha que a
+-- tapava (a mesma conta do build, então a parede em volta não muda).
+function CavernTerrain.openSecret(handle: Handle, secret: CavernBuilder.Secret)
+	if secret.open then
+		return
+	end
+	secret.open = true
+	local T = Caverns.terrain
+	local cfg = Caverns.secret
+	local p0 = secret.mouth.position
+	local d = secret.mouth.outward
+	local alongX = abs(d.X) > 0.5
+	local side = if alongX then Vector3.zAxis else Vector3.xAxis
+	local pad = cfg.veredaWidth / 2 + T.shell + 4
+	local a = p0 - d * 14
+	local b = p0 + d * (cfg.plug + 10)
+	local lo = Vector3.new(min(a.X, b.X), p0.Y - T.shell - 2, min(a.Z, b.Z)) - side * pad
+	local hi = Vector3.new(max(a.X, b.X), p0.Y + cfg.veredaHeight + T.shell + 4, max(a.Z, b.Z)) + side * pad
+	writeRegion(snapLo(lo), snapHi(hi), handle.features, handle.ctx, { last = os.clock(), yield = false })
 end
 
 -- Valor da função de distância da caverna em `p` (> 0 = ar, < 0 = rocha; a superfície fica em FLOOR_SURFACE).

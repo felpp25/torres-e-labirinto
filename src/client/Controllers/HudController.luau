@@ -585,6 +585,22 @@ local function onGearNotice(payload: unknown)
 	end
 end
 
+-- Segredo da caverna (SecretService): a Vereda Oculta abriu, o Baú do Poceiro, ou já pegou. A Tábua é mostrada pelo
+-- TabletController (a janela de leitura).
+local function onSecretNotice(payload: unknown)
+	if typeof(payload) ~= "table" then
+		return
+	end
+	local data = payload :: { [string]: unknown }
+	if data.kind == "Opened" then
+		showToast("VEREDA OCULTA", "Uma passagem escondida se abriu na rocha.", COLORS.resonance, 0.32)
+	elseif data.kind == "Chest" and typeof(data.gold) == "number" then
+		showToast("BAÚ DO POCEIRO", `+{data.gold} Gold`, COLORS.gold, 0.32)
+	elseif data.kind == "Taken" then
+		showToast("JÁ PEGOU", "O que estava aqui já é seu neste andar.", COLORS.text, 0.32)
+	end
+end
+
 -- A conta liberou uma torre (fim da missão: a chave forjada pelo NPC).
 local function onTowerUnlocked(payload: unknown)
 	if typeof(payload) ~= "table" then
@@ -757,6 +773,7 @@ function HudController.start()
 	Remotes.get("LevelUp").OnClientEvent:Connect(showLevelUp)
 	Remotes.get("GearNotice").OnClientEvent:Connect(onGearNotice)
 	Remotes.get("TowerUnlocked").OnClientEvent:Connect(onTowerUnlocked)
+	Remotes.get("SecretNotice").OnClientEvent:Connect(onSecretNotice)
 	localPlayer:GetAttributeChangedSignal(Keys.RunAttr.FloorNumber):Connect(onFloorChanged)
 	task.spawn(onFloorChanged)
 	localPlayer:GetAttributeChangedSignal(Keys.RunAttr.GameOvers):Connect(onGameOver)

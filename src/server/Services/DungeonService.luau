@@ -35,6 +35,7 @@ local LifeService = require(script.Parent.LifeService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local PuzzleService = require(script.Parent.PuzzleService)
 local GrutaService = require(script.Parent.GrutaService)
+local SecretService = require(script.Parent.SecretService)
 local BossService = require(script.Parent.BossService)
 local ToolService = require(script.Parent.ToolService)
 
@@ -93,6 +94,8 @@ local DungeonService = {}
 
 local seedRng = Random.new() -- só sorteia a seed de cada andar novo
 local forcedEnvironment: Caverns.EnvironmentId? = nil -- teste (DevService): ambiente do próximo andar novo
+-- teste (DevService): o próximo andar novo em caverna tem segredo, com esta boca ("" = a do sorteio)
+local forcedSecret: string? = nil
 local floors: { [RunRegistry.Run]: FloorState } = {}
 local timings: { [RunRegistry.Run]: Timing } = {}
 
@@ -253,6 +256,7 @@ local function buildLabyrinth(
 	local contentRng = Random.new(floorSeed + 1)
 	local mobCount = spawnMobs(tower, built, layout, floorNumber, contentRng, isBossFloor)
 	GrutaService.clear(run)
+	SecretService.clear(run)
 	local arena = built.arena
 	if isBossFloor and arena then
 		PuzzleService.clear(run)
@@ -330,7 +334,7 @@ local function buildCavern(
 		built = CavernBuilder.buildBossFloor(floorNumber, run.origin, run.folder)
 		summary = "Antecâmara + arena"
 	else
-		local plan = CavernGenerator.generate(floorSeed, floorNumber)
+		local plan = CavernGenerator.generate(floorSeed, floorNumber, forcedSecret ~= nil)
 		local ok, problems = CavernGenerator.validate(plan)
 		if not ok then
 			warn(`[Andar] seed {floorSeed} violou regras: {table.concat(problems, "; ")}`)
@@ -340,6 +344,20 @@ local function buildCavern(
 	end
 	-- rocha de Terrain (paredes irregulares, teto em cúpula) no ambiente do andar, e a decoração dele
 	local env = Caverns.environments[environment]
+	-- segredo: a boca oculta sai do ambiente (pela semente) antes do Terrain, que deixa a Vereda fechada ou aberta
+	local secret = built.secret
+	if secret then
+		local options = env.secretMouths
+		local kind: Caverns.SecretMouth = options[Random.new(floorSeed + 9):NextInteger(1, #options)]
+		local forced = forcedSecret
+		if forced and forced ~= "" then
+			kind = forced :: Caverns.SecretMouth
+		end
+		secret.kind = kind
+		secret.open = kind == "Raiz" or kind == "Cascata"
+		summary ..= `\n  Segredo: {kind} (gruta {secret.anchor.index} -> {secret.gruta.index})`
+	end
+	forcedSecret = nil
 	local terrain: CavernTerrain.Handle? = nil
 	summary ..= `\n  Ambiente: {env.name}`
 	if Caverns.terrain.enabled then
@@ -376,11 +394,13 @@ local function buildCavern(
 	local arena = built.arena
 	if isBossFloor and arena then
 		GrutaService.clear(run)
+		SecretService.clear(run)
 		PuzzleService.clear(run)
 		spawnBoss(run, tower, arena, built.folder, built.arenaPlatforms)
 	else
 		BossService.clear(run)
 		GrutaService.setup(run, built, floorNumber, floorSeed, tower)
+		SecretService.setup(run, built, terrain, floorNumber, floorSeed)
 	end
 	return floor, summary
 end
@@ -441,6 +461,7 @@ startFloorNow = function(run: RunRegistry.Run, floorNumber: number, seed: number
 	-- nada do andar velho roda enquanto o novo é montado (o chefão, as grutas e as placas dele já sumiram)
 	BossService.clear(run)
 	GrutaService.clear(run)
+	SecretService.clear(run)
 	PuzzleService.clear(run)
 	-- recomeço do mesmo andar (mesma seed): o mesmo ambiente; andar novo: outro, se der
 	local previousEnvironment: Caverns.EnvironmentId? = if previous then previous.environment else nil
@@ -471,6 +492,7 @@ startFloorNow = function(run: RunRegistry.Run, floorNumber: number, seed: number
 		destroyFloor(floor)
 		BossService.clear(run)
 		GrutaService.clear(run)
+		SecretService.clear(run, true)
 		PuzzleService.clear(run)
 		return
 	end
@@ -503,6 +525,12 @@ end
 function DungeonService.debugForceEnvironment(environment: Caverns.EnvironmentId)
 	assert(Caverns.environments[environment], `ambiente desconhecido: {environment}`)
 	forcedEnvironment = environment
+end
+
+-- Teste (DevService, só no Studio): o próximo andar NOVO em caverna tem segredo (se couber), com a boca `kind`
+-- ("Rachada", "Raiz", "Cristal", "Cascata"; nil = a do sorteio do ambiente).
+function DungeonService.debugForceSecret(kind: string?)
+	forcedSecret = kind or ""
 end
 
 -- Ponto de nascimento na entrada do andar atual da run para este jogador. nil = a run ainda não tem andar.
@@ -542,6 +570,7 @@ function DungeonService.clear(run: RunRegistry.Run)
 	BossService.clear(run)
 	PuzzleService.clear(run)
 	GrutaService.clear(run)
+	SecretService.clear(run, true)
 	RunRegistry.setState(run, Keys.RunAttr.IsBossFloor, false)
 	RunRegistry.setState(run, Keys.RunAttr.FloorNumber, nil)
 	RunRegistry.setState(run, Keys.RunAttr.CaveEnvironment, nil)

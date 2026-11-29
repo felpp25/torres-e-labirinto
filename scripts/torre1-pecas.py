@@ -12,6 +12,10 @@ Peças (coordenadas locais, 1 unidade = 1 stud, Y para cima, base no chão em y 
 - PonteMadeira / PonteMetal: a Ponte dos Poceiros ao longo de X (44 de comprimento, 11 de largura; o tabuleiro tem o
   topo em y = 0): tábuas e vigas de madeira; postes e corrimãos de metal de Áuren.
 - Raiz_1..3: raízes penduradas (Musgo-Lume): nascem em y = 0 e descem.
+- Tabua / TabuaEscrita: Tábua dos Poceiros (segredo da Gruta Esquecida): laje de pedra lascada em pé numa base, com a
+  escrita (traços planos de runas) na face da frente (-z).
+- BauCorpo / BauTampa / BauMetalCorpo / BauMetalTampa: Baú do Poceiro (madeira e metal de Áuren; frente = -z). A
+  tampa gira na dobradiça de trás, em (0, BAU_ALTURA, +BAU_FUNDO/2).
 
 Uso (na raiz do projeto):  python scripts/torre1-pecas.py
 """
@@ -49,12 +53,16 @@ OUT_JSON = os.path.join(OUT_DIR, "PecasTorre1.json")
 P.BUDGET.update({
     "PortalBase": 3000, "PortalRunas": 3000, "Placa": 600, "PlacaRuna": 400,
     "PonteMadeira": 8000, "PonteMetal": 4000, "Raiz": 800,
+    "Tabua": 1500, "TabuaEscrita": 3000, "BauCorpo": 2000, "BauTampa": 800, "BauMetalCorpo": 1200,
+    "BauMetalTampa": 800,
 })
 
 PORTAL_TOP = 1.2
 PLATE_TOP = 0.5
 BRIDGE_LENGTH = 44.0
 BRIDGE_WIDTH = 11.0
+TABUA_FRENTE = -0.46  # plano da escrita (um fio à frente da face da laje)
+BAU_LARGURA, BAU_FUNDO, BAU_ALTURA, BAU_TAMPA = 4.4, 2.8, 2.2, 0.9
 
 
 # ------------------------------------------------------------------ pedra redonda em degraus
@@ -251,6 +259,87 @@ def raiz(seed: int) -> list[Tri]:
     return tris
 
 
+# ------------------------------------------------------------------ Tábua dos Poceiros
+def tabua() -> list[Tri]:
+    rng = random.Random(6501)
+    tris = P.block(rng, (0.0, 0.3, 0.1), (4.6, 0.6, 1.8), seg=(3, 1, 2), noise=0.06, chamfer=0.14, chips=2,
+                   chip_depth=0.2)
+    tris += P.block(rng, (0.0, 2.8, 0.0), (3.6, 4.4, 0.7), seg=(3, 4, 1), noise=0.05, chamfer=0.12, chips=4,
+                    chip_depth=0.3, flat_bottom=True)
+    return tris
+
+
+def tabua_escrita() -> list[Tri]:
+    """Linhas de runas pequenas, deitadas no plano XZ e levadas para a face da frente: (x, 0, z) -> (x, z, frente)."""
+    rng = random.Random(6502)
+    flat: list[Tri] = []
+    rows = [4.45, 3.85, 3.25, 2.65, 2.05, 1.45]
+    for r, y in enumerate(rows):
+        count = 5 if r < len(rows) - 1 else 3  # a última linha é mais curta
+        for c in range(count):
+            x = -1.3 + c * 0.65 + rng.uniform(-0.05, 0.05)
+            flat += glyph(rng, (x, y), rng.uniform(-0.08, 0.08), 0.42, 0.06)
+    out: list[Tri] = []
+    for tri in flat:
+        # giro próprio (det +1): x fica, z vira a altura e a "normal para cima" vira -z (a frente)
+        out.append(tuple((v[0], v[2], TABUA_FRENTE - v[1]) for v in tri))  # type: ignore[misc]
+    return out
+
+
+# ------------------------------------------------------------------ Baú do Poceiro
+def bau_corpo() -> list[Tri]:
+    rng = random.Random(6601)
+    tris: list[Tri] = []
+    boards = 3
+    h = BAU_ALTURA / boards
+    for i in range(boards):  # tábuas deitadas, cada uma um pouco desalinhada
+        tris += P.block(rng, (rng.uniform(-0.04, 0.04), h * (i + 0.5), rng.uniform(-0.03, 0.03)),
+                        (BAU_LARGURA - 0.1 * (i % 2), h - 0.06, BAU_FUNDO - 0.08 * ((i + 1) % 2)), seg=(3, 1, 2),
+                        noise=0.03, chamfer=0.06, chips=1, chip_depth=0.08)
+    return tris
+
+
+def bau_tampa() -> list[Tri]:
+    rng = random.Random(6602)
+    tris: list[Tri] = []
+    y0 = BAU_ALTURA
+    for i, (dy, hh, inset) in enumerate(((0.0, 0.45, 0.0), (0.45, 0.45, 0.25))):
+        tris += P.block(rng, (0.0, y0 + dy + hh / 2, 0.0), (BAU_LARGURA + 0.1 - inset, hh - 0.04,
+                                                           BAU_FUNDO + 0.1 - inset), seg=(3, 1, 2), noise=0.03,
+                        chamfer=0.08, chips=1, chip_depth=0.08)
+    return tris
+
+
+def bau_metal_corpo() -> list[Tri]:
+    rng = random.Random(6603)
+    tris: list[Tri] = []
+    hw, hd = BAU_LARGURA / 2, BAU_FUNDO / 2
+    for x in (-1.45, 1.45):  # duas cintas: frente e trás
+        for z in (-hd - 0.04, hd + 0.04):
+            tris += P.block(rng, (x, BAU_ALTURA / 2, z), (0.36, BAU_ALTURA, 0.1), seg=(1, 2, 1), noise=0.01,
+                            chamfer=0.02, chips=0)
+    for sx in (-1, 1):  # cantoneiras
+        for sz in (-1, 1):
+            tris += P.block(rng, (sx * (hw - 0.12), BAU_ALTURA / 2, sz * (hd - 0.12)), (0.36, BAU_ALTURA + 0.04, 0.36),
+                            seg=(1, 2, 1), noise=0.01, chamfer=0.03, chips=0)
+    tris += P.block(rng, (0.0, BAU_ALTURA - 0.45, -hd - 0.08), (0.7, 0.8, 0.14), seg=(1, 1, 1), noise=0.01,
+                    chamfer=0.03, chips=0)  # fechadura
+    return tris
+
+
+def bau_metal_tampa() -> list[Tri]:
+    rng = random.Random(6604)
+    tris: list[Tri] = []
+    hd = BAU_FUNDO / 2
+    for x in (-1.45, 1.45):  # as cintas passam por cima da tampa
+        tris += P.block(rng, (x, BAU_ALTURA + BAU_TAMPA + 0.03, 0.0), (0.36, 0.1, BAU_FUNDO + 0.16), seg=(1, 1, 2),
+                        noise=0.01, chamfer=0.02, chips=0, flat_bottom=False)
+        for z in (-hd - 0.09, hd + 0.09):
+            tris += P.block(rng, (x, BAU_ALTURA + BAU_TAMPA / 2, z), (0.36, BAU_TAMPA, 0.1), seg=(1, 1, 1),
+                            noise=0.01, chamfer=0.02, chips=0)
+    return tris
+
+
 def pieces() -> list[dict]:
     items = [
         {"name": "PortalBase_1", "tris": tiers_disc(random.Random(6001), [(0.0, 0.6, 14.0), (0.6, PORTAL_TOP, 12.2)],
@@ -263,6 +352,14 @@ def pieces() -> list[dict]:
     ]
     for i in range(1, 4):
         items.append({"name": f"Raiz_{i}", "tris": raiz(6400 + i), "uv": "planar"})
+    items += [
+        {"name": "Tabua_1", "tris": tabua(), "uv": "planar"},
+        {"name": "TabuaEscrita_1", "tris": tabua_escrita(), "uv": "planar", "open": True},
+        {"name": "BauCorpo_1", "tris": bau_corpo(), "uv": "planar"},
+        {"name": "BauTampa_1", "tris": bau_tampa(), "uv": "planar"},
+        {"name": "BauMetalCorpo_1", "tris": bau_metal_corpo(), "uv": "planar"},
+        {"name": "BauMetalTampa_1", "tris": bau_metal_tampa(), "uv": "planar"},
+    ]
     return items
 
 

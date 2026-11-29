@@ -173,16 +173,45 @@ local function enemiesFromParts(parts: { BasePart }): { Model }
 	return found
 end
 
--- Inimigos vivos dentro da caixa à frente do personagem (na direção `direction`).
-local function queryEnemies(root: BasePart, direction: Vector3, range: number, width: number): { Model }
+-- Peças que os golpes acertam sem serem inimigos (Keys.Tags.Breakable: a boca oculta de um segredo). Quem trata é o
+-- SecretService (setBreakableHandler); aqui só se acha a peça na área do golpe, uma vez por peça por golpe.
+local breakableHandler: (player: Player, part: BasePart) -> () = function(_: Player, _: BasePart) end
+
+local function notifyBreakables(player: Player, parts: { BasePart })
+	for _, part in parts do
+		task.spawn(breakableHandler, player, part)
+	end
+end
+
+local function breakableParams(): OverlapParams?
+	local tagged = CollectionService:GetTagged(Keys.Tags.Breakable)
+	if #tagged == 0 then
+		return nil
+	end
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = tagged
+	return params
+end
+
+-- Inimigos vivos dentro da caixa à frente do personagem (na direção `direction`). Também avisa as peças quebráveis.
+local function queryEnemies(player: Player, root: BasePart, direction: Vector3, range: number, width: number): { Model }
 	local origin = root.Position
 	local boxCFrame = CFrame.lookAt(origin, origin + direction) * CFrame.new(0, 0, -range / 2)
 	local size = Vector3.new(width, Combat.hitboxHeight, range)
+	local breakables = breakableParams()
+	if breakables then
+		notifyBreakables(player, workspace:GetPartBoundsInBox(boxCFrame, size, breakables))
+	end
 	return enemiesFromParts(workspace:GetPartBoundsInBox(boxCFrame, size, enemyOverlapParams()))
 end
 
--- Inimigos vivos num círculo (esfera) em volta de `origin`.
-local function queryEnemiesInRadius(origin: Vector3, radius: number): { Model }
+-- Inimigos vivos num círculo (esfera) em volta de `origin`. Também avisa as peças quebráveis.
+local function queryEnemiesInRadius(player: Player, origin: Vector3, radius: number): { Model }
+	local breakables = breakableParams()
+	if breakables then
+		notifyBreakables(player, workspace:GetPartBoundsInRadius(origin, radius, breakables))
+	end
 	return enemiesFromParts(workspace:GetPartBoundsInRadius(origin, radius, enemyOverlapParams()))
 end
 
@@ -351,7 +380,7 @@ end
 -- Golpe em círculo (ex.: Chute Giratório): acerta todos em volta e empurra cada um para longe do personagem.
 local function strikeCircle(player: Player, root: BasePart, def: Types.StrikeAbilityDef)
 	local origin = root.Position
-	for _, enemy in queryEnemiesInRadius(origin, def.range + Combat.rangeTolerance) do
+	for _, enemy in queryEnemiesInRadius(player, origin, def.range + Combat.rangeTolerance) do
 		local primary = enemy.PrimaryPart
 		local offset = if primary then (primary.Position - origin) * Vector3.new(1, 0, 1) else Vector3.zero
 		local direction = if offset.Magnitude > 1e-3 then offset.Unit else root.CFrame.LookVector
@@ -382,7 +411,7 @@ local function runBarrage(player: Player, state: CombatState, root: BasePart, de
 			local isLast = i == def.hits
 			local damage = if isLast then def.finalDamage else def.baseDamage
 			local knockback = if isLast then def.finalKnockback else 0
-			for _, enemy in queryEnemies(root, direction, range, def.width) do
+			for _, enemy in queryEnemies(player, root, direction, range, def.width) do
 				damageEnemy(player, enemy, damage, def.damageType, direction, knockback, isLast, false)
 			end
 			task.wait(def.hitInterval)
@@ -412,7 +441,7 @@ local function onAttackRequest(player: Player)
 
 	local range = hit.range + Combat.rangeTolerance
 	local direction = aimDirection(root, range)
-	for _, enemy in queryEnemies(root, direction, range, hit.width) do
+	for _, enemy in queryEnemies(player, root, direction, range, hit.width) do
 		damageEnemy(player, enemy, hit.baseDamage, "Physical", direction, hit.knockback, hit.isFinisher, true)
 	end
 end
@@ -472,7 +501,7 @@ local function onAbilityRequest(player: Player, abilityId: unknown)
 		else
 			local range = def.range + Combat.rangeTolerance
 			local direction = aimDirection(root, range)
-			for _, enemy in queryEnemies(root, direction, range, def.width) do
+			for _, enemy in queryEnemies(player, root, direction, range, def.width) do
 				damageEnemy(player, enemy, def.baseDamage, def.damageType, direction, def.knockback, true, true)
 			end
 		end
@@ -639,6 +668,11 @@ function CombatService.environmentDamage(player: Player, damage: number): boolea
 	}
 	Remotes.get("CombatFeedback"):FireAllClients(payload)
 	return true
+end
+
+-- Quem trata os golpes nas peças quebráveis (SecretService). Um só.
+function CombatService.setBreakableHandler(handler: (player: Player, part: BasePart) -> ())
+	breakableHandler = handler
 end
 
 function CombatService.init()

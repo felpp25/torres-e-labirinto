@@ -16,6 +16,7 @@
 --   chaptersSeen   capítulos já ouvidos (o Observador mostra "!" nos liberados e não vistos)
 --   missions       progresso das missões da conta: { ["CrystalPath"] = { step, count, done } } (id texto)
 --   tools          ferramentas COMPRADAS na conta (compra única, vitalícia): lista de ids, ex.: { "Compass" }
+--   tablets        Tábuas dos Poceiros ACHADAS na conta (segredos da Torre 1; Story/Tablets): ids, ex.: { 1, 2 }
 --   session       trava de sessão (qual servidor está com os dados e desde quando); nil = livre
 -- Decisões do designer: vários personagens por conta; Gold GLOBAL da conta (trocar de personagem no lobby para
 -- atender o grupo sem recomeçar a economia); run em andamento NÃO é salva.
@@ -46,6 +47,8 @@
 --      Capítulos de 1 a 99 e missões de id desconhecido são mantidos (um capítulo ou missão nova não exige versão).
 --   9  Ferramentas da conta (tools; a primeira é a Bússola). Migração: nenhuma. Ids de texto curtos que este
 --      servidor ainda não conhece são mantidos (uma ferramenta nova na loja não exige versão nova).
+--  10  Tábuas dos Poceiros achadas (tablets). Migração: nenhuma. Ids de 1 a 99 são mantidos mesmo que este servidor
+--      não conheça a Tábua (uma Tábua nova não exige versão nova).
 --
 -- REGRA: todo campo NOVO salvo (mesmo opcional, ex.: a gema da peça) e todo VALOR novo num campo
 -- que o reconcile valida (ex.: raridade "Epic", classe ou slot novos) aumenta VERSION. O servidor que encontra dados
@@ -102,6 +105,7 @@ export type Profile = {
 	chaptersSeen: { number }, -- capítulos já ouvidos (sempre um subconjunto de `chapters`)
 	missions: { [string]: MissionProgress }, -- id da missão -> progresso
 	tools: { string }, -- ferramentas compradas (ids, sem repetir, na ordem da compra)
+	tablets: { number }, -- Tábuas dos Poceiros achadas (ids em ordem crescente, sem repetir)
 	session: Session?,
 }
 
@@ -130,7 +134,7 @@ export type FuseOutcome = "Fused" | "CannotFuse" | "NotEnough" | "ChestFull" | "
 
 local PlayerSchema = {}
 
-PlayerSchema.VERSION = 9
+PlayerSchema.VERSION = 10
 
 local WEAPON_SLOT: Types.EquipSlot = "Weapon"
 local MAX_TOWER_ID = 99 -- ids de torre aceitos no save (mesmo os que este servidor ainda não conhece)
@@ -138,6 +142,7 @@ local MAX_CHAPTER_ID = 99 -- idem, capítulos das Crônicas
 local MAX_MISSION_ID_LENGTH = 32
 local MAX_TOOL_ID_LENGTH = 32
 local MAX_TOOLS = 50
+local MAX_TABLET_ID = 99 -- ids de Tábua aceitos no save (mesmo os que este servidor ainda não conhece)
 local MAX_MISSION_STEP = 1000
 local MAX_DEF_ID_LENGTH = 64 -- defId salvo maior que isto é lixo (os ids do catálogo são curtos)
 
@@ -169,6 +174,7 @@ local function baseProfile(): Profile
 		chaptersSeen = {},
 		missions = {},
 		tools = {},
+		tablets = {},
 		session = nil,
 	}
 end
@@ -224,6 +230,29 @@ function PlayerSchema.removeTool(profile: Profile, toolId: string): boolean
 		return false
 	end
 	table.remove(profile.tools, index)
+	return true
+end
+
+-- A conta já achou esta Tábua dos Poceiros?
+function PlayerSchema.hasTablet(profile: Profile, tabletId: number): boolean
+	return table.find(profile.tablets, tabletId) ~= nil
+end
+
+-- Guarda a Tábua achada. Devolve false se a conta já tinha (ou o id é inválido).
+function PlayerSchema.addTablet(profile: Profile, tabletId: number): boolean
+	if tabletId < 1 or tabletId > MAX_TABLET_ID or tabletId % 1 ~= 0 then
+		return false
+	end
+	return insertSorted(profile.tablets, tabletId)
+end
+
+-- SÓ TESTES: esquece a Tábua. Devolve false se a conta não tinha.
+function PlayerSchema.removeTablet(profile: Profile, tabletId: number): boolean
+	local index = table.find(profile.tablets, tabletId)
+	if not index then
+		return false
+	end
+	table.remove(profile.tablets, index)
 	return true
 end
 
@@ -876,6 +905,9 @@ function PlayerSchema.reconcile(raw: unknown): Profile
 			end
 		end
 	end
+
+	-- Tábuas dos Poceiros (v10+). Ids inteiros de 1 a 99; na migração da v9 (sem o campo), nenhuma.
+	profile.tablets = readIds(data.tablets, MAX_TABLET_ID)
 
 	local session = data.session
 	if typeof(session) == "table" then
