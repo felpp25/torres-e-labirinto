@@ -32,6 +32,7 @@
 --   segredo, com essa boca; use antes do GoToFloor), "Secret"(player) (JSON: onde fica e como abre),
 --   "OpenSecret"(player) (abre a boca na hora), "SetTablets"(player, {1, 2}) (as Tábuas da conta, sem salvar),
 --   Perigos: "Hazards"(player) (JSON: perigos e canais do andar), "FireHazard"(player) (dispara agora o mais perto),
+--   Troféus: "SetTrophy"(player, "Picareta", true/false) (sem salvar; a vitória real deixa a Picareta na arena),
 --   (sai e volta à run: devolve se ficou com direito ao boss), "BossEligible"(player)
 --   Runs (várias por servidor): "Runs"() (JSON: runs ativas, andar, vidas, participantes e esperas nos portais) e
 --   "SetAllFriends"(true/false) (todos contam como amigos: os jogadores de teste do Studio não são amigos).
@@ -79,6 +80,7 @@ local StoryService = require(script.Parent.StoryService)
 local MissionService = require(script.Parent.MissionService)
 local SecretService = require(script.Parent.SecretService)
 local HazardService = require(script.Parent.HazardService)
+local TrophyService = require(script.Parent.TrophyService)
 local RunRegistry = require(script.Parent.Parent.Runs.RunRegistry)
 local Remotes = require(game:GetService("ReplicatedStorage").Shared.Remotes)
 
@@ -115,6 +117,7 @@ local function restoreInPlace(player: Player, saved: PlayerSchema.Profile): bool
 	profile.missions = copy.missions
 	profile.tools = copy.tools
 	profile.tablets = copy.tablets
+	profile.trophies = copy.trophies
 	-- O contador nunca volta: os ids dados durante o teste não são reutilizados depois.
 	profile.nextGearId = math.max(profile.nextGearId, copy.nextGearId)
 	for index, savedCharacter in copy.characters do
@@ -132,6 +135,7 @@ local function restoreInPlace(player: Player, saved: PlayerSchema.Profile): bool
 	TowerService.publish(player)
 	ToolService.publish(player)
 	SecretService.publish(player)
+	TrophyService.publish(player)
 	StoryService.publish(player)
 	MissionService.publish(player)
 	return true
@@ -390,6 +394,10 @@ local COMMANDS: { [string]: Command } = {
 	OpenSecret = function(player: Player): boolean
 		local run = RunRegistry.runOf(player)
 		return run ~= nil and SecretService.debugOpen(run)
+	end,
+
+	SetTrophy = function(player: Player, trophyId: string, owned: boolean): boolean
+		return TrophyService.debugSet(player, trophyId, owned == true)
 	end,
 
 	Hazards = function(player: Player): string

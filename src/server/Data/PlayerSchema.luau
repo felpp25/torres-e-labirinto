@@ -17,6 +17,7 @@
 --   missions       progresso das missões da conta: { ["CrystalPath"] = { step, count, done } } (id texto)
 --   tools          ferramentas COMPRADAS na conta (compra única, vitalícia): lista de ids, ex.: { "Compass" }
 --   tablets        Tábuas dos Poceiros ACHADAS na conta (segredos da Torre 1; Story/Tablets): ids, ex.: { 1, 2 }
+--   trophies       troféus da conta (ex.: a Picareta do Último Poço, do Fornax): ids texto, ex.: { "Picareta" }
 --   session       trava de sessão (qual servidor está com os dados e desde quando); nil = livre
 -- Decisões do designer: vários personagens por conta; Gold GLOBAL da conta (trocar de personagem no lobby para
 -- atender o grupo sem recomeçar a economia); run em andamento NÃO é salva.
@@ -49,6 +50,8 @@
 --      servidor ainda não conhece são mantidos (uma ferramenta nova na loja não exige versão nova).
 --  10  Tábuas dos Poceiros achadas (tablets). Migração: nenhuma. Ids de 1 a 99 são mantidos mesmo que este servidor
 --      não conheça a Tábua (uma Tábua nova não exige versão nova).
+--  11  Troféus da conta (trophies; o primeiro é a Picareta do Último Poço). Migração: nenhum. Ids de texto curtos que
+--      este servidor ainda não conhece são mantidos (um troféu novo não exige versão nova).
 --
 -- REGRA: todo campo NOVO salvo (mesmo opcional, ex.: a gema da peça) e todo VALOR novo num campo
 -- que o reconcile valida (ex.: raridade "Epic", classe ou slot novos) aumenta VERSION. O servidor que encontra dados
@@ -106,6 +109,7 @@ export type Profile = {
 	missions: { [string]: MissionProgress }, -- id da missão -> progresso
 	tools: { string }, -- ferramentas compradas (ids, sem repetir, na ordem da compra)
 	tablets: { number }, -- Tábuas dos Poceiros achadas (ids em ordem crescente, sem repetir)
+	trophies: { string }, -- troféus (ids, sem repetir, na ordem em que foram ganhos)
 	session: Session?,
 }
 
@@ -134,7 +138,7 @@ export type FuseOutcome = "Fused" | "CannotFuse" | "NotEnough" | "ChestFull" | "
 
 local PlayerSchema = {}
 
-PlayerSchema.VERSION = 10
+PlayerSchema.VERSION = 11
 
 local WEAPON_SLOT: Types.EquipSlot = "Weapon"
 local MAX_TOWER_ID = 99 -- ids de torre aceitos no save (mesmo os que este servidor ainda não conhece)
@@ -143,6 +147,8 @@ local MAX_MISSION_ID_LENGTH = 32
 local MAX_TOOL_ID_LENGTH = 32
 local MAX_TOOLS = 50
 local MAX_TABLET_ID = 99 -- ids de Tábua aceitos no save (mesmo os que este servidor ainda não conhece)
+local MAX_TROPHY_ID_LENGTH = 32
+local MAX_TROPHIES = 50
 local MAX_MISSION_STEP = 1000
 local MAX_DEF_ID_LENGTH = 64 -- defId salvo maior que isto é lixo (os ids do catálogo são curtos)
 
@@ -175,6 +181,7 @@ local function baseProfile(): Profile
 		missions = {},
 		tools = {},
 		tablets = {},
+		trophies = {},
 		session = nil,
 	}
 end
@@ -230,6 +237,30 @@ function PlayerSchema.removeTool(profile: Profile, toolId: string): boolean
 		return false
 	end
 	table.remove(profile.tools, index)
+	return true
+end
+
+-- A conta tem este troféu?
+function PlayerSchema.hasTrophy(profile: Profile, trophyId: string): boolean
+	return table.find(profile.trophies, trophyId) ~= nil
+end
+
+-- Guarda o troféu. Devolve false se a conta já tinha (ou o id é inválido).
+function PlayerSchema.addTrophy(profile: Profile, trophyId: string): boolean
+	if #trophyId == 0 or #trophyId > MAX_TROPHY_ID_LENGTH or table.find(profile.trophies, trophyId) then
+		return false
+	end
+	table.insert(profile.trophies, trophyId)
+	return true
+end
+
+-- SÓ TESTES: tira o troféu. Devolve false se a conta não tinha.
+function PlayerSchema.removeTrophy(profile: Profile, trophyId: string): boolean
+	local index = table.find(profile.trophies, trophyId)
+	if not index then
+		return false
+	end
+	table.remove(profile.trophies, index)
 	return true
 end
 
@@ -908,6 +939,17 @@ function PlayerSchema.reconcile(raw: unknown): Profile
 
 	-- Tábuas dos Poceiros (v10+). Ids inteiros de 1 a 99; na migração da v9 (sem o campo), nenhuma.
 	profile.tablets = readIds(data.tablets, MAX_TABLET_ID)
+
+	-- Troféus (v11+). Ids de texto curtos, sem repetir; na migração da v10 (sem o campo), nenhum.
+	if typeof(data.trophies) == "table" then
+		local rawTrophies = data.trophies :: { unknown }
+		for i = 1, math.min(#rawTrophies, MAX_TROPHIES) do
+			local id = rawTrophies[i]
+			if typeof(id) == "string" then
+				PlayerSchema.addTrophy(profile, id)
+			end
+		end
+	end
 
 	local session = data.session
 	if typeof(session) == "table" then

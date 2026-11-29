@@ -51,6 +51,9 @@ type Maps = {
 	emissive: string,
 	emissiveStrength: number,
 	emissiveTint: Color3,
+	-- fúria (fase 3): a mesma textura com a lava em roxo (scripts/fornax-furia.py). Vira uma SurfaceAppearance guardada
+	-- em <modelo>.Variantes.Furia_<peça> (o BossService troca na fase de fúria; o dress só copia BaseParts)
+	furyColor: string?,
 }
 type Spec = { bossId: string, asset: number, yaw: number, pieces: { [string]: Piece }, maps: Maps? }
 
@@ -72,6 +75,7 @@ local SPECS: { Spec } = {
 		},
 		maps = {
 			color = "rbxassetid://119929079227158",
+			furyColor = "rbxassetid://98062233644728", -- Decal 118811432522566
 			normal = "rbxassetid://78378931866883",
 			roughness = "rbxassetid://106040741603606",
 			metalness = "rbxassetid://118398041449776",
@@ -341,6 +345,15 @@ for _, spec in SPECS do
 			look.EmissiveStrength = maps.emissiveStrength
 			look.EmissiveTint = maps.emissiveTint
 			look.Parent = part
+			if maps.furyColor then
+				local variants = model:FindFirstChild("Variantes") or Instance.new("Folder")
+				variants.Name = "Variantes"
+				variants.Parent = model
+				local fury = look:Clone()
+				fury.Name = `Furia_{name}`
+				fury.ColorMap = maps.furyColor
+				fury.Parent = variants
+			end
 		end
 		part:SetAttribute("Pai", piece.parent)
 		part:SetAttribute("Junta", (turn * CFrame.new(piece.joint)).Position)

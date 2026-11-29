@@ -43,8 +43,10 @@
 --   TowerUnlocked   servidor -> 1 cliente (TowerUnlockedPayload)   sua conta liberou uma torre (fim da missão)
 --   NpcDialogue     servidor -> 1 cliente (NpcDialoguePayload)     você falou com um NPC do lobby: mostrar a conversa
 --                                                                  (o servidor já contou o progresso da missão)
---   SecretNotice    servidor -> 1 cliente (SecretNoticePayload)    segredo da caverna: a Vereda abriu, você achou uma
---                                                                  Tábua (mostrar o texto) ou abriu o Baú do Poceiro
+--   SecretNotice    servidor -> 1 cliente (SecretNoticePayload)    achados: a Vereda abriu, você achou uma Tábua (mostrar
+--                                                                  o texto), abriu o Baú do Poceiro ou pegou um troféu
+--   Narration       servidor -> clientes (NarrationPayload)        legenda de um NPC sem abrir a conversa (ex.: o
+--                                                                  Observador quando o Fornax cai)
 -- O equipamento em si (peças da conta, slots, gemas e Removedores do baú) chega pelo Attribute "GearData" do Player
 -- (Shared/GearSnapshot).
 
@@ -86,6 +88,7 @@ export type RemoteName =
 	| "TowerUnlocked"
 	| "NpcDialogue"
 	| "SecretNotice"
+	| "Narration"
 
 export type CombatFeedbackPayload = {
 	target: Model, -- quem foi atingido (inimigo ou personagem de jogador)
@@ -142,6 +145,7 @@ local REMOTE_NAMES: { RemoteName } = {
 	"TowerUnlocked",
 	"NpcDialogue",
 	"SecretNotice",
+	"Narration",
 }
 
 -- Conversa com um NPC (os textos ficam em Shared/Story; o cliente só mostra). Um destes: `dialogue`, `chapter` ou
@@ -156,13 +160,18 @@ export type NpcDialoguePayload = {
 
 -- Segredo da caverna (SecretService). "Opened": a boca oculta abriu (o grupo todo recebe). "Tablet": você achou a
 -- Tábua `tablet` (Story/Tablets; `found` = quantas a conta tem). "Chest": você abriu o Baú do Poceiro (`gold`; a peça,
--- se veio, chega pelo GearNotice). "Taken": você já abriu este baú (ou já tem todas as Tábuas).
+-- se veio, chega pelo GearNotice). "Taken": você já abriu este baú (ou já tem todas as Tábuas). "Trophy": você pegou
+-- o troféu `trophy` (Balance/Trophies).
 export type SecretNoticePayload = {
-	kind: "Opened" | "Tablet" | "Chest" | "Taken",
+	kind: "Opened" | "Tablet" | "Chest" | "Taken" | "Trophy",
 	tablet: number?,
 	found: number?,
 	gold: number?,
+	trophy: string?,
 }
+
+-- Legenda (Story/Dialogues: o NPC e as falas, mostradas em sequência embaixo da tela)
+export type NarrationPayload = { dialogue: string }
 
 export type TowerUnlockedPayload = {
 	towerId: number,

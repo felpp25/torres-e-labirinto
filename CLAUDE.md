@@ -197,6 +197,11 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     cliente escala a subida e descida das poses). Fases, ultimate, janela exposta e sono são dados do BossDef
     (`phases`, `ultimate`, `exposed`, `sleeps`, `comboFromPhase`); Attributes do modelo: `Dormindo`, `Exposto`,
     `Fase`, `DanoRecebido` (o CombatService multiplica o dano por ele). Plataformas da arena: `built.arenaPlatforms`.
+    Fúria (fase 3): o BossService troca a SurfaceAppearance de cada peça pela variante
+    `ChefoesModelos.<id>.Variantes.Furia_<peça>` (`furyColor` no `scripts/chefoes-modelos.luau`). Vitória: o
+    `TrophyService` (Balance/Trophies) solta a Picareta onde ele caiu (8 s para pegar; teste com o personagem já perto,
+    na MESMA chamada que mata o chefão) e manda a legenda (Remote `Narration`, Story/Dialogues `Narration_...`).
+    `"SetTrophy"(player, "Picareta", true)` mostra a Picareta no pedestal do lobby (na frente do Marco dos Recordes).
     Testar a luta: baixar `boss.Humanoid.Health` para 64% / 30% dispara as ultimates (cada uma ~16 s até a fase
     seguinte); deixe o personagem numa plataforma e cure num laço (`_G`), senão ele morre entre as chamadas e o andar
     recomeça (gasta vidas).
@@ -346,6 +351,8 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     `PlayerData_Studio` já está em v9 (28/11): commits anteriores (v8) recusam carregar.
   - Formato **v10**: Tábuas dos Poceiros achadas (`tablets`, ids 1 a 99). O `PlayerData_Studio` já está em v10 (28/11):
     commits anteriores (v9) recusam carregar.
+  - Formato **v11**: troféus da conta (`trophies`, ids texto, ex.: `["Picareta"]`; ids desconhecidos ficam). O
+    `PlayerData_Studio` já está em v11 (29/11): commits anteriores (v10) recusam carregar.
   - **Todo campo novo salvo aumenta `PlayerSchema.VERSION`** (mesmo opcional), e também todo valor novo num campo
     validado (ex.: raridade "Epic"). O servidor que acha dados de versão maior recusa carregar (joga "sem salvar")
     em vez de apagar o que não conhece.

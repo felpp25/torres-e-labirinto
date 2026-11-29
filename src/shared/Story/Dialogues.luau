@@ -1,6 +1,7 @@
 --!strict
 -- Falas dos NPCs fora das Crônicas (as do Observador estão em Story/Chronicles). As etapas da missão apontam para
--- estes ids (Balance/Missions); "Idle_<npc>_..." são as falas de quando o NPC não tem nada novo para o jogador.
+-- estes ids (Balance/Missions); "Idle_<npc>_..." são as falas de quando o NPC não tem nada novo para o jogador;
+-- "Narration_..." são falas mostradas como legenda, sem abrir a conversa (Remote Narration; ex.: o Fornax caindo).
 -- Falas da missão aprovadas pelo designer (GDD > Missão e história); até ~100 letras cada, para caber no celular.
 
 local Npcs = require(script.Parent.Npcs)
@@ -108,6 +109,16 @@ local DIALOGUES: { [string]: Dialogue } = {
 		npc = "Brokk",
 		lines = {
 			"Se não vai forjar nada, não atrapalhe a bigorna.",
+		},
+	},
+
+	-- ===== Legendas (sem conversa) =====
+	-- Guia de Designer, seção 6: quando o Fornax cai, a Picareta do Último Poço cai na arena e o Observador diz isto
+	-- (a resposta à Tábua 6: "Deixei minha picareta lá dentro. Um dia alguém vai achar outro jeito.")
+	Narration_FornaxDefeated = {
+		npc = "Observer",
+		lines = {
+			"Alguém achou outro jeito.",
 		},
 	},
 }

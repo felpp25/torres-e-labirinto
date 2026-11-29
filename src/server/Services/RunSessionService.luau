@@ -39,6 +39,7 @@ local LifeService = require(script.Parent.LifeService)
 local LobbyService = require(script.Parent.LobbyService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local TowerService = require(script.Parent.TowerService)
+local TrophyService = require(script.Parent.TrophyService)
 
 local HEART_COLOR = Color3.fromRGB(255, 60, 90)
 local HEART_SIZE = 2
@@ -371,6 +372,14 @@ local function onTowerCompleted(run: RunRegistry.Run, position: Vector3)
 	-- Antes do save: o item entra no save imediato abaixo. (Erros ficam dentro de safeLoot.)
 	local ok, err = pcall(function(): string?
 		grantBossLoot(run, position)
+		-- o troféu da torre cai onde o chefão caiu e o Observador fala (Balance/Trophies)
+		local eligible: { Player } = {}
+		for _, player in RunRegistry.members(run) do
+			if player.Parent and isBossEligible(run, player) then
+				table.insert(eligible, player)
+			end
+		end
+		TrophyService.onBossDefeated(run, run.towerId, position, eligible)
 		return nil
 	end)
 	if not ok then

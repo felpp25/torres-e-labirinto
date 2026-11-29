@@ -7,6 +7,7 @@
 -- das raízes):
 --   Portal: Base, Runas (no topo da base)  ·  Placa: Base, Runa  ·  Ponte: Madeira, Metal  ·  Raiz_n: Peca
 --   Tabua: Pedra, Escrita  ·  Bau: Corpo, Tampa, MetalCorpo, MetalTampa (a tampa gira na dobradiça de trás)
+--   Picareta: Cabo, Ferro (a ponta de baixo do cabo na origem; troféu do Fornax)
 --
 -- Malha nova: rode o .py, suba o GLB como nova versão do asset (PATCH /assets/v1/assets/{id}), copie os centros do
 -- json para CENTERS e rode este script. O importador gira a malha 180° em Y (ver lobby1-pedras).
@@ -36,6 +37,8 @@ local CENTERS: { [string]: Vector3 } = {
 	BauTampa_1 = Vector3.new(-0.02, 2.664, 0.001),
 	BauMetalCorpo_1 = Vector3.new(-0.008, 1.096, -0.02),
 	BauMetalTampa_1 = Vector3.new(-0.005, 2.69, -0.001),
+	PicaretaCabo_1 = Vector3.new(-0.002, 2.975, 0.023),
+	PicaretaFerro_1 = Vector3.new(-0.001, 5.475, 0.014),
 }
 
 -- modelo -> { nome da peça, malha, deslocamento em Y }
@@ -50,6 +53,7 @@ local MODELS: { [string]: { { any } } } = {
 		{ "MetalCorpo", "BauMetalCorpo_1", 0 },
 		{ "MetalTampa", "BauMetalTampa_1", 0 },
 	},
+	Picareta = { { "Cabo", "PicaretaCabo_1", 0 }, { "Ferro", "PicaretaFerro_1", 0 } },
 }
 for i = 1, 3 do
 	MODELS[`Raiz_{i}`] = { { "Peca", `Raiz_{i}`, 0 } }

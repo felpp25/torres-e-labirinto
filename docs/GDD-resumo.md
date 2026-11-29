@@ -177,10 +177,18 @@
     em 66% e 33% da vida sai a ultimate **Erupção do Último Poço** (3,5 s de rugido com o chão avermelhando e o aviso
     "Suba nas Plataformas dos Poceiros!"; depois 5 s de chão em magma, 20/s fixo em quem não está numa plataforma) e
     então ele ajoelha com o **Coração de Brasa exposto** (6 s, leva dano ×2). Fase 3 (fúria): o Coração fica aceso em
-    roxo com faíscas roxas e ele emenda dois golpes (provisório: a decisão de 28/11 é o roxo entrar trocando a
-    textura; a variante roxa da textura ainda não foi feita, e tingir o brilho deixava a lava vermelho-escura). **4 Plataformas dos Poceiros** na borda da arena (pedra, tábuas,
-    degraus e braseiro). Câmera do andar do chefão até 75 studs. Fora por enquanto: as placas de basalto que caem na
-    transição (opcional no guia), a Picareta do Último Poço como troféu e a fala do Observador na morte.
+    roxo com faíscas roxas e ele emenda dois golpes. **4 Plataformas dos Poceiros** na borda da arena (pedra, tábuas,
+    degraus e braseiro). Câmera do andar do chefão até 75 studs.
+  - **Fornax fechado (28/11; decisões do designer):** na **fúria** (fase 3) a textura troca: a lava das frestas, os
+    olhos e o Coração ficam roxos (`#3D1A5C` → `#8B36D6` → `#C18AFF`, guia seção 9), a pedra continua basalto (uma
+    segunda ColorMap feita da aprovada por `scripts/fornax-furia.py`; tingir o brilho deixava a lava vermelho-escura).
+    Quando ele cai, o **Observador** diz, em legenda embaixo da tela, "Alguém achou outro jeito." (guia) e a
+    **Picareta do Último Poço** cai deitada no chão, brilhando em dourado: **troféu da conta** (designer: "Troféu da
+    conta no lobby"). Cada participante com direito ao prêmio do chefão pega a sua chegando perto (8 studs) ou pelo
+    prompt, uma vez por conta, nos 8 s antes da volta ao lobby; salva na hora (save **v11**, `trophies`). No lobby, um
+    pedestal de pedra na frente do Marco dos Recordes mostra a Picareta **só para quem tem** (os outros veem o pedestal
+    vazio). **Descartados pelo designer:** as placas de basalto que caem na troca de fase (com ou sem virar
+    Lascas-Vivas) e os cristais roxos crescendo no corpo a cada fase.
   - **Lasca-Viva (28/11, etapa 4; decisões do designer):** substitui o Brutamontes em todas as grutas da Torre 1 (a
     Torre 2 continua com Brutamontes e Arremessador), com os **mesmos números** dele (60 de vida, 12 de dano = 18 na
     Torre 1, golpe a cada 1,5 s; ajustar depois de jogar). Do guia: **Cabeçada** (se encolhe com aviso de 0,6 s e a

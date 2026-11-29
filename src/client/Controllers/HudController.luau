@@ -29,6 +29,10 @@ local Classes = require(Balance:WaitForChild("Classes"))
 local Run = require(Balance:WaitForChild("Run"))
 local Towers = require(Balance:WaitForChild("Towers"))
 local Caverns = require(Balance:WaitForChild("Caverns"))
+local Trophies = require(Balance:WaitForChild("Trophies"))
+local Story = Shared:WaitForChild("Story")
+local Dialogues = require(Story:WaitForChild("Dialogues"))
+local Npcs = require(Story:WaitForChild("Npcs"))
 
 local QUEUE_HINT = "Fique no portal: quem pisar nele agora entra no seu grupo"
 local QUEUE_WIDTH = 420
@@ -585,6 +589,29 @@ local function onGearNotice(payload: unknown)
 	end
 end
 
+-- Maiúsculas com os acentos do português (o string.upper do Luau só troca as letras sem acento: "POçO")
+local ACCENTS: { [string]: string } = {
+	["á"] = "Á",
+	["à"] = "À",
+	["â"] = "Â",
+	["ã"] = "Ã",
+	["é"] = "É",
+	["ê"] = "Ê",
+	["í"] = "Í",
+	["ó"] = "Ó",
+	["ô"] = "Ô",
+	["õ"] = "Õ",
+	["ú"] = "Ú",
+	["ç"] = "Ç",
+}
+local function upper(text: string): string
+	local result = string.upper(text)
+	for small, big in ACCENTS do
+		result = string.gsub(result, small, big)
+	end
+	return result
+end
+
 -- Segredo da caverna (SecretService): a Vereda Oculta abriu, o Baú do Poceiro, ou já pegou. A Tábua é mostrada pelo
 -- TabletController (a janela de leitura).
 local function onSecretNotice(payload: unknown)
@@ -597,8 +624,44 @@ local function onSecretNotice(payload: unknown)
 	elseif data.kind == "Chest" and typeof(data.gold) == "number" then
 		showToast("BAÚ DO POCEIRO", `+{data.gold} Gold`, COLORS.gold, 0.32)
 	elseif data.kind == "Taken" then
-		showToast("JÁ PEGOU", "O que estava aqui já é seu neste andar.", COLORS.text, 0.32)
+		showToast("JÁ PEGOU", "O que estava aqui já é seu.", COLORS.text, 0.32)
+	elseif data.kind == "Trophy" and typeof(data.trophy) == "string" then
+		local def = Trophies.byId[data.trophy]
+		if def then
+			showToast(upper(def.displayName), "Ela fica exposta no Marco dos Recordes, no lobby.", COLORS.gold, 0.42)
+		end
 	end
+end
+
+-- Legenda de um NPC sem abrir a conversa (Story/Dialogues "Narration_..."): as falas em sequência, embaixo da tela,
+-- com o nome na cor do NPC (ex.: o Observador quando o Fornax cai)
+local function onNarration(payload: unknown)
+	local gui = screenGui
+	if typeof(payload) ~= "table" or not gui then
+		return
+	end
+	local id = (payload :: { [string]: unknown }).dialogue
+	local dialogue = if typeof(id) == "string" then Dialogues[id] else nil
+	local npc = dialogue and Npcs.byId[dialogue.npc]
+	if not dialogue or not npc then
+		return
+	end
+	task.spawn(function()
+		for _, line in dialogue.lines do
+			local label =
+				makeText(gui, "", UDim2.fromOffset(TOAST_WIDTH, 52), UDim2.new(0.5, -TOAST_WIDTH / 2, 0.72, 0), 20)
+			label.TextXAlignment = Enum.TextXAlignment.Center
+			label.TextWrapped = true
+			label.RichText = true
+			local hex = npc.color:ToHex()
+			label.Text = `<font color="#{hex}">{npc.displayName}:</font> “{line}”`
+			label.TextStrokeTransparency = 0.2
+			task.wait(math.max(3.5, #line / 14))
+			TweenService:Create(label, TweenInfo.new(0.6), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			task.wait(0.6)
+			label:Destroy()
+		end
+	end)
 end
 
 -- A conta liberou uma torre (fim da missão: a chave forjada pelo NPC).
@@ -620,7 +683,7 @@ local function onTowerUnlocked(payload: unknown)
 		while localPlayer:GetAttribute(Keys.DialogueOpenAttr) == true do
 			localPlayer:GetAttributeChangedSignal(Keys.DialogueOpenAttr):Wait()
 		end
-		showToast(`{string.upper(def.displayName)} LIBERADA!`, detail, COLORS.gold, 0.32)
+		showToast(`{upper(def.displayName)} LIBERADA!`, detail, COLORS.gold, 0.32)
 	end)
 end
 
@@ -774,6 +837,7 @@ function HudController.start()
 	Remotes.get("GearNotice").OnClientEvent:Connect(onGearNotice)
 	Remotes.get("TowerUnlocked").OnClientEvent:Connect(onTowerUnlocked)
 	Remotes.get("SecretNotice").OnClientEvent:Connect(onSecretNotice)
+	Remotes.get("Narration").OnClientEvent:Connect(onNarration)
 	localPlayer:GetAttributeChangedSignal(Keys.RunAttr.FloorNumber):Connect(onFloorChanged)
 	task.spawn(onFloorChanged)
 	localPlayer:GetAttributeChangedSignal(Keys.RunAttr.GameOvers):Connect(onGameOver)

@@ -16,6 +16,8 @@ Peças (coordenadas locais, 1 unidade = 1 stud, Y para cima, base no chão em y 
   escrita (traços planos de runas) na face da frente (-z).
 - BauCorpo / BauTampa / BauMetalCorpo / BauMetalTampa: Baú do Poceiro (madeira e metal de Áuren; frente = -z). A
   tampa gira na dobradiça de trás, em (0, BAU_ALTURA, +BAU_FUNDO/2).
+- PicaretaCabo / PicaretaFerro: a Picareta do Último Poço (troféu do Fornax): cabo de madeira em pé (a ponta de baixo
+  na origem, sobe em +y) e o ferro de metal de Áuren em cima, com as duas pontas ao longo de x.
 
 Uso (na raiz do projeto):  python scripts/torre1-pecas.py
 """
@@ -54,7 +56,7 @@ P.BUDGET.update({
     "PortalBase": 3000, "PortalRunas": 3000, "Placa": 600, "PlacaRuna": 400,
     "PonteMadeira": 8000, "PonteMetal": 4000, "Raiz": 800,
     "Tabua": 1500, "TabuaEscrita": 3000, "BauCorpo": 2000, "BauTampa": 800, "BauMetalCorpo": 1200,
-    "BauMetalTampa": 800,
+    "BauMetalTampa": 800, "PicaretaCabo": 600, "PicaretaFerro": 800,
 })
 
 PORTAL_TOP = 1.2
@@ -340,6 +342,37 @@ def bau_metal_tampa() -> list[Tri]:
     return tris
 
 
+# ------------------------------------------------------------------ Picareta do Último Poço
+PICARETA_CABO = 6.0
+
+
+def picareta_cabo() -> list[Tri]:
+    rng = random.Random(6701)
+    tris: list[Tri] = []
+    n = 4  # o cabo em gomos levemente tortos (madeira gasta)
+    for i in range(n):
+        h = PICARETA_CABO / n
+        tris += P.block(rng, (rng.uniform(-0.03, 0.03), h * (i + 0.5), rng.uniform(-0.03, 0.03)),
+                        (0.7 - 0.04 * i, h + 0.02, 0.7 - 0.04 * i), seg=(1, 1, 1), noise=0.02, chamfer=0.08,
+                        chips=1, chip_depth=0.05)
+    return tris
+
+
+def picareta_ferro() -> list[Tri]:
+    rng = random.Random(6702)
+    top = PICARETA_CABO
+    tris = P.block(rng, (0.0, top - 0.3, 0.0), (0.8, 0.9, 0.7), seg=(1, 1, 1), noise=0.02, chamfer=0.08, chips=1,
+                   chip_depth=0.08)  # o olho que abraça o cabo
+    tris += P.block(rng, (0.0, top - 1.0, 0.0), (0.55, 0.25, 0.55), seg=(1, 1, 1), noise=0.01, chamfer=0.04,
+                    chips=0)  # a cinta logo abaixo
+    for side in (-1, 1):  # as duas pontas, afinando e curvando para baixo
+        for x, sx, sy, sz, dy in ((0.95, 1.1, 0.55, 0.5, -0.05), (1.8, 0.8, 0.42, 0.38, -0.18),
+                                  (2.45, 0.6, 0.28, 0.26, -0.36), (2.9, 0.4, 0.16, 0.16, -0.55)):
+            tris += P.block(rng, (side * x, top - 0.3 + dy, 0.0), (sx, sy, sz), seg=(1, 1, 1), noise=0.015,
+                            chamfer=0.05, chips=1 if x < 2 else 0, chip_depth=0.05, flat_bottom=False)
+    return tris
+
+
 def pieces() -> list[dict]:
     items = [
         {"name": "PortalBase_1", "tris": tiers_disc(random.Random(6001), [(0.0, 0.6, 14.0), (0.6, PORTAL_TOP, 12.2)],
@@ -359,6 +392,8 @@ def pieces() -> list[dict]:
         {"name": "BauTampa_1", "tris": bau_tampa(), "uv": "planar"},
         {"name": "BauMetalCorpo_1", "tris": bau_metal_corpo(), "uv": "planar"},
         {"name": "BauMetalTampa_1", "tris": bau_metal_tampa(), "uv": "planar"},
+        {"name": "PicaretaCabo_1", "tris": picareta_cabo(), "uv": "planar"},
+        {"name": "PicaretaFerro_1", "tris": picareta_ferro(), "uv": "planar"},
     ]
     return items
 

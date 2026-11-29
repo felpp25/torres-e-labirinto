@@ -545,7 +545,25 @@ local function setPhaseLook(boss: Boss)
 	local thresholds = boss.def.phases
 	local furyFrom = (if thresholds then #thresholds else 0) + 1
 	if boss.phase >= furyFrom and furyFrom > 1 then
-		-- fúria (guia: núcleo e olhos roxos): o Coração aceso em roxo o resto da luta e faíscas roxas subindo
+		-- fúria (guia, seção 9: a lava laranja vira roxa na fase 3): troca a textura de cada peça vestida pela variante
+		-- guardada no modelo (ChefoesModelos.<id>.Variantes.Furia_<peça>; scripts/chefoes-modelos.luau). A cor do
+		-- brilho vem da ColorMap, então trocar só o EmissiveTint deixava a lava vermelho-escura (testado)
+		local folder = ServerStorage:FindFirstChild("ChefoesModelos")
+		local source = folder and folder:FindFirstChild(boss.def.id)
+		local variants = source and source:FindFirstChild("Variantes")
+		if variants then
+			for _, part in boss.model:GetChildren() do
+				local variant = variants:FindFirstChild(`Furia_{part.Name}`)
+				if part:IsA("MeshPart") and variant and variant:IsA("SurfaceAppearance") then
+					local old = part:FindFirstChildOfClass("SurfaceAppearance")
+					if old then
+						old:Destroy()
+					end
+					variant:Clone().Parent = part
+				end
+			end
+		end
+		-- e o Coração aceso em roxo o resto da luta, com faíscas roxas subindo
 		boss.heart.Color = FURY_COLOR
 		boss.heart.Enabled = true
 		if not boss.root:FindFirstChild("Furia") then

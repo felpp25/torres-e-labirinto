@@ -116,6 +116,11 @@ Keys.CompassGoalAttr = "CompassGoal"
 -- Tábuas dos Poceiros achadas pela conta (Story/Tablets): ids separados por vírgula, ex.: "1,2,5"; "" = nenhuma
 Keys.TabletsAttr = "Tablets"
 
+-- Troféus da conta (Balance/Trophies): ids separados por vírgula, ex.: "Picareta"; "" = nenhum
+Keys.TrophiesAttr = "Trophies"
+-- Attribute do modelo exposto no lobby (TrophyService): o id do troféu; o cliente esconde de quem não tem
+Keys.TrophyDisplayAttr = "TrofeuExposto"
+
 -- Horário (relógio do servidor) em que o item pode ser usado de novo (recarga da poção).
 function Keys.itemReadyAttr(itemId: string): string
 	return `ItemReadyAt_{itemId}`
