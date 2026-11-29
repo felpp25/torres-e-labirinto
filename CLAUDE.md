@@ -306,8 +306,9 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     uma vez). O prompt do Baú e da Tábua é o E (segurar 0,3 s).
     **Pivô dos modelos guardados da Torre 1** (`Torre1Modelos.Pecas`/`Ambientes`): é o CENTRO da peça principal, não a
     origem do .py (com `PrimaryPart`, o Roblox ignora o `WorldPivot` que os scripts de cache põem). O
-    `SecretPieces.clone` compensa; o `CavernDecor`/`CavernPieces` ainda não (raízes ficam ~6-9 studs mais altas,
-    drusas e Portal meio enterrados): corrigir = compensar igual, conferindo cada peça na tela.
+    `SecretPieces.clone` e as raízes do `CavernDecor` compensam (`* CFrame.new(pivot.Position * escala) *
+    pivot.Rotation`); o resto do `CavernDecor`/`CavernPieces` ainda não (drusas e Portal meio enterrados): corrigir =
+    compensar igual, conferindo cada peça na tela.
     As poças de lava (Poços de Calor e arena) queimam (5/s, `CombatService.environmentDamage`, checadas no laço da
     rede de segurança); as rachaduras não.
   - **Várias runs por servidor** (`server/Runs/RunRegistry`): cada grupo tem a sua run em `workspace.Runs.Run_<id>`,

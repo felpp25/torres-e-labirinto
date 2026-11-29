@@ -906,10 +906,16 @@ local function placeRootsAndRubble(
 			local length = template:GetExtentsSize().Y
 			local scale = math.min(rng:NextNumber(0.8, 1.5), (ceiling - decor.stalactiteClearance) / length)
 			if scale >= 0.4 then
+				-- o topo da raiz (a origem da malha no .py) fica 1,5 dentro do teto. O pivô do modelo guardado é o
+				-- CENTRO da raiz (com PrimaryPart, o Roblox ignora o WorldPivot do script de cache): sem compensar, a
+				-- metade de cima ficava enterrada no teto e a raiz quase não aparecia
+				local top = CFrame.new(x, floorY + ceiling + 1.5, z)
+					* CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+				local pivot = template:GetPivot()
 				local model = placeModel(
 					template,
 					folder,
-					CFrame.new(x, floorY + ceiling + 1.5, z) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0),
+					top * CFrame.new(pivot.Position * scale) * pivot.Rotation,
 					scale,
 					false
 				)
@@ -919,7 +925,6 @@ local function placeRootsAndRubble(
 						local thick = decor.rootThickness
 						p.Size *= Vector3.new(thick, 1, thick)
 						-- o centro da caixa sai do eixo de cima junto: afasta na mesma proporção do topo
-						local top = CFrame.new(x, floorY + ceiling + 1.5, z)
 						local offset = top:PointToObjectSpace(p.Position)
 						p.Position = top:PointToWorldSpace(offset * Vector3.new(thick, 1, thick))
 					end
