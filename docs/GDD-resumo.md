@@ -242,6 +242,18 @@
     Descartados: dano leve (10/15: o grupo ignoraria o aviso) e forte (24/40: dois gêiseres tiram 80% da vida no nível
     1); acertar os mobs (atraí-los para o aviso); correnteza nas poças (pouco visível) e canal com dano; muitos perigos
     (a gruta vira campo minado) e perigos só durante a luta.
+  - **Desempenho e acabamento (28/11, fase 10 do guia):** medido no Studio (pior das 4 direções na altura do
+    jogador, sem sombras; referência para 60 fps na maioria dos aparelhos: ~800 mil triângulos e ~600 draw calls):
+    lobby 317 mil / 342 (o mais pesado), Musgo-Lume 74 mil / 97, Veios 85 mil / 100, Poços (andar 4) 146 mil / 171,
+    Cisternas (andar 4) 169 mil / 206, arena do Fornax 61 mil / 63; 60 fps no PC em todos (o simulador do Studio não
+    imita o processador do celular). Um andar tem de 1.100 a 2.100 peças e 18 a 107 luzes; só um andar existe por
+    vez (o velho é apagado antes de o novo ser montado). Corrigido: as peças da Torre 1 (drusas, Portal, placas, Ponte,
+    cristais do Véu, raízes) agora apoiam a base no chão (o pivô do cache era o centro da peça). **Celular só em
+    paisagem** (designer: `StarterGui.ScreenOrientation = LandscapeSensor`; place v210). **HUD no celular pequeno**
+    (Galaxy A06, 705 × 338): o painel de vida, o quadro da missão e a barra de habilidades ocupam muito da tela, a faixa
+    da Bússola cobre o painel de vida e a barra fica onde nasce o botão de pulo; o painel Personagem cabe, mas com letra
+    miúda. **Decisão do designer: fica para a arte da interface** (o layout atual é provisório). A janela da Tábua já
+    se ajusta à tela.
   - **Ainda não:** elite (o Caldeirão não tem malha),
     Brasa de Áuren, os outros mobs do guia (Pilão, Gira-Brasa) e o fator exato da recompensa (sai do tempo medido
     da run nova).

@@ -188,13 +188,23 @@ local function placeMesh(
 	return p
 end
 
--- Clona um modelo dos ambientes em `cframe` (pivô = base da peça), na escala `scale`.
+-- Clona um modelo dos ambientes em `cframe` (a base da peça), na escala `scale`.
+-- Os modelos guardados da Torre 1 (ServerStorage.Torre1Modelos, montados na origem do .py) têm o pivô no CENTRO da
+-- peça principal: com PrimaryPart, o Roblox ignora o WorldPivot que o script de cache põe na origem. Compensa aqui
+-- para a ORIGEM (a base) ir para `cframe`; sem compensar, drusas e Portal ficavam meio enterrados e as raízes, dentro
+-- do teto. Os de outros caches (Gotas do lobby) continuam pelo pivô.
 local function placeModel(template: Model, parent: Instance, cframe: CFrame, scale: number, collide: boolean): Model
 	local model = template:Clone()
-	if scale ~= 1 then
-		model:ScaleTo(scale)
+	local target = cframe
+	local tower = ServerStorage:FindFirstChild("Torre1Modelos")
+	if tower and template:IsDescendantOf(tower) then
+		local pivot = template:GetPivot()
+		target = cframe * CFrame.new(pivot.Position * scale) * pivot.Rotation
 	end
-	model:PivotTo(cframe)
+	if scale ~= 1 then
+		model:ScaleTo(scale) -- em volta do pivô
+	end
+	model:PivotTo(target)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			settle(d, collide)
@@ -941,19 +951,10 @@ local function placeRootsAndRubble(
 			local length = template:GetExtentsSize().Y
 			local scale = math.min(rng:NextNumber(0.8, 1.5), (ceiling - decor.stalactiteClearance) / length)
 			if scale >= 0.4 then
-				-- o topo da raiz (a origem da malha no .py) fica 1,5 dentro do teto. O pivô do modelo guardado é o
-				-- CENTRO da raiz (com PrimaryPart, o Roblox ignora o WorldPivot do script de cache): sem compensar, a
-				-- metade de cima ficava enterrada no teto e a raiz quase não aparecia
+				-- o topo da raiz (a origem da malha no .py) fica 1,5 dentro do teto (placeModel põe a origem lá)
 				local top = CFrame.new(x, floorY + ceiling + 1.5, z)
 					* CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
-				local pivot = template:GetPivot()
-				local model = placeModel(
-					template,
-					folder,
-					top * CFrame.new(pivot.Position * scale) * pivot.Rotation,
-					scale,
-					false
-				)
+				local model = placeModel(template, folder, top, scale, false)
 				for _, p in model:GetDescendants() do
 					if p:IsA("BasePart") then
 						p.Material, p.Color = Enum.Material.Wood, decor.rootColor

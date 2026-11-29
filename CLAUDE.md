@@ -228,6 +228,11 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
 - Câmera no Play (datamodel `Client`): o próprio `execute_luau` devolve o `CameraType` ao valor de antes quando a
   chamada termina (console: "The execute_luau changed camera type. Resetting..."). Para fotografar um ponto, prenda a
   câmera num `RenderStepped` guardado em `_G` (desconecte o anterior antes de prender outro) e capture enquanto ele roda.
+- **Celular:** o jogo é só paisagem (`StarterGui.ScreenOrientation = LandscapeSensor`, place v210). Simulador
+  (`StudioDeviceSimulatorService`): escolha o aparelho NO MODO EDIT, antes do Play (no Play o setter falha); uma vez o
+  place fechou logo depois de ligar o simulador e dar Play (reabrir resolveu); desligue no fim (`StopSimulationAsync`).
+  O joystick não aparece no simulador (o Studio também liga teclado e mouse). Medir desempenho: `SceneAnalysisService:
+  GetTriangleCompositionAsync()` no datamodel `Client`, câmera presa nas 4 direções (sem contar `Shadows`).
 - `screen_capture`: uma por vez (duas em paralelo: uma deu timeout e a outra veio em branco). BillboardGui não aparece
   na captura do modo Edit. O `execute_luau` não lê `Lighting.Technology` (falta de capability). Captura toda branca
   (até o céu) com o eixo de orientação mexendo = o Studio parou de desenhar o 3D (aconteceu depois de reescrever o
@@ -306,9 +311,9 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     uma vez). O prompt do Baú e da Tábua é o E (segurar 0,3 s).
     **Pivô dos modelos guardados da Torre 1** (`Torre1Modelos.Pecas`/`Ambientes`): é o CENTRO da peça principal, não a
     origem do .py (com `PrimaryPart`, o Roblox ignora o `WorldPivot` que os scripts de cache põem). O
-    `SecretPieces.clone` e as raízes do `CavernDecor` compensam (`* CFrame.new(pivot.Position * escala) *
-    pivot.Rotation`); o resto do `CavernDecor`/`CavernPieces` ainda não (drusas e Portal meio enterrados): corrigir =
-    compensar igual, conferindo cada peça na tela.
+    Todo clone desses modelos compensa (`* CFrame.new(pivot.Position * escala) * pivot.Rotation`: `CavernDecor.placeModel`,
+    `CavernPieces`, `SecretPieces`, `HazardPieces`), então a ORIGEM do .py (a base) vai para o CFrame pedido. Peça nova
+    vinda desses caches: use o mesmo clone, nunca `PivotTo` direto.
     **Perigos dos ambientes** (`HazardService`; peças em `Dungeon/HazardPieces`; números em `Balance/Caverns >
     hazards`): planejados no chão pelo `CavernDecor.plan` (`gruta.hazards`); o canal das Cisternas é um `gruta.river`
     com `kind = "Water"` e a caixa com a tag `Correnteza` (o `client/Controllers/CurrentController` empurra o próprio

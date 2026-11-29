@@ -66,9 +66,11 @@ local function build()
 
 	local frame = Instance.new("Frame")
 	frame.Name = "Panel"
-	frame.AnchorPoint = Vector2.new(0.5, 0)
-	frame.Position = UDim2.new(0.5, 0, 0, 70)
-	frame.Size = UDim2.fromOffset(WIDTH, HEIGHT)
+	-- proporcional à tela, até WIDTH × HEIGHT: no celular pequeno (Galaxy A06, 705 × 338) o tamanho fixo passava da
+	-- borda de baixo e escondia o botão Fechar
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = UDim2.fromScale(0.5, 0.5)
+	frame.Size = UDim2.fromScale(0.9, 0.78)
 	frame.BackgroundColor3 = COLORS.stone
 	frame.BackgroundTransparency = 0.08
 	frame.Visible = false
@@ -96,6 +98,11 @@ local function build()
 	text.TextYAlignment = Enum.TextYAlignment.Top
 	text.TextXAlignment = Enum.TextXAlignment.Left
 	text.LineHeight = 1.15
+	text.TextScaled = true -- encolhe na janela menor (celular), até 19
+	local maxText = Instance.new("UITextSizeConstraint")
+	maxText.MaxTextSize = 19
+	maxText.MinTextSize = 10
+	maxText.Parent = text
 	local count = label(frame, "Counter", UDim2.new(0.6, -24, 0, 22), UDim2.new(0, 24, 1, -44), 14)
 	count.TextColor3 = COLORS.dim
 	count.TextXAlignment = Enum.TextXAlignment.Left

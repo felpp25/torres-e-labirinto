@@ -55,12 +55,22 @@ local function block(name: string, size: Vector3, cframe: CFrame, parent: Instan
 	return p
 end
 
+-- Os modelos guardados da Torre 1 (ServerStorage.Torre1Modelos, montados na origem do .py) têm o pivô no CENTRO da
+-- peça principal: com PrimaryPart, o Roblox ignora o WorldPivot que o script de cache põe na origem. Compensa aqui
+-- para a ORIGEM (a base) ir para `cframe`; sem compensar, drusas e Portal ficavam meio enterrados e as raízes, dentro
+-- do teto. Os de outros caches (Gotas do lobby) continuam pelo pivô.
 local function clone(model: Model, cframe: CFrame, scale: number, parent: Instance): Model
 	local copy = model:Clone()
-	if scale ~= 1 then
-		copy:ScaleTo(scale)
+	local target = cframe
+	local tower = ServerStorage:FindFirstChild("Torre1Modelos")
+	if tower and model:IsDescendantOf(tower) then
+		local pivot = model:GetPivot()
+		target = cframe * CFrame.new(pivot.Position * scale) * pivot.Rotation
 	end
-	copy:PivotTo(cframe)
+	if scale ~= 1 then
+		copy:ScaleTo(scale) -- em volta do pivô
+	end
+	copy:PivotTo(target)
 	for _, d in copy:GetDescendants() do
 		if d:IsA("BasePart") then
 			settle(d, false)
