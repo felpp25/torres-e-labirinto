@@ -174,6 +174,9 @@ end
 
 -- Chance de musgo num chão (0 a 1): onde faz sentido haver umidade e raízes
 local function mossChance(label: number, x: number, z: number): number
+	if x > -196 and x < -84 and z > -216 and z < -148 then
+		return 0 -- Arquivo Soterrado: lugar fechado de leitura, sem grama (designer, 29/11)
+	end
 	local c = 0.06
 	local s = min(roundedRadius(x, z) / WALL, 1)
 	if s > 0.7 then

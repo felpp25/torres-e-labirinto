@@ -23,6 +23,8 @@ local GRID = 7 -- passo da busca de chão (studs)
 local LIMIT = 288
 local MAX_STONES = 420
 local MAX_PLANTS = 900
+-- true = refaz SÓ as plantas e mantém as pedras que já estão no place (elas contam para os grupos "ao pé das rochas")
+local ONLY_PLANTS = false
 
 local lobby = workspace:FindFirstChild("Lobby1") :: Folder
 assert(lobby, "falta Workspace.Lobby1")
@@ -45,7 +47,10 @@ local function remake(parentName: string, name: string): Folder
 	f.Parent = parent
 	return f
 end
-local stoneFolder = remake("Formacoes", "Pedras das Paredes")
+local stoneFolder = if ONLY_PLANTS
+	then (lobby:FindFirstChild("Formacoes") :: Folder):FindFirstChild("Pedras das Paredes") :: Folder
+	else remake("Formacoes", "Pedras das Paredes")
+assert(stoneFolder, "falta Formacoes/Pedras das Paredes (rode sem ONLY_PLANTS)")
 local plantFolder = remake("Terreno", "Plantas")
 
 -- ------------------------------------------------------------------ modelos do pacote
@@ -72,15 +77,18 @@ local KEEP_RECTS = {
 	{ 50, 75, -22, 22 },
 	{ -158, -72, 40, 84 },
 }
--- áreas de roleplay (Lobby1/Roleplay/<área>): a caixa de cada área montada, com folga (decisão do designer de 29/11:
--- sem grama no meio do Arquivo Soterrado)
+-- áreas de roleplay fechadas, sem plantas nem pedras (decisão do designer de 29/11: sem grama no meio do Arquivo
+-- Soterrado): a caixa das peças montadas da área (Lobby1/Roleplay/<área>), com folga. Só as áreas da lista: as caixas
+-- de blockout (Attribute Blockout) não contam (a das Galerias Altas cobre o lobby quase inteiro).
+local CLEAR_AREAS = { "Arquivo Soterrado" }
 local ROLEPLAY_MARGIN = 3
 local roleplay = lobby:FindFirstChild("Roleplay")
-if roleplay then
-	for _, area in roleplay:GetChildren() do
+for _, areaName in CLEAR_AREAS do
+	local area = roleplay and roleplay:FindFirstChild(areaName)
+	if area then
 		local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
 		for _, d in area:GetDescendants() do
-			if d:IsA("BasePart") then
+			if d:IsA("BasePart") and not d:GetAttribute("Blockout") then
 				x0, x1 = math.min(x0, d.Position.X), math.max(x1, d.Position.X)
 				z0, z1 = math.min(z0, d.Position.Z), math.max(z1, d.Position.Z)
 			end
@@ -229,8 +237,15 @@ end
 
 local DIRS = 8
 local stoneCount = 0
+if ONLY_PLANTS then
+	for _, s in stoneFolder:GetChildren() do
+		if s:IsA("BasePart") then
+			table.insert(placed, { pos = s.Position, mesh = "", radius = math.max(s.Size.X, s.Size.Z) / 2 })
+		end
+	end
+end
 for i, f in floors do
-	if stoneCount >= MAX_STONES then
+	if ONLY_PLANTS or stoneCount >= MAX_STONES then
 		break
 	end
 	local origin = f.pos + Vector3.new(0, 2.5, 0)
