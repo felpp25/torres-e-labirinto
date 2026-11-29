@@ -67,4 +67,63 @@ function Motion.push(root: BasePart, direction: Vector3, speed: number, duration
 	return effectiveDuration
 end
 
+-- Arremesso para cima (o gêiser): força só na vertical por `duration` s (o movimento horizontal continua livre).
+-- Funciona no personagem do jogador mesmo criado pelo servidor (a peça replica e quem simula aplica).
+function Motion.launch(root: BasePart, upSpeed: number, duration: number)
+	local attachment = Instance.new("Attachment")
+	attachment.Name = ATTACHMENT_NAME
+	attachment.Parent = root
+	local velocity = Instance.new("LinearVelocity")
+	velocity.Attachment0 = attachment
+	velocity.RelativeTo = Enum.ActuatorRelativeTo.World
+	velocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Line
+	velocity.LineDirection = Vector3.yAxis
+	velocity.LineVelocity = upSpeed
+	velocity.ForceLimitMode = Enum.ForceLimitMode.Magnitude
+	velocity.MaxForce = root.AssemblyMass * (Combat.motionMaxAcceleration + workspace.Gravity)
+	velocity.Parent = root
+	task.delay(duration, function()
+		velocity:Destroy()
+		attachment:Destroy()
+	end)
+end
+
+local CURRENT_NAME = "Correnteza"
+local CURRENT_ATTACHMENT = "CorrentezaAnexo" -- nome diferente: com o mesmo, o FindFirstChild achava o Attachment
+
+-- Correnteza (o canal das Cisternas): enquanto `direction` não for nil, mantém a velocidade ao longo dela em
+-- `ownSpeed + speed` (`ownSpeed` = quanto o próprio personagem anda nessa direção: contra a correnteza ele ainda sobe,
+-- mais devagar); de lado e na vertical o movimento fica livre. `direction` nil tira a correnteza.
+function Motion.setCurrent(root: BasePart, direction: Vector3?, speed: number, ownSpeed: number)
+	local found = root:FindFirstChild(CURRENT_NAME)
+	local velocity: LinearVelocity? = if found and found:IsA("LinearVelocity") then found else nil
+	if not direction then
+		if velocity then
+			velocity:Destroy()
+		end
+		local attachment = root:FindFirstChild(CURRENT_ATTACHMENT)
+		if attachment then
+			attachment:Destroy()
+		end
+		return
+	end
+	if not velocity then
+		local attachment = Instance.new("Attachment")
+		attachment.Name = CURRENT_ATTACHMENT
+		attachment.Parent = root
+		local created = Instance.new("LinearVelocity")
+		created.Name = CURRENT_NAME
+		created.Attachment0 = attachment
+		created.RelativeTo = Enum.ActuatorRelativeTo.World
+		created.VelocityConstraintMode = Enum.VelocityConstraintMode.Line
+		created.ForceLimitMode = Enum.ForceLimitMode.Magnitude
+		created.MaxForce = root.AssemblyMass * Combat.motionMaxAcceleration
+		created.Parent = root
+		velocity = created
+	end
+	local line = velocity :: LinearVelocity
+	line.LineDirection = direction
+	line.LineVelocity = ownSpeed + speed
+end
+
 return table.freeze(Motion)

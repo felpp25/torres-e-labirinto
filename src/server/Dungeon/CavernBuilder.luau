@@ -29,9 +29,21 @@ export type Obstacle = { position: Vector3, radius: number }
 -- Poça (água nas Cisternas, lava nos Poços de Calor): o Terrain afunda o chão num círculo irregular de raio `radius`
 export type Pool = { position: Vector3, radius: number, kind: "Water" | "Lava" }
 
--- Rio de lava de parede a parede (Poços de Calor), no meio da gruta, perpendicular ao caminho; a Ponte dos Poceiros
--- passa por cima. `alongX` = o rio corre em X; `halfLength` vai até dentro das paredes.
-export type River = { center: Vector3, alongX: boolean, halfWidth: number, halfLength: number }
+-- Rio de parede a parede, no meio da gruta, perpendicular ao caminho. Lava (Poços de Calor): fundo, queima, a Ponte
+-- dos Poceiros passa por cima. Água (Cisternas): o canal raso com correnteza (`flow` = +1 ou -1 ao longo do eixo).
+-- `alongX` = o rio corre em X; `halfLength` vai até dentro das paredes; `depth` = fundo do leito abaixo do chão.
+export type River = {
+	center: Vector3,
+	alongX: boolean,
+	halfWidth: number,
+	halfLength: number,
+	kind: "Lava" | "Water",
+	depth: number,
+	flow: number,
+}
+
+-- Perigo do ambiente no chão de uma gruta (CavernDecor.plan; o HazardService monta e dispara)
+export type Hazard = { kind: Caverns.HazardKind, position: Vector3, radius: number }
 
 -- Plataforma da arena (abrigo da ultimate): `top` = meio do topo, olhando para o centro da arena; `size` = lado
 export type Platform = { top: CFrame, size: number }
@@ -49,6 +61,7 @@ export type Gruta = {
 	obstacles: { Obstacle }, -- preenchido pela decoração (CavernDecor)
 	pools: { Pool }, -- planejadas pela decoração antes do Terrain (CavernDecor.plan)
 	river: River?, -- idem
+	hazards: { Hazard }, -- idem
 	secretMouth: Mouth?, -- boca oculta da Vereda nesta parede (a decoração deixa livre, como uma boca)
 }
 
@@ -199,6 +212,7 @@ local function buildGruta(
 		obstacles = {},
 		pools = {},
 		river = nil,
+		hazards = {},
 		secretMouth = nil,
 	}
 end

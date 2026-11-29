@@ -47,6 +47,11 @@ local FLOORS: { FloorRule } = {
 -- - Cascata: Cortina d'Água (Cisternas): uma cascata na parede com névoa; atravessar.
 export type SecretMouth = "Rachada" | "Raiz" | "Cristal" | "Cascata"
 
+-- Perigo de cada ambiente (guia, seção 5 > Ambientes; números em `hazards`): Faisca = cristal que pulsa e solta faísca
+-- numa área marcada (Veios da Fenda); Geiser = gêiser com aviso (Poços de Calor). O Musgo-Lume não tem (andar de
+-- aprender); a correnteza das Cisternas é o canal (`waterChannel`).
+export type HazardKind = "Faisca" | "Geiser"
+
 -- Ambientes (guia, seção 5 > Ambientes; MVP: dois rasos e dois fundos). Cada andar sorteia um da sua lista
 -- (`environmentsByFloor`), sem repetir o do andar anterior quando dá. Os números "por 10k" são por 10.000 studs² de
 -- chão; "por gruta" é um máximo por gruta. Por enquanto só o visual: os perigos de cada ambiente (faísca dos cristais,
@@ -84,6 +89,8 @@ export type Environment = {
 	-- lava não entra aqui: sai de cada poça)
 	particles: "Esporos"?,
 	secretMouths: { SecretMouth }, -- bocas ocultas possíveis no ambiente (sorteio igual entre elas)
+	hazard: HazardKind?, -- perigo nas grutas de combate (nil = nenhum)
+	waterChannel: boolean, -- uma gruta do caminho com um canal de água rasa e correnteza (Cisternas)
 }
 
 local ROCK_LAVENDER = { Color3.fromRGB(215, 208, 232), Color3.fromRGB(190, 182, 210), Color3.fromRGB(228, 222, 240) }
@@ -119,6 +126,8 @@ local ENVIRONMENTS: { [EnvironmentId]: Environment } = {
 		lavaRiver = false,
 		particles = "Esporos",
 		secretMouths = { "Rachada", "Raiz" },
+		hazard = nil, -- andar de aprender (guia)
+		waterChannel = false,
 	},
 	-- Raso: veios roxos nas paredes, cristais e Cristais Errantes flutuando; roxo
 	VeiosDaFenda = {
@@ -149,6 +158,8 @@ local ENVIRONMENTS: { [EnvironmentId]: Environment } = {
 		lavaRiver = false,
 		particles = nil,
 		secretMouths = { "Rachada", "Cristal" },
+		hazard = "Faisca",
+		waterChannel = false,
 	},
 	-- Fundo: rocha avermelhada, lava, vapor; laranja
 	PocosDeCalor = {
@@ -179,6 +190,8 @@ local ENVIRONMENTS: { [EnvironmentId]: Environment } = {
 		lavaRiver = true,
 		particles = nil,
 		secretMouths = { "Rachada" },
+		hazard = "Geiser",
+		waterChannel = false,
 	},
 	-- Fundo: água rasa, rocha fria, musgo e plantas na beira; ciano
 	CisternasAfogadas = {
@@ -209,6 +222,8 @@ local ENVIRONMENTS: { [EnvironmentId]: Environment } = {
 		lavaRiver = false,
 		particles = nil,
 		secretMouths = { "Rachada", "Cascata" },
+		hazard = nil,
+		waterChannel = true,
 	},
 }
 
@@ -290,6 +305,33 @@ local Caverns = {
 		crackColor = Color3.fromRGB(150, 96, 255), -- o roxo das rachaduras da Parede Rachada (as do chão são laranja)
 		sleepingCrystal = Color3.fromRGB(96, 90, 112), -- o Cristal Adormecido apagado (os outros brilham)
 		waterfallColor = Color3.fromRGB(150, 215, 228),
+	},
+
+	-- Perigos dos ambientes (guia, seção 5; decisões do designer de 28/11: dano "médio", fixo como a lava (sem
+	-- Defesa), SÓ nos jogadores, "poucos e lentos"). Nas grutas de combate (caminho, ramos e a do Portal), sempre
+	-- ativos. O aviso é movimento (guia: luz que pulsa, faísca, tremor) mais o círculo vermelho no chão.
+	hazards = {
+		-- Veios da Fenda: o cristal pulsa e solta faísca em volta (≈ um golpe da Lasca no andar 1)
+		sparkCrystals = { 1, 2 }, -- por gruta
+		sparkPeriod = 7, -- s entre duas faíscas do mesmo cristal
+		sparkTelegraph = 1.2,
+		sparkRadius = 8,
+		sparkDamage = 16,
+		-- Poços de Calor: o gêiser treme e solta vapor, depois sobe uma coluna que joga para cima (≈ um golpe no andar 3)
+		geysers = { 2, 3 }, -- por gruta
+		geyserPeriod = { 6, 9 }, -- s entre duas erupções do mesmo gêiser (sorteado a cada vez)
+		geyserTelegraph = 1,
+		geyserRadius = 5,
+		geyserDamage = 26,
+		geyserLaunch = 55, -- studs/s para cima (o arremesso)
+		-- Cisternas Afogadas: canal de água rasa de parede a parede numa gruta do caminho (como o rio de lava dos
+		-- Poços), com correnteza ao longo dele; sem dano. Atravessar a 16 studs/s leva ~1,1 s e arrasta ~9 studs.
+		channelWidth = 18,
+		channelDepth = 2.5, -- fundo do leito abaixo do chão das margens
+		-- nível da água abaixo do chão das margens: com -0,25 (o das poças) o personagem NADAVA no canal (medido)
+		channelWaterLevel = -1.2,
+		channelSpeed = 8, -- studs/s da correnteza (o jogador anda a 16: contra ela, sobe a 8)
+		channelColor = Color3.fromRGB(70, 200, 215),
 	},
 
 	gridSize = 7, -- guia: 7 × 7 células

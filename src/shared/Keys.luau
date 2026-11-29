@@ -10,6 +10,9 @@ Keys.Tags = table.freeze({
 	-- peça que os golpes acertam sem ser inimigo (a boca oculta de um segredo: parede, raiz, cristal); o
 	-- CombatService avisa o SecretService
 	Breakable = "Breakable",
+	-- caixa de água com correnteza (o canal das Cisternas): Attributes Direcao (Vector3) e Velocidade (studs/s); o
+	-- client/Controllers/CurrentController empurra o próprio personagem, o HazardService empurra os mobs
+	Current = "Correnteza",
 })
 
 -- Aparência dos chefões vestidos (BossService veste; o client/Controllers/BossVisualController anima).

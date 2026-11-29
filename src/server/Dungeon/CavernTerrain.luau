@@ -55,14 +55,15 @@ function CavernTerrain.applyColors()
 	end
 end
 
--- Profundidade do chão no rio de lava (Ponte dos Poceiros) em (x, z): margens em rampa de `riverBank` studs.
+-- Profundidade do chão no rio (lava da Ponte dos Poceiros ou o canal das Cisternas) em (x, z): margens em rampa de
+-- `riverBank` studs.
 local function riverDepth(river: CavernBuilder.River, x: number, z: number): number
 	local cfg = Caverns.pieces
 	local cross = if river.alongX then z - river.center.Z else x - river.center.X
 	local along = if river.alongX then x else z
 	-- margens irregulares (com a borda reta, a lava parecia um retângulo)
 	local wobble = noise(along / 9, river.center.X * 0.01, river.center.Z * 0.01) * 3
-	return cfg.riverDepth * clamp((river.halfWidth + wobble - abs(cross)) / cfg.riverBank, 0, 1)
+	return river.depth * clamp((river.halfWidth + wobble - abs(cross)) / cfg.riverBank, 0, 1)
 end
 
 -- Profundidade do chão afundado pelas poças em (x, z): 0 fora delas; a borda desce em 3 studs (círculo irregular).
@@ -436,6 +437,38 @@ local function fillWater(pools: { CavernBuilder.Pool }, floorY: number, s: numbe
 	end
 end
 
+-- Enche de água o leito do canal das Cisternas (só células de ar abaixo do nível da água, como nas poças).
+local function fillChannel(gruta: CavernBuilder.Gruta, river: CavernBuilder.River)
+	local level = gruta.center.Y + Caverns.hazards.channelWaterLevel
+	local c = river.center
+	local half = Vector3.new(
+		if river.alongX then river.halfLength else river.halfWidth + 4,
+		0,
+		if river.alongX then river.halfWidth + 4 else river.halfLength
+	)
+	local lo = snapLo(Vector3.new(c.X - half.X, level - river.depth - 6, c.Z - half.Z))
+	local hi = snapHi(Vector3.new(c.X + half.X, level + 2, c.Z + half.Z))
+	local region = Region3.new(lo, hi)
+	local materials, occupancies = Terrain:ReadVoxels(region, RES)
+	local size = materials.Size
+	for i = 1, size.X do
+		local x = lo.X + (i - 1) * RES + RES / 2
+		for k = 1, size.Z do
+			local z = lo.Z + (k - 1) * RES + RES / 2
+			if riverDepth(river, x, z) > 0.3 then
+				for j = 1, size.Y do
+					local bottom = lo.Y + (j - 1) * RES
+					if materials[i][j][k] == AIR and bottom < level then
+						materials[i][j][k] = WATER
+						occupancies[i][j][k] = clamp((level - bottom) / RES, 0, 1)
+					end
+				end
+			end
+		end
+	end
+	Terrain:WriteVoxels(region, RES, materials, occupancies)
+end
+
 -- Gera a caverna do andar já construído (CavernBuilder), com os materiais do ambiente `env`. `yield`: cede o thread a
 -- cada ~30 ms (o chamador precisa segurar os jogadores, o chão aparece aos poucos). Devolve o que `clear` apaga depois
 -- e o que a decoração usa para achar paredes (`wallHit`).
@@ -470,6 +503,10 @@ function CavernTerrain.build(
 	for _, gruta in built.grutas do
 		if #gruta.pools > 0 then
 			fillWater(gruta.pools, gruta.center.Y, (seed % 997) * 0.173 + gruta.index * 3.1)
+		end
+		local river = gruta.river
+		if river and river.kind == "Water" then
+			fillChannel(gruta, river)
 		end
 	end
 	return { regions = regions, features = features, ctx = ctx }

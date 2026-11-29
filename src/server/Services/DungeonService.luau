@@ -36,6 +36,7 @@ local ProgressionService = require(script.Parent.ProgressionService)
 local PuzzleService = require(script.Parent.PuzzleService)
 local GrutaService = require(script.Parent.GrutaService)
 local SecretService = require(script.Parent.SecretService)
+local HazardService = require(script.Parent.HazardService)
 local BossService = require(script.Parent.BossService)
 local ToolService = require(script.Parent.ToolService)
 
@@ -257,6 +258,7 @@ local function buildLabyrinth(
 	local mobCount = spawnMobs(tower, built, layout, floorNumber, contentRng, isBossFloor)
 	GrutaService.clear(run)
 	SecretService.clear(run)
+	HazardService.clear(run)
 	local arena = built.arena
 	if isBossFloor and arena then
 		PuzzleService.clear(run)
@@ -287,12 +289,12 @@ local function lavaPools(built: CavernBuilder.BuiltCavern): { CavernBuilder.Pool
 	return if #list > 0 then list else nil
 end
 
--- Rios de lava do andar (Ponte dos Poceiros). nil = nenhum.
+-- Rios de lava do andar (Ponte dos Poceiros; o canal de água das Cisternas não queima). nil = nenhum.
 local function lavaRivers(built: CavernBuilder.BuiltCavern): { CavernBuilder.River }?
 	local list: { CavernBuilder.River } = {}
 	for _, gruta in built.grutas do
 		local river = gruta.river
-		if river then
+		if river and river.kind == "Lava" then
 			table.insert(list, river)
 		end
 	end
@@ -395,12 +397,14 @@ local function buildCavern(
 	if isBossFloor and arena then
 		GrutaService.clear(run)
 		SecretService.clear(run)
+		HazardService.clear(run)
 		PuzzleService.clear(run)
 		spawnBoss(run, tower, arena, built.folder, built.arenaPlatforms)
 	else
 		BossService.clear(run)
 		GrutaService.setup(run, built, floorNumber, floorSeed, tower)
 		SecretService.setup(run, built, terrain, floorNumber, floorSeed)
+		HazardService.setup(run, built, floorSeed)
 	end
 	return floor, summary
 end
@@ -462,6 +466,7 @@ startFloorNow = function(run: RunRegistry.Run, floorNumber: number, seed: number
 	BossService.clear(run)
 	GrutaService.clear(run)
 	SecretService.clear(run)
+	HazardService.clear(run)
 	PuzzleService.clear(run)
 	-- recomeço do mesmo andar (mesma seed): o mesmo ambiente; andar novo: outro, se der
 	local previousEnvironment: Caverns.EnvironmentId? = if previous then previous.environment else nil
@@ -493,6 +498,7 @@ startFloorNow = function(run: RunRegistry.Run, floorNumber: number, seed: number
 		BossService.clear(run)
 		GrutaService.clear(run)
 		SecretService.clear(run, true)
+		HazardService.clear(run)
 		PuzzleService.clear(run)
 		return
 	end
@@ -571,6 +577,7 @@ function DungeonService.clear(run: RunRegistry.Run)
 	PuzzleService.clear(run)
 	GrutaService.clear(run)
 	SecretService.clear(run, true)
+	HazardService.clear(run)
 	RunRegistry.setState(run, Keys.RunAttr.IsBossFloor, false)
 	RunRegistry.setState(run, Keys.RunAttr.FloorNumber, nil)
 	RunRegistry.setState(run, Keys.RunAttr.CaveEnvironment, nil)

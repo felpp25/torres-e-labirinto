@@ -309,6 +309,13 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     `SecretPieces.clone` e as raízes do `CavernDecor` compensam (`* CFrame.new(pivot.Position * escala) *
     pivot.Rotation`); o resto do `CavernDecor`/`CavernPieces` ainda não (drusas e Portal meio enterrados): corrigir =
     compensar igual, conferindo cada peça na tela.
+    **Perigos dos ambientes** (`HazardService`; peças em `Dungeon/HazardPieces`; números em `Balance/Caverns >
+    hazards`): planejados no chão pelo `CavernDecor.plan` (`gruta.hazards`); o canal das Cisternas é um `gruta.river`
+    com `kind = "Water"` e a caixa com a tag `Correnteza` (o `client/Controllers/CurrentController` empurra o próprio
+    personagem; o servidor só os mobs). Testar: `"Hazards"(player)` (JSON) e `"FireHazard"(player)` (dispara o mais
+    perto; o ciclo normal continua: personagem parado na área leva dano entre as chamadas). **`Humanoid:Move` pelo
+    `execute_luau` no cliente NÃO anda** (o ControlModule reescreve o Move a cada frame): para medir movimento, segure
+    W com `user_keyboard_input` e a câmera presa olhando para onde ele deve ir.
     As poças de lava (Poços de Calor e arena) queimam (5/s, `CombatService.environmentDamage`, checadas no laço da
     rede de segurança); as rachaduras não.
   - **Várias runs por servidor** (`server/Runs/RunRegistry`): cada grupo tem a sua run em `workspace.Runs.Run_<id>`,

@@ -20,10 +20,12 @@
 --    As paredes são achadas pela função de distância da caverna (CavernTerrain.wallHit), sem raycast.
 -- Sem os modelos no place (ex.: place do `rojo build`), essas peças ficam de fora.
 
+local CollectionService: CollectionService = game:GetService("CollectionService")
 local ServerStorage: ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Caverns = require(ReplicatedStorage.Shared.Balance.Caverns)
+local Keys = require(ReplicatedStorage.Shared.Keys)
 local CavernBuilder = require(script.Parent.CavernBuilder)
 local CavernTerrain = require(script.Parent.CavernTerrain)
 local CavernPieces = require(script.Parent.CavernPieces)
@@ -389,15 +391,17 @@ local function planPools(gruta: Gruta, env: Env, rng: Random)
 	end
 end
 
--- Rio de lava com a Ponte dos Poceiros (Poços de Calor): numa gruta de combate com duas bocas de frente uma para a
--- outra; o rio corre de parede a parede, cortando a linha entre elas, e a Ponte fica nessa linha. Se a gruta tem
--- outras bocas (nos lados), o rio sai do meio (`riverOffset`) para não engolir a boca do lado. Os mobs e os
--- obstáculos ficam fora dele.
+-- Rio de lava com a Ponte dos Poceiros (Poços de Calor) ou o canal com correnteza (Cisternas): numa gruta de combate
+-- com duas bocas de frente uma para a outra; o rio corre de parede a parede, cortando a linha entre elas (a Ponte fica
+-- nessa linha; o canal se atravessa andando). Se a gruta tem outras bocas (nos lados), o rio sai do meio
+-- (`riverOffset`) para não engolir a boca do lado. Os mobs e os obstáculos ficam fora dele.
 local function planRiver(built: CavernBuilder.BuiltCavern, env: Env, rng: Random)
-	if not env.lavaRiver then
+	if not env.lavaRiver and not env.waterChannel then
 		return
 	end
+	local water = not env.lavaRiver
 	local cfg = Caverns.pieces
+	local width = if water then Caverns.hazards.channelWidth else cfg.riverWidth
 	type Candidate = { gruta: Gruta, pathAlongZ: boolean }
 	local candidates: { Candidate } = {}
 	for _, gruta in built.grutas do
@@ -409,7 +413,7 @@ local function planRiver(built: CavernBuilder.BuiltCavern, env: Env, rng: Random
 			end
 			local half = math.min(gruta.halfX, gruta.halfZ)
 			-- com boca do lado, o rio sai do meio: precisa caber entre o meio e a parede
-			local fits = #gruta.mouths == 2 or half >= cfg.riverOffset + cfg.riverWidth / 2 + 12
+			local fits = #gruta.mouths == 2 or half >= cfg.riverOffset + width / 2 + 12
 			if fits and dirs.N and dirs.S then
 				table.insert(candidates, { gruta = gruta, pathAlongZ = true })
 			elseif fits and dirs.E and dirs.W then
@@ -430,12 +434,42 @@ local function planRiver(built: CavernBuilder.BuiltCavern, env: Env, rng: Random
 	gruta.river = {
 		center = center,
 		alongX = alongX,
-		halfWidth = cfg.riverWidth / 2,
+		halfWidth = width / 2,
 		halfLength = half + Caverns.terrain.wallOut + 6,
+		kind = if water then "Water" else "Lava",
+		depth = if water then Caverns.hazards.channelDepth else cfg.riverDepth,
+		-- sentido da correnteza (o sorteio só existe no canal: o rio de lava continua igual com a mesma semente)
+		flow = if water and rng:NextNumber() < 0.5 then -1 else 1,
 	}
 	local axis = if alongX then Vector3.xAxis else Vector3.zAxis
 	for t = -half, half, 10 do
-		table.insert(gruta.obstacles, { position = center + axis * t, radius = cfg.riverWidth / 2 + 4 })
+		table.insert(gruta.obstacles, { position = center + axis * t, radius = width / 2 + 4 })
+	end
+end
+
+-- Perigos do ambiente (Balance/Caverns > hazards) no chão das grutas de combate: cristais que soltam faísca (Veios da
+-- Fenda) ou gêiseres (Poços de Calor). Gerador próprio: não muda o resto do andar.
+local function planHazards(built: CavernBuilder.BuiltCavern, env: Env, seed: number)
+	local hazardKind: Caverns.HazardKind? = env.hazard
+	if not hazardKind then
+		return
+	end
+	local kind: Caverns.HazardKind = hazardKind
+	local cfg = Caverns.hazards
+	local rng = Random.new(seed + 47)
+	local range = if kind == "Faisca" then cfg.sparkCrystals else cfg.geysers
+	local radius = if kind == "Faisca" then cfg.sparkRadius else cfg.geyserRadius
+	for _, gruta in built.grutas do
+		if gruta.role == "Caminho" or gruta.role == "Ramo" or gruta.role == "Portal" then
+			for _ = 1, rng:NextInteger(range[1], range[2]) do
+				-- a área marcada inteira cabe no chão útil, longe das bocas, do meio e das poças
+				local spot = floorSpot(gruta, radius, rng)
+				if spot then
+					table.insert(gruta.hazards, { kind = kind, position = spot, radius = radius })
+					table.insert(gruta.obstacles, { position = spot, radius = radius })
+				end
+			end
+		end
 	end
 end
 
@@ -446,6 +480,7 @@ function CavernDecor.plan(built: CavernBuilder.BuiltCavern, env: Env, seed: numb
 	for _, gruta in built.grutas do
 		planPools(gruta, env, rng)
 	end
+	planHazards(built, env, seed)
 	local arena = built.arena
 	if arena then
 		-- Plataformas dos Poceiros (abrigo da ultimate do chefão), olhando para o centro
@@ -963,8 +998,73 @@ local function placeRootsAndRubble(
 	return placed
 end
 
+-- Canal das Cisternas: a água é Terrain (CavernTerrain); aqui a caixa da correnteza (tag Keys.Tags.Current: o cliente
+-- empurra o próprio personagem, o HazardService empurra os mobs), espuma correndo na superfície e luz ciano.
+local function placeChannel(gruta: Gruta, river: CavernBuilder.River, folder: Instance)
+	local cfg = Caverns.hazards
+	local axis = if river.alongX then Vector3.xAxis else Vector3.zAxis
+	local length = (if river.alongX then gruta.halfX else gruta.halfZ) * 2
+	local box = Instance.new("Part")
+	box.Name = "Correnteza"
+	box.Size = if river.alongX
+		then Vector3.new(length, river.depth + 4, river.halfWidth * 2)
+		else Vector3.new(river.halfWidth * 2, river.depth + 4, length)
+	box.CFrame = CFrame.new(river.center + Vector3.new(0, 2 - river.depth / 2, 0))
+	box.Transparency = 1
+	settle(box, false)
+	box:SetAttribute("Direcao", axis * river.flow)
+	box:SetAttribute("Velocidade", cfg.channelSpeed)
+	CollectionService:AddTag(box, Keys.Tags.Current)
+	box.Parent = folder
+	-- espuma: pontinhos brancos que descem o canal na velocidade da correnteza (mostra para onde ela leva)
+	local foam = Instance.new("Part")
+	foam.Name = "Espuma"
+	foam.Size = if river.alongX
+		then Vector3.new(2, 0.2, river.halfWidth * 1.6)
+		else Vector3.new(river.halfWidth * 1.6, 0.2, 2)
+	foam.CFrame = CFrame.new(
+		river.center - axis * river.flow * (length / 2 - 4) + Vector3.new(0, cfg.channelWaterLevel + 0.15, 0)
+	)
+	foam.Transparency = 1
+	settle(foam, false)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = SMOKE_TEXTURE
+	e.Color = ColorSequence.new(Color3.fromRGB(225, 245, 248))
+	e.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1.4) })
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.15, 0.55),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	e.Lifetime = NumberRange.new(length / cfg.channelSpeed * 0.8, length / cfg.channelSpeed)
+	e.Speed = NumberRange.new(cfg.channelSpeed)
+	e.EmissionDirection = if river.alongX
+		then (if river.flow > 0 then Enum.NormalId.Right else Enum.NormalId.Left)
+		else (if river.flow > 0 then Enum.NormalId.Back else Enum.NormalId.Front)
+	e.SpreadAngle = Vector2.new(0, 0)
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.Rate = 10
+	e.Parent = foam
+	foam.Parent = folder
+	for i = 1, 2 do
+		local holder = Instance.new("Part")
+		holder.Name = "LuzDoCanal"
+		holder.Transparency = 1
+		holder.Size = Vector3.one
+		holder.CFrame = CFrame.new(river.center + axis * (i - 1.5) * length * 0.5 + Vector3.new(0, 2, 0))
+		settle(holder, false)
+		light(holder, cfg.channelColor, 30, 1.2)
+		holder.Parent = folder
+	end
+end
+
 -- Rio de lava (superfície Neon abaixo do chão, luz e vapor) e a Ponte dos Poceiros por cima, no caminho
 local function placeRiver(gruta: Gruta, river: CavernBuilder.River, folder: Instance)
+	if river.kind == "Water" then
+		placeChannel(gruta, river, folder)
+		return
+	end
 	local cfg = Caverns.pieces
 	local decor = Caverns.decor
 	local lava = Instance.new("Part")
@@ -1196,7 +1296,8 @@ local function decorateGruta(
 			if river then
 				local cross = if river.alongX then z - river.center.Z else x - river.center.X
 				if math.abs(cross) < river.halfWidth + 3 + math.noise(x / 6, z / 6, s) * 2 then
-					return CRACKED_LAVA -- o leito e as margens do rio
+					-- o leito e as margens: crosta de lava no rio de lava, lama no canal
+					return if river.kind == "Lava" then CRACKED_LAVA else Enum.Material.Mud
 				end
 			end
 			if

@@ -224,7 +224,25 @@
     **Ainda não:** o **Arquivo Soterrado** do lobby (noroeste) para reler as Tábuas (a área não existe ainda; a leitura
     hoje é só na hora de achar), as outras bocas do guia (Escora Solta, Pedras-Eco: ambientes que ainda não existem),
     mob raro, atalho e cosmético na Gruta Esquecida.
-  - **Ainda não:** perigos dos ambientes, elite (o Caldeirão não tem malha),
+  - **Perigos dos ambientes (28/11; decisões do designer):** dano **médio**, fixo como a lava (a Defesa não reduz; a
+    esquiva escapa), **só nos jogadores** (as Lascas não levam), **poucos e lentos**, sempre ativos nas grutas de combate
+    (caminho, ramos e a do Portal), mas só disparam com alguém do grupo na gruta. O aviso é o círculo vermelho no chão e
+    movimento (guia: luz que pulsa, faísca, tremor).
+    - **Musgo-Lume:** nenhum (o andar de aprender, guia).
+    - **Veios da Fenda:** 1 a 2 **cristais** por gruta; a cada 7 s o cristal pulsa e treme (aviso de 1,2 s, círculo de
+      8) e solta faísca: **16** (≈ um golpe da Lasca no andar 1; 16% da vida no nível 1, 6% no nível 10).
+    - **Poços de Calor:** 2 a 3 **gêiseres** por gruta (boca rachada em brasa num anel de pedras, com um fio de vapor);
+      a cada 6 a 9 s o vapor engrossa e as pedras tremem (aviso de 1 s, círculo de 5), depois sobe um jato de vapor:
+      **26** e um arremesso para cima (~22 studs; ≈ um golpe no andar 3).
+    - **Cisternas Afogadas:** um **canal** de água rasa (18 de largura) de parede a parede numa gruta do caminho, como o
+      rio de lava dos Poços (mesma escolha de gruta), com **correnteza** de 8 studs/s e espuma mostrando o sentido. Sem
+      dano. Medido: atravessar leva ~1,2 s e arrasta ~8 studs; contra a correnteza o jogador sobe a ~10 studs/s; parado,
+      desce a 8. Os mobs também são arrastados. A água fica 1,2 abaixo das margens: com o nível das poças (0,25), o
+      personagem nadava no canal.
+    Descartados: dano leve (10/15: o grupo ignoraria o aviso) e forte (24/40: dois gêiseres tiram 80% da vida no nível
+    1); acertar os mobs (atraí-los para o aviso); correnteza nas poças (pouco visível) e canal com dano; muitos perigos
+    (a gruta vira campo minado) e perigos só durante a luta.
+  - **Ainda não:** elite (o Caldeirão não tem malha),
     Brasa de Áuren, os outros mobs do guia (Pilão, Gira-Brasa) e o fator exato da recompensa (sai do tempo medido
     da run nova).
 - Cada andar é um labirinto gerado a partir de salas sorteadas: **8 a 12 salas**, sempre com caminho garantido
