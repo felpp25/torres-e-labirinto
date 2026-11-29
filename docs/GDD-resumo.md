@@ -583,6 +583,13 @@ Cada classe primária evolui para uma classe avançada (detalhes de habilidades 
     ilhotas; **vaga-lumes** sobre a água. **Poço de Calor só visual** (lava borbulhando com vapor, sem dano: o lobby é
     seguro). Descartados: água escura só espelhada (vira um buraco preto de longe), turquesa clara, lava que queima e o
     píer de madeira. O espaço atrás da queda fica para o Túnel dos Ecos; o Espelho do Lago fica para depois.
+    **Galerias Altas (29/11):** 10 casas partidas de Áuren nas saliências (oeste, leste e cantos do norte); **4 com
+    interior** (cama, mesa, banquinhos, lanterna que acende, caixas) e **porta que qualquer um abre** (vale para
+    todos); as outras em ruína (uma com a porta entupida de entulho). Duas casas mais altas, numa plataforma de pedra
+    com **escada de madeira**; **ponte de corda** ligando as saliências do norte por trás do altar; **Braseiros de
+    Áuren** que acendem (nas rampas, nas cabeceiras da ponte e no meio das saliências); **mirantes com banco** olhando
+    a nave. Descartados: todas as casas por dentro (repetitivo e pesado no celular), só fachadas, porta que abre só
+    para quem clicou.
   - **Mercado das Raízes em "L" (decisão do designer, 26/11/2026):** as bancas saíram; no canto sudeste ficam só os
     dois prédios: a Loja do Tanu no lado leste, de frente para o meio do Mercado, e a Forja de Cristal no lado sul, de
     costas para a rampa das Galerias Altas e de frente para quem vem do spawn (olhando para a Forja, a Loja fica à

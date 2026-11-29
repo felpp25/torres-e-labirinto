@@ -262,6 +262,15 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     anéis, filete lateral; drusas e 3 luzes no fundo; assentos (pedra e tronco do Acampamento); vaga-lumes; Poço de
     Calor de CrackedLava (Neon liso parecia plástico) com bolhas, vapor e luz que treme. A água (cor, transparência,
     reflexo, ondas) é do `client/LightingPresets` (`water`): o lobby tem a do lago e as torres a de antes. v227 = Lago.
+  - **Galerias Altas** (fase 6, 29/11; `scripts/blender/galerias.py` -> asset `85407186064825` ->
+    `scripts/lobby1-galerias.luau`, que refaz `Workspace/Lobby1/Roleplay/Galerias Altas`): 10 casas de pedra lavrada
+    nos lugares do blockout (4 inteiras com interior: cama, mesa, banquinhos com Seat, lanterna que acende; 6 em
+    ruína), as casas 2 e 6 (com o rótulo) numa plataforma com escada; a porta vira um Model "Porta" com o pivô na
+    dobradiça e o Attribute `Porta` (o `RoleplayService.setupDoor` abre e fecha para todos com tween). Malha com vãos
+    (casa com porta): `CollisionFidelity = PreciseConvexDecomposition` (dá para mudar pelo `execute_luau` no Edit; com o
+    padrão a porta podia fechar). Ponte de corda (x de -82 a 82, z -260) com piso e grade invisíveis seguindo a
+    barriga; escada com rampa invisível; 6 Braseiros de Áuren (os 2 provisórios da pasta Luzes saíram) com o fogo de
+    partículas da fogueira; 4 mirantes com banco. v230 = Galerias.
   - **Piso de Áuren** = `Workspace/Lobby1/Nave/Avenida das Colunas`, um Model só com as 47 `Laje` (as colunas ficam
     em `Colunas do Salão`). Topo das lajes em y ≈ 0,4 (centro −0,1, apoiadas no chão de −0,6). Em 28/11 o modelo
     apareceu girado ~4,5° pelo pivô (provável giro sem querer no Studio): virou uma rampa de y −2 a 10 na avenida.

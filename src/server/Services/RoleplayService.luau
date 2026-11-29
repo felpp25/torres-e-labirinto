@@ -6,6 +6,7 @@
 --   apagam pelo prompt, para todos no servidor. A peça "Luz" troca Neon/apagada (cor acesa no Attribute "CorAcesa"),
 --   as luzes e partículas do modelo ligam/desligam e as peças com o Attribute "Chama" somem; nome no prompt pelo
 --   Attribute "NomeLuz";
+-- - portas das casas das Galerias Altas (Model com o Attribute "Porta"): abrem e fecham pelo prompt, para todos;
 -- - Quadro de Avisos do Acampamento (Model com Keys.NoticeBoardAttr): prompt "Ler"; a janela é do cliente
 --   (client/Controllers/NoticeBoardController), porque os avisos são fixos (Story/Notices) e não há nada a validar;
 -- - Estante dos Poceiros (Arquivo Soterrado): uma Tábua dos Poceiros em cada um dos 8 nichos (Attachments "Nicho_n").
@@ -16,6 +17,7 @@
 
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage: ServerStorage = game:GetService("ServerStorage")
+local TweenService: TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage.Shared
 local Keys = require(Shared.Keys)
@@ -27,6 +29,8 @@ local PlayerSchema = require(script.Parent.Parent.Data.PlayerSchema)
 local ProgressionService = require(script.Parent.ProgressionService)
 
 local LANTERN_COOLDOWN = 0.4 -- s entre dois cliques na mesma lanterna (anti-spam)
+local DOOR_TIME = 0.6 -- s para a porta abrir ou fechar
+local DOOR_COOLDOWN = 0.7
 local LIT_COLOR = Color3.fromRGB(255, 184, 92) -- a luz de Áuren (#FFB85C)
 local UNLIT_COLOR = Color3.fromRGB(70, 58, 48)
 local WRITING = Color3.fromRGB(200, 96, 34) -- a escrita da Tábua (igual à da Gruta Esquecida)
@@ -163,6 +167,44 @@ local function setupShelf(estante: Model)
 	end
 end
 
+-- ------------------------------------------------------------------ Portas (Galerias Altas)
+
+-- Porta: Model com o Attribute "Porta" = true e o pivô na dobradiça (fechada); gira AnguloAberta graus em y (padrão
+-- -100: para dentro da casa) pelo prompt, para todos no servidor (decisão do designer de 29/11: "qualquer um abre")
+local function setupDoor(door: Model)
+	local leaf = door.PrimaryPart
+	if not leaf or leaf:FindFirstChildOfClass("ProximityPrompt") then
+		return
+	end
+	local closed = door:GetPivot()
+	local angle = door:GetAttribute("AnguloAberta")
+	local opened = closed * CFrame.Angles(0, math.rad(if typeof(angle) == "number" then angle else -100), 0)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Abrir"
+	prompt.ObjectText = "Porta"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = PROMPT_DISTANCE
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = leaf
+	local pivot = Instance.new("CFrameValue")
+	pivot.Value = closed
+	pivot.Changed:Connect(function(value: CFrame)
+		door:PivotTo(value)
+	end)
+	local last = 0
+	prompt.Triggered:Connect(function()
+		if os.clock() - last < DOOR_COOLDOWN then
+			return
+		end
+		last = os.clock()
+		local open = door:GetAttribute("Aberta") ~= true
+		door:SetAttribute("Aberta", open)
+		prompt.ActionText = if open then "Fechar" else "Abrir"
+		local info = TweenInfo.new(DOOR_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		TweenService:Create(pivot, info, { Value = if open then opened else closed }):Play()
+	end)
+end
+
 -- ------------------------------------------------------------------ Quadro de Avisos
 
 local function setupBoard(board: Model)
@@ -192,6 +234,8 @@ function RoleplayService.start()
 			setupLantern(d)
 		elseif d:IsA("Model") and d:GetAttribute(Keys.NoticeBoardAttr) == true then
 			setupBoard(d)
+		elseif d:IsA("Model") and d:GetAttribute("Porta") == true then
+			setupDoor(d)
 		end
 	end
 	local roleplay = lobby:FindFirstChild("Roleplay")
