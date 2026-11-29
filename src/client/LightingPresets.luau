@@ -32,10 +32,41 @@ export type Preset = {
 	colorCorrection: { brightness: number, contrast: number, saturation: number, tintColor: Color3 },
 	sunRays: { enabled: boolean, intensity: number, spread: number },
 	sky: { starCount: number, celestialBodiesShown: boolean },
-	waterColor: Color3, -- cor da água do Terrain (propriedade do Terrain, vale para o mundo inteiro: troca junto)
+	-- água do Terrain (propriedades do Terrain, valem para o mundo inteiro: trocam junto com o lugar)
+	water: Water,
 }
 
-local WATER_LOBBY = Color3.fromRGB(28, 30, 48) -- a do place (Lago Espelhado do lobby)
+export type Water = {
+	color: Color3,
+	transparency: number,
+	reflectance: number,
+	waveSize: number,
+	waveSpeed: number,
+}
+
+-- a de antes do Lago Espelhado (escura, parada e espelhada): torre e caverna continuam com ela
+local WATER_DEFAULT: Water = {
+	color = Color3.fromRGB(28, 30, 48),
+	transparency = 0.25,
+	reflectance = 1,
+	waveSize = 0,
+	waveSpeed = 0,
+}
+-- Lago Espelhado (designer, 29/11: "brilho vindo do fundo"): transparente o bastante para a luz ciano dos cristais do
+-- fundo aparecer, ainda espelhando a cascata; ondinhas lentas. Com a água parada e reflexo 1 o lago ficava preto.
+local WATER_LAKE: Water = {
+	color = Color3.fromRGB(20, 70, 82),
+	transparency = 0.75,
+	reflectance = 0.45,
+	waveSize = 0.05,
+	waveSpeed = 6,
+}
+
+local function waterWith(color: Color3): Water
+	local w = table.clone(WATER_DEFAULT)
+	w.color = color
+	return w
+end
 
 -- Caverna fechada: a luz do "céu" (OutdoorAmbient e EnvironmentDiffuse) é bloqueada pelo teto. O Roblox calcula esse
 -- bloqueio aos poucos e só perto da câmera: nos primeiros segundos tudo recebia a luz do céu e depois escurecia em
@@ -70,7 +101,7 @@ local Lobby1: Preset = {
 	sunRays = { enabled = false, intensity = 0.01, spread = 0.1 }, -- caverna fechada, sem sol
 	-- Sem estrelas nem lua: medido em Play, o céu da meia-noite vazava por trás do teto escuro (pontinhos brancos)
 	sky = { starCount = 0, celestialBodiesShown = false },
-	waterColor = WATER_LOBBY,
+	water = WATER_LAKE,
 }
 
 -- Torre em caverna (Torre 1, Caverna das Profundezas): fechada como o lobby, então a mesma regra (luz de fundo toda
@@ -103,7 +134,7 @@ local Caverna: Preset = {
 	},
 	sunRays = { enabled = false, intensity = 0.01, spread = 0.1 },
 	sky = { starCount = 0, celestialBodiesShown = false },
-	waterColor = WATER_LOBBY,
+	water = WATER_DEFAULT,
 }
 
 -- Mesma caverna com outro tom: luz de fundo, névoa (cor e cor ao longe) e água
@@ -113,7 +144,7 @@ local function cavernVariant(ambient: Color3, fog: Color3, decay: Color3, water:
 	preset.atmosphere = table.clone(Caverna.atmosphere)
 	preset.atmosphere.color = fog
 	preset.atmosphere.decay = decay
-	preset.waterColor = water or WATER_LOBBY
+	preset.water = if water then waterWith(water) else WATER_DEFAULT
 	return preset
 end
 
@@ -151,7 +182,7 @@ local Tower: Preset = {
 	colorCorrection = { brightness = 0, contrast = 0, saturation = 0, tintColor = Color3.new(1, 1, 1) },
 	sunRays = { enabled = true, intensity = 0.01, spread = 0.1 },
 	sky = { starCount = 3000, celestialBodiesShown = true },
-	waterColor = WATER_LOBBY,
+	water = WATER_DEFAULT,
 }
 
 -- preset de cada ambiente da caverna (Balance/Caverns > environments); sem ambiente: Caverna

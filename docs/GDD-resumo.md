@@ -575,6 +575,14 @@ Cada classe primária evolui para uma classe avançada (detalhes de habilidades 
     exigiria o filtro de texto do Roblox): 9 bilhetes de exploradores em três temas (procurar grupo, recados,
     encontros), textos aprovados pelo designer. Descartados: recados dos jogadores escolhidos de uma lista e o misto
     dos dois; braseiros (por enquanto). Sons das áreas ficam para uma etapa só, no fim (decisão do designer).
+    **Lago Espelhado (29/11; "cachoeira e lago bem realistas e bonitos"):** contorno orgânico com enseadas, prainha de
+    areia do lado de quem chega e duas ilhotas; a Cascata do Abismo sai de uma boca no paredão da saliência norte e cai
+    num poço fundo (lâmina em camadas com espuma, gotas, névoa e anéis; um filete fino ao lado); a água tem **brilho
+    vindo do fundo** (drusas de cristal ciano submersas e luz debaixo d'água; superfície ainda espelhada); pedras e um
+    tronco para sentar na prainha, olhando a queda; **plantas que brilham** (brotos e cogumelos ciano) na margem e nas
+    ilhotas; **vaga-lumes** sobre a água. **Poço de Calor só visual** (lava borbulhando com vapor, sem dano: o lobby é
+    seguro). Descartados: água escura só espelhada (vira um buraco preto de longe), turquesa clara, lava que queima e o
+    píer de madeira. O espaço atrás da queda fica para o Túnel dos Ecos; o Espelho do Lago fica para depois.
   - **Mercado das Raízes em "L" (decisão do designer, 26/11/2026):** as bancas saíram; no canto sudeste ficam só os
     dois prédios: a Loja do Tanu no lado leste, de frente para o meio do Mercado, e a Forja de Cristal no lado sul, de
     costas para a rampa das Galerias Altas e de frente para quem vem do spawn (olhando para a Forja, a Loja fica à

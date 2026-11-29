@@ -251,6 +251,17 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     fazia o GLB sair com "Nome.001": o `export_glb` agora tira o nome dela. Rótulos dos lugares (BillboardGui
     `Rotulo`) ficam numa Part-âncora "Rotulo" (o do Arquivo se perdeu na 1ª montagem e foi refeito). v221 = Acampamento;
     v222 = fogo de partículas.
+  - **Lago Espelhado** (fase 6, 29/11): o Terrain do lago (contorno orgânico, prainha de areia, 2 ilhotas, poço fundo
+    no pé da queda e a BOCA em arco da Cascata do Abismo no paredão da saliência norte, borda em y = 24) sai do
+    `lobby1-terreno` com `ONLY_LAKE = true` (reescreve só `LAKE_BOX`). **Medido: gravar Water com ocupação parcial
+    numa célula que já é sólida NÃO muda nada** (o script limpa a região com ar antes; o raycast e o ReadVoxels no Edit
+    logo depois mostravam o lago velho). Depois, `scripts/lobby1-lago.luau` monta `Workspace/Lobby1/Roleplay/Lago
+    Espelhado` (peças de `scripts/blender/lago.py` -> asset `92269587520613`: drusas, BrotoLume, CogumeloLume, Poço de
+    Calor): cascata de Beams em camadas (textura própria do `scripts/lobby1-lago-texturas.py`, Decals
+    `104989874904039`/`82532374639428`/`74170586838442`; ids de imagem no script), espuma, gotas, névoa, borrifos,
+    anéis, filete lateral; drusas e 3 luzes no fundo; assentos (pedra e tronco do Acampamento); vaga-lumes; Poço de
+    Calor de CrackedLava (Neon liso parecia plástico) com bolhas, vapor e luz que treme. A água (cor, transparência,
+    reflexo, ondas) é do `client/LightingPresets` (`water`): o lobby tem a do lago e as torres a de antes. v227 = Lago.
   - **Piso de Áuren** = `Workspace/Lobby1/Nave/Avenida das Colunas`, um Model só com as 47 `Laje` (as colunas ficam
     em `Colunas do Salão`). Topo das lajes em y ≈ 0,4 (centro −0,1, apoiadas no chão de −0,6). Em 28/11 o modelo
     apareceu girado ~4,5° pelo pivô (provável giro sem querer no Studio): virou uma rampa de y −2 a 10 na avenida.

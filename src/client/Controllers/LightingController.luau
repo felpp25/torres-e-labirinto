@@ -103,7 +103,12 @@ local function apply(preset: LightingPresets.Preset)
 	s.StarCount = preset.sky.starCount
 	s.CelestialBodiesShown = preset.sky.celestialBodiesShown
 
-	workspace.Terrain.WaterColor = preset.waterColor
+	local terrain = workspace.Terrain
+	terrain.WaterColor = preset.water.color
+	terrain.WaterTransparency = preset.water.transparency
+	terrain.WaterReflectance = preset.water.reflectance
+	terrain.WaterWaveSize = preset.water.waveSize
+	terrain.WaterWaveSpeed = preset.water.waveSpeed
 end
 
 local function refresh()

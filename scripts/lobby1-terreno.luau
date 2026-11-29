@@ -21,11 +21,27 @@ local abs, max, min, sqrt, noise, clamp = math.abs, math.max, math.min, math.sqr
 local AIR, ROCK, BASALT, SLATE, WATER =
 	Enum.Material.Air, Enum.Material.Rock, Enum.Material.Basalt, Enum.Material.Slate, Enum.Material.Water
 local GROUND, MUD, GRASS, LEAFY = Enum.Material.Ground, Enum.Material.Mud, Enum.Material.Grass, Enum.Material.LeafyGrass
+local SAND = Enum.Material.Sand
+
+-- true = reescreve SÓ a região do Lago Espelhado (LAKE_BOX: lago, margem, paredão da saliência norte com a boca da
+-- cascata), sem o tubo do poço e sem os rochedos. Para mexer no lago sem refazer o lobby inteiro (e sem rodar de novo
+-- o lobby1-entradas). Depois: o lobby1-revestimento com ONLY_PLANTS e o scripts/lobby1-lago.luau.
+local ONLY_LAKE = false
+local LAKE_BOX = { Vector3.new(84, -24, -300), Vector3.new(224, 60, -112) }
 
 local WALL = 292 -- meia-largura da caverna (paredes com ruído de ±10; com a espessura, ~600 × 600)
 local SHAFT_X, SHAFT_Z = 0, -106 -- poço acima do Coração do Abismo (o feixe entra por ele)
-local LAKE_X, LAKE_Z, LAKE_RX, LAKE_RZ = 150, -185, 50, 52 -- Lago Espelhado
+local LAKE_X, LAKE_Z, LAKE_RX, LAKE_RZ = 150, -185, 50, 52 -- Lago Espelhado (contorno orgânico em volta da elipse)
 local WATER_LEVEL = -0.5
+-- Cascata do Abismo (designer, 29/11: "cachoeira bem realista"): a água sai de uma BOCA em arco escavada no paredão da
+-- saliência norte (como na referência 07) e cai no poço fundo do lago. FALL_X = meio da boca; a borda (por onde a água
+-- passa) fica em y = FALL_LIP; o pé da queda (o poço) em FALL_Z
+local FALL_X, FALL_LIP, FALL_Z = 160, 24, -236
+local MOUTH_HALF, MOUTH_HEIGHT, MOUTH_DEPTH = 7, 10, 12 -- meia-largura, altura do arco e fundo da boca (para dentro)
+-- prainha: o lado sudoeste do lago (por onde se chega da nave), rasa e de areia
+local BEACH_ANGLE = math.atan2(45, -50)
+-- ilhotas de pedra saindo da água (x, z, raio)
+local ISLETS = { { 134, -170, 5 }, { 172, -196, 3.5 } }
 
 -- Cores tiradas da paleta das referências 06 e 07 (método do vídeo "Environmental Art", do BONES): na imagem a rocha é
 -- um cinza-violeta pouco saturado (~71/70/81 a 104/105/132) e o chão uma terra amarronzada (~68/46/41 a 111/71/54).
@@ -42,13 +58,15 @@ Terrain:SetMaterialColor(MUD, Color3.fromRGB(205, 192, 182))
 -- Musgo (Musgo-Lume): Grass tem as folhinhas animadas (Decoration)
 Terrain:SetMaterialColor(GRASS, Color3.fromRGB(150, 205, 150))
 Terrain:SetMaterialColor(LEAFY, Color3.fromRGB(130, 180, 130))
+Terrain:SetMaterialColor(SAND, Color3.fromRGB(196, 184, 168)) -- a prainha do lago (areia acinzentada de caverna)
 Terrain.Decoration = true
--- Lago Espelhado: água parada e refletindo
-Terrain.WaterColor = Color3.fromRGB(28, 30, 48)
-Terrain.WaterReflectance = 1
-Terrain.WaterTransparency = 0.25
-Terrain.WaterWaveSize = 0
-Terrain.WaterWaveSpeed = 0
+-- Lago Espelhado (espelho do preset Lobby1 do client/LightingPresets, que é quem vale no jogo: o cliente troca a água
+-- por lugar). Transparente para a luz ciano do fundo aparecer; com reflexo 1 e água parada o lago ficava preto.
+Terrain.WaterColor = Color3.fromRGB(20, 70, 82)
+Terrain.WaterReflectance = 0.45
+Terrain.WaterTransparency = 0.75
+Terrain.WaterWaveSize = 0.05
+Terrain.WaterWaveSpeed = 6
 
 local function n2(a: number, b: number, f: number): number
 	return noise(a * f + 11.3, b * f - 7.1, SEED * 0.013)
@@ -56,6 +74,25 @@ end
 
 local function n3(a: number, b: number, c: number, f: number): number
 	return noise(a * f + 3.7, b * f + 5.9, c * f - 2.3)
+end
+
+-- Forma do Lago Espelhado num ponto do chão: e (distância normalizada: < 1 = água; o contorno ondula com o ângulo, em
+-- enseadas, nada de elipse perfeita), profundidade no ponto e quanto ali é prainha (0 a 1)
+local function lakeShape(x: number, z: number): (number, number, number)
+	local dx, dz = (x - LAKE_X) / LAKE_RX, (z - LAKE_Z) / LAKE_RZ
+	local a = math.atan2(dz, dx)
+	local ca, sa = math.cos(a), math.sin(a)
+	local wobble = 1
+		+ 0.32 * noise(ca * 1.4 + 3.1, sa * 1.4 - 1.7, 0.37)
+		+ 0.14 * noise(ca * 3.3 - 2.2, sa * 3.3 + 4.4, 0.71)
+	local fall = sqrt((x - FALL_X) ^ 2 + (z - FALL_Z) ^ 2)
+	-- a enseada da cascata: o lago avança até o pé do paredão, onde a água cai
+	local e = sqrt(dx * dx + dz * dz) / wobble - 0.45 * math.exp(-(fall / 16) ^ 2)
+	local diff = abs(((a - BEACH_ANGLE + math.pi) % (2 * math.pi)) - math.pi)
+	local beach = clamp(1 - diff / 0.5, 0, 1)
+	local depth = (12 - 9 * beach) * (1 - e * e)
+	depth += 6 * math.exp(-(fall / 13) ^ 2) -- o poço fundo no pé da queda
+	return e, depth, beach
 end
 
 -- "Raio" de quadrado arredondado: a planta da caverna
@@ -80,8 +117,8 @@ end
 -- Rótulos de onde cada voxel veio (escolhe o material)
 local FLOOR, CEILING, WALLS, LEDGE, RIDGE, RAMP, MOUND = 1, 2, 3, 4, 5, 6, 7
 
--- Distância "para dentro da rocha" (positiva = rocha), de onde ela veio e se o ponto está na bacia do lago
-local function sample(x: number, y: number, z: number): (number, number, boolean)
+-- Distância "para dentro da rocha" (positiva = rocha), de onde ela veio e o nível da água ali (nil = sem água)
+local function sample(x: number, y: number, z: number): (number, number, number?)
 	local r = roundedRadius(x, z)
 	local s = min(r / WALL, 1)
 	local ax, az = abs(x), abs(z)
@@ -157,19 +194,41 @@ local function sample(x: number, y: number, z: number): (number, number, boolean
 
 	d = carveShaft(x, y, z, d)
 
-	-- bacia do Lago Espelhado (até 11 de fundo)
+	-- boca da Cascata do Abismo: arco escavado no paredão da saliência norte, com o chão (a borda) em FALL_LIP
+	local faceZ = 240 + n2(x, y, 1 / 14) * 6 -- onde fica o paredão (o mesmo ruído da saliência)
+	local inMouth = false
+	if y > FALL_LIP - 2 and abs(x - FALL_X) < MOUTH_HALF + 2 and -z > faceZ - 4 and -z < faceZ + MOUTH_DEPTH then
+		local up = (y - FALL_LIP) / MOUTH_HEIGHT -- 0 na borda, 1 no alto do arco
+		local half = MOUTH_HALF * sqrt(max(0, 1 - up * up)) + n3(x, y, z, 1 / 4) * 0.8
+		local inside = min(half - abs(x - FALL_X), y - FALL_LIP, faceZ + MOUTH_DEPTH - -z)
+		if -inside < d then
+			d = -inside
+		end
+		inMouth = inside > 0
+	end
+
+	-- bacia do Lago Espelhado
 	local inLake = false
-	local ex, ez = (x - LAKE_X) / LAKE_RX, (z - LAKE_Z) / LAKE_RZ
-	local e2 = ex * ex + ez * ez
-	if e2 < 1.3 then
-		local depth = 11 * (1 - e2)
-		local basin = min((1 - sqrt(e2)) * 50, y + depth, 6 - y)
+	local e, depth, beach = lakeShape(x, z)
+	if e < 1.35 then
+		local steep = 50 - 36 * beach -- prainha: margem que desce devagar
+		local basin = min((1 - e) * steep, y + depth, 6 - y)
 		if -basin < d then
 			d = -basin
 		end
-		inLake = e2 < 1
+		inLake = e < 1
 	end
-	return d, label, inLake
+	-- ilhotas de pedra saindo da água
+	for _, islet in ISLETS do
+		local dist = sqrt((x - islet[1]) ^ 2 + (z - islet[2]) ^ 2)
+		local rock = min(islet[3] + n3(x, y, z, 1 / 3) * 1.5 - dist, 1.4 + n2(x, z, 1 / 2) * 1.2 - y)
+		if rock > d then
+			d, label = rock, RIDGE
+		end
+	end
+	-- nível da água neste ponto (nil = seco): o lago, ou a lâmina rasa dentro da boca da cascata
+	local water: number? = if inLake then WATER_LEVEL elseif inMouth then FALL_LIP + 1.2 else nil
+	return d, label, water
 end
 
 -- Chance de musgo num chão (0 a 1): onde faz sentido haver umidade e raízes
@@ -185,10 +244,12 @@ local function mossChance(label: number, x: number, z: number): number
 	if x > 65 and x < 220 and z > 80 and z < 225 then
 		c += 0.55 -- Mercado das Raízes
 	end
-	local ex, ez = (x - LAKE_X) / LAKE_RX, (z - LAKE_Z) / LAKE_RZ
-	local e2 = ex * ex + ez * ez
-	if e2 < 2.4 then
-		c += 0.6 * (1 - max(0, e2 - 1) / 1.4) -- beira do Lago Espelhado
+	local e, _, beach = lakeShape(x, z)
+	if e < 1.1 or (beach > 0.3 and e < 1.25) then
+		return 0 -- debaixo d'água e na beira molhada (a grama do Terrain aparecia sob a água) e na prainha de areia
+	end
+	if e < 1.6 then
+		c += 0.6 * (1 - (e - 1.1) / 0.5) -- beira do Lago Espelhado
 	end
 	if label == LEDGE then
 		c += 0.35 -- topo das saliências das Galerias Altas
@@ -202,6 +263,9 @@ end
 -- perto da água); o resto (paredes, teto, laterais) é rocha
 local function materialFor(label: number, x: number, y: number, z: number, isTop: boolean): Enum.Material
 	local m = n3(x, y, z, 1 / 22)
+	if abs(x - FALL_X) < MOUTH_HALF + 4 and z < -232 and y > FALL_LIP - 4 and y < FALL_LIP + MOUTH_HEIGHT + 2 then
+		return SLATE -- dentro e na borda da boca da cascata: pedra molhada (sem musgo onde a água passa)
+	end
 	if isTop and label ~= CEILING then
 		if abs(x) < 28 and z > -80 and z < 112 then
 			return SLATE -- sob as lajes do Piso de Áuren
@@ -210,9 +274,15 @@ local function materialFor(label: number, x: number, y: number, z: number, isTop
 		if patch < mossChance(label, x, z) then
 			return if n2(z, x, 1 / 11) > 0.1 then LEAFY else GRASS
 		end
-		local ex, ez = (x - LAKE_X) / LAKE_RX, (z - LAKE_Z) / LAKE_RZ
-		if ex * ex + ez * ez < 1.6 then
-			return MUD
+		local e, depth, beach = lakeShape(x, z)
+		if beach > 0.3 and e < 1.25 and depth < 3.5 then
+			return SAND -- a prainha, dentro e fora d'água
+		end
+		if e < 1 then
+			return if m > 0.15 then SLATE else MUD -- fundo do lago: lama com pedras
+		end
+		if e < 1.3 then
+			return MUD -- margem molhada
 		end
 		return if m > 0.3 then MUD else GROUND
 	end
@@ -258,12 +328,17 @@ local function writeRegion(lo: Vector3, hi: Vector3, fn: VoxelFn)
 	end
 end
 
--- 1) casca da caverna
-writeRegion(Vector3.new(-344, -24, -344), Vector3.new(344, 184, 344), function(x: number, y: number, z: number)
-	local d, label, inLake = sample(x, y, z)
+-- 1) casca da caverna (ou só a região do lago, com ONLY_LAKE)
+local shellLo = if ONLY_LAKE then LAKE_BOX[1] else Vector3.new(-344, -24, -344)
+local shellHi = if ONLY_LAKE then LAKE_BOX[2] else Vector3.new(344, 184, 344)
+-- Medido (29/11): gravar Water com ocupação parcial numa célula que já é sólida NÃO muda nada (a célula continua
+-- sólida). Na primeira geração o Terrain estava vazio; para regravar uma região, limpe com ar antes.
+Terrain:FillRegion(Region3.new(shellLo, shellHi), RES, AIR)
+writeRegion(shellLo, shellHi, function(x: number, y: number, z: number)
+	local d, label, water = sample(x, y, z)
 	local occupancy = clamp(d / RES, 0, 1)
-	if inLake and occupancy < 0.5 then
-		local level = clamp((WATER_LEVEL - y) / RES + 0.5, 0, 1)
+	if water and occupancy < 0.5 then
+		local level = clamp((water - y) / RES + 0.5, 0, 1)
 		if level > 0 then
 			return WATER, level
 		end
@@ -274,6 +349,10 @@ writeRegion(Vector3.new(-344, -24, -344), Vector3.new(344, 184, 344), function(x
 	end
 	return AIR, 0
 end)
+if ONLY_LAKE then
+	print("[Lobby1] Terrain do lago gerado")
+	return
+end
 
 -- 2) tubo de rocha do poço, acima da casca (o poço é falso: termina numa tampa a y = 298)
 writeRegion(Vector3.new(-48, 184, -156), Vector3.new(48, 320, -56), function(x: number, y: number, z: number)
