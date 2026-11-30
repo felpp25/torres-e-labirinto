@@ -590,6 +590,16 @@ Cada classe primária evolui para uma classe avançada (detalhes de habilidades 
     Áuren** que acendem (nas rampas, nas cabeceiras da ponte e no meio das saliências); **mirantes com banco** olhando
     a nave. Descartados: todas as casas por dentro (repetitivo e pesado no celular), só fachadas, porta que abre só
     para quem clicou.
+    **Túnel dos Ecos (29/11):** passagem secreta de ~440 studs (~27 s andando) da gruta atrás da Cascata do Abismo
+    (chega-se por **pedras de pisar** encostadas no paredão, escondidas pela queda) até o Arquivo Soterrado, por dentro
+    da rocha atrás do altar. No meio, a **Parede dos Nomes**: os poceiros que a terra levou, gravados na pedra, com o
+    Tomé da Tábua 4 ("escrevemos o nome dele na parede, onde a luz não chega"); qualquer um lê pelo prompt, nada é salvo;
+    velas no degrau e uma picareta encostada. Saída no Arquivo por uma **estante de pedra que gira** (atrás da Estante
+    dos Poceiros; abre pelos dois lados, para todos, e fecha sozinha). **Cristais que acendem** quando qualquer jogador
+    passa perto e apagam devagar (fica o rastro de quem passou), **Musgo-Lume** e **gotas** pingando do teto com poças;
+    **restos dos poceiros**: escoras de madeira, trilhos, carrinho tombado, picareta, caixa e barril. Descartados: um
+    colecionável salvo na conta (pediria salvamento v12), inscrição de tema novo, sala do meio com banco, fenda sempre
+    aberta, parede que só abre por dentro, chegar nadando e entrar pela boca da cascata.
   - **Mercado das Raízes em "L" (decisão do designer, 26/11/2026):** as bancas saíram; no canto sudeste ficam só os
     dois prédios: a Loja do Tanu no lado leste, de frente para o meio do Mercado, e a Forja de Cristal no lado sul, de
     costas para a rampa das Galerias Altas e de frente para quem vem do spawn (olhando para a Forja, a Loja fica à

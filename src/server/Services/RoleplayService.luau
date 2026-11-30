@@ -6,7 +6,10 @@
 --   apagam pelo prompt, para todos no servidor. A peça "Luz" troca Neon/apagada (cor acesa no Attribute "CorAcesa"),
 --   as luzes e partículas do modelo ligam/desligam e as peças com o Attribute "Chama" somem; nome no prompt pelo
 --   Attribute "NomeLuz";
--- - portas das casas das Galerias Altas (Model com o Attribute "Porta"): abrem e fecham pelo prompt, para todos;
+-- - portas das casas das Galerias Altas (Model com o Attribute "Porta"): abrem e fecham pelo prompt, para todos; a
+--   estante que gira na saída do Túnel dos Ecos (Arquivo Soterrado) é uma porta que fecha sozinha;
+-- - inscrições na pedra (peça com Keys.InscriptionAttr: a Parede dos Nomes do Túnel dos Ecos): prompt "Ler"; o texto
+--   e a janela são do cliente (client/Controllers/InscriptionController), fixos em Story/Inscriptions;
 -- - Quadro de Avisos do Acampamento (Model com Keys.NoticeBoardAttr): prompt "Ler"; a janela é do cliente
 --   (client/Controllers/NoticeBoardController), porque os avisos são fixos (Story/Notices) e não há nada a validar;
 -- - Estante dos Poceiros (Arquivo Soterrado): uma Tábua dos Poceiros em cada um dos 8 nichos (Attachments "Nicho_n").
@@ -15,6 +18,7 @@
 --   nichos".
 -- Os bancos são Seats (sentar não precisa de script).
 
+local Players: Players = game:GetService("Players")
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage: ServerStorage = game:GetService("ServerStorage")
 local TweenService: TweenService = game:GetService("TweenService")
@@ -22,6 +26,7 @@ local TweenService: TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage.Shared
 local Keys = require(Shared.Keys)
 local Remotes = require(Shared.Remotes)
+local Inscriptions = require(Shared.Story.Inscriptions)
 local Notices = require(Shared.Story.Notices)
 local Tablets = require(Shared.Story.Tablets)
 
@@ -31,6 +36,7 @@ local ProgressionService = require(script.Parent.ProgressionService)
 local LANTERN_COOLDOWN = 0.4 -- s entre dois cliques na mesma lanterna (anti-spam)
 local DOOR_TIME = 0.6 -- s para a porta abrir ou fechar
 local DOOR_COOLDOWN = 0.7
+local DOOR_CLEARANCE = 9 -- studs da dobradiça: com alguém mais perto, a porta que fecha sozinha espera
 local LIT_COLOR = Color3.fromRGB(255, 184, 92) -- a luz de Áuren (#FFB85C)
 local UNLIT_COLOR = Color3.fromRGB(70, 58, 48)
 local WRITING = Color3.fromRGB(200, 96, 34) -- a escrita da Tábua (igual à da Gruta Esquecida)
@@ -169,8 +175,22 @@ end
 
 -- ------------------------------------------------------------------ Portas (Galerias Altas)
 
+-- Alguém (personagem vivo ou não) a menos de `radius` studs de `position`?
+local function someoneNear(position: Vector3, radius: number): boolean
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") and (root.Position - position).Magnitude < radius then
+			return true
+		end
+	end
+	return false
+end
+
 -- Porta: Model com o Attribute "Porta" = true e o pivô na dobradiça (fechada); gira AnguloAberta graus em y (padrão
--- -100: para dentro da casa) pelo prompt, para todos no servidor (decisão do designer de 29/11: "qualquer um abre")
+-- -100: para dentro da casa) pelo prompt, para todos no servidor (decisão do designer de 29/11: "qualquer um abre").
+-- Opcionais: "NomePorta" (texto do prompt; padrão "Porta"), "TextoAbrir" (padrão "Abrir") e "FechaSozinha" (s: fecha
+-- sozinha depois disso, quando não há ninguém perto; a estante que gira do Túnel dos Ecos)
 local function setupDoor(door: Model)
 	local leaf = door.PrimaryPart
 	if not leaf or leaf:FindFirstChildOfClass("ProximityPrompt") then
@@ -179,9 +199,13 @@ local function setupDoor(door: Model)
 	local closed = door:GetPivot()
 	local angle = door:GetAttribute("AnguloAberta")
 	local opened = closed * CFrame.Angles(0, math.rad(if typeof(angle) == "number" then angle else -100), 0)
+	local name = door:GetAttribute("NomePorta")
+	local openText = door:GetAttribute("TextoAbrir")
+	local autoClose = door:GetAttribute("FechaSozinha")
+	local openLabel = if typeof(openText) == "string" then openText else "Abrir"
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Abrir"
-	prompt.ObjectText = "Porta"
+	prompt.ActionText = openLabel
+	prompt.ObjectText = if typeof(name) == "string" then name else "Porta"
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = PROMPT_DISTANCE
 	prompt.RequiresLineOfSight = false
@@ -191,18 +215,54 @@ local function setupDoor(door: Model)
 	pivot.Changed:Connect(function(value: CFrame)
 		door:PivotTo(value)
 	end)
+	local openedAt = 0 -- quando abriu pela última vez (cada abertura tem o seu relógio de fechar sozinha)
+	local function setOpen(open: boolean)
+		door:SetAttribute("Aberta", open)
+		prompt.ActionText = if open then "Fechar" else openLabel
+		local info = TweenInfo.new(DOOR_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		TweenService:Create(pivot, info, { Value = if open then opened else closed }):Play()
+		if open and typeof(autoClose) == "number" then
+			local stamp = os.clock()
+			openedAt = stamp
+			task.delay(autoClose, function()
+				-- espera não ter ninguém no caminho dela (a estante passaria por dentro do personagem)
+				while openedAt == stamp and door:GetAttribute("Aberta") == true do
+					if not someoneNear(closed.Position, DOOR_CLEARANCE) then
+						setOpen(false)
+						return
+					end
+					task.wait(1)
+				end
+			end)
+		end
+	end
 	local last = 0
 	prompt.Triggered:Connect(function()
 		if os.clock() - last < DOOR_COOLDOWN then
 			return
 		end
 		last = os.clock()
-		local open = door:GetAttribute("Aberta") ~= true
-		door:SetAttribute("Aberta", open)
-		prompt.ActionText = if open then "Fechar" else "Abrir"
-		local info = TweenInfo.new(DOOR_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-		TweenService:Create(pivot, info, { Value = if open then opened else closed }):Play()
+		setOpen(door:GetAttribute("Aberta") ~= true)
 	end)
+end
+
+-- ------------------------------------------------------------------ Inscrições na pedra
+
+-- Peça com Keys.InscriptionAttr (id em Story/Inscriptions): prompt "Ler"; o texto na pedra e a janela são do cliente
+local function setupInscription(part: BasePart)
+	local id = part:GetAttribute(Keys.InscriptionAttr)
+	local inscription = if typeof(id) == "string" then Inscriptions[id] else nil
+	if not inscription or part:FindFirstChildOfClass("ProximityPrompt") then
+		return
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Ler"
+	prompt.ObjectText = inscription.title
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = PROMPT_DISTANCE
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute(Keys.InscriptionAttr, id)
+	prompt.Parent = part
 end
 
 -- ------------------------------------------------------------------ Quadro de Avisos
@@ -236,6 +296,8 @@ function RoleplayService.start()
 			setupBoard(d)
 		elseif d:IsA("Model") and d:GetAttribute("Porta") == true then
 			setupDoor(d)
+		elseif d:IsA("BasePart") and d:GetAttribute(Keys.InscriptionAttr) ~= nil then
+			setupInscription(d)
 		end
 	end
 	local roleplay = lobby:FindFirstChild("Roleplay")

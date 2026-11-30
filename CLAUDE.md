@@ -271,6 +271,20 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     padrão a porta podia fechar). Ponte de corda (x de -82 a 82, z -260) com piso e grade invisíveis seguindo a
     barriga; escada com rampa invisível; 6 Braseiros de Áuren (os 2 provisórios da pasta Luzes saíram) com o fogo de
     partículas da fogueira; 4 mirantes com banco. v230 = Galerias.
+  - **Túnel dos Ecos** (fase 6, 29/11; `scripts/blender/tunel.py` -> asset `87750414193767` -> `scripts/lobby1-tunel.luau`,
+    que escava o Terrain e refaz `Workspace/Lobby1/Roleplay/Túnel dos Ecos`): passagem secreta de 439 studs da gruta
+    atrás da Cascata do Abismo (3 pedras de pisar na margem oeste, sob a saliência) até o paredão atrás da Estante dos
+    Poceiros, contornando por trás a reentrância do altar (rocha maciça a partir de z = -312; a caverna acaba em -344).
+    O Terrain sai da função de distância do `PATH` (chão, meia-largura e altura por ponto) e NÃO mexe em células de água;
+    rodar de novo DEPOIS do `lobby1-terreno` (que apagaria o túnel); `ONLY_PIECES = true` refaz só as peças. As peças
+    acham as paredes pela mesma função (sem raycast). Saída: `EstanteQueGira` (porta do `RoleplayService` com
+    `NomePorta`/`TextoAbrir`/`FechaSozinha` = 15 s, só fecha sem ninguém a 9 studs; abre girando +90° para dentro do
+    túnel). Parede dos Nomes: placa invisível com a tag/Attribute `Inscricao` (`Story/Inscriptions`; o
+    `client/Controllers/InscriptionController` escreve na pedra e abre a janela). Cristais que acendem: Drusas do Lago com
+    a tag `CristalEco` (`client/Controllers/EchoCrystalController`; Model `Atomic`: com o streaming o Model chegava antes
+    das peças e nada acendia). Perto das paredes o Terrain real faz uma rampa que a
+    função de distância não vê: o passo final do script assenta cristais, musgo, poças e trilhos por raio (rode uma vez
+    inteiro e outra com `ONLY_PIECES`, já com o Terrain assentado). v234 = Túnel (antes do assentamento).
   - **Piso de Áuren** = `Workspace/Lobby1/Nave/Avenida das Colunas`, um Model só com as 47 `Laje` (as colunas ficam
     em `Colunas do Salão`). Topo das lajes em y ≈ 0,4 (centro −0,1, apoiadas no chão de −0,6). Em 28/11 o modelo
     apareceu girado ~4,5° pelo pivô (provável giro sem querer no Studio): virou uma rampa de y −2 a 10 na avenida.
@@ -288,7 +302,8 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
 - `screen_capture`: uma por vez (duas em paralelo: uma deu timeout e a outra veio em branco). BillboardGui não aparece
   na captura do modo Edit. O `execute_luau` não lê `Lighting.Technology` (falta de capability). Captura toda branca
   (até o céu) com o eixo de orientação mexendo = o Studio parou de desenhar o 3D (aconteceu depois de reescrever o
-  Terrain inteiro); um Play + Stop fez voltar.
+  Terrain inteiro); um Play + Stop fez voltar. Depois do `WriteVoxels` do Túnel dos Ecos, nem dois Play + Stop
+  resolveram (nem no Play): só reabrindo o Studio.
 - O jogo **ainda não é público**: vai a público quando o Lobby 2 estiver pronto com as duas torres (GDD > Visão geral).
 - O place está na nuvem com o nome antigo **"Torres e Labirinto"** (o título agora é "Ascending Labyrinths"; renomear
   no Creator Hub é AÇÃO MANUAL), placeId `91794479071367`, universeId `10776412975`

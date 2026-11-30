@@ -41,6 +41,8 @@ local CONTROLLERS: { [string]: Controller } = {
 	ShowcaseController = require(Controllers:WaitForChild("ShowcaseController")),
 	FlameController = require(Controllers:WaitForChild("FlameController")),
 	NoticeBoardController = require(Controllers:WaitForChild("NoticeBoardController")),
+	InscriptionController = require(Controllers:WaitForChild("InscriptionController")),
+	EchoCrystalController = require(Controllers:WaitForChild("EchoCrystalController")),
 }
 local CONTROLLER_ORDER: { string } = {
 	"LightingController",
@@ -66,6 +68,8 @@ local CONTROLLER_ORDER: { string } = {
 	"ShowcaseController",
 	"FlameController",
 	"NoticeBoardController",
+	"InscriptionController",
+	"EchoCrystalController",
 }
 
 for _, name in CONTROLLER_ORDER do

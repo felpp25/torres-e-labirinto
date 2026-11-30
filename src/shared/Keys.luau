@@ -15,6 +15,12 @@ Keys.Tags = table.freeze({
 	Current = "Correnteza",
 	-- luz de fogo (a da fogueira do Acampamento): o client/Controllers/FlameController faz tremer, só no cliente
 	FlameLight = "Tremula",
+	-- cristal do Túnel dos Ecos (Model): acende quando um jogador passa perto e apaga devagar depois; só no cliente
+	-- (client/Controllers/EchoCrystalController)
+	EchoCrystal = "CristalEco",
+	-- peça com uma inscrição na pedra (o id no Attribute Keys.InscriptionAttr): o cliente acha pela tag (com o
+	-- streaming, a peça chega depois)
+	Inscription = "Inscricao",
 })
 
 -- Aparência dos chefões vestidos (BossService veste; o client/Controllers/BossVisualController anima).
@@ -127,6 +133,9 @@ Keys.TabletDisplayAttr = "TabuaExposta"
 -- Attribute do Quadro de Avisos do Acampamento (Model) e do prompt "Ler" dele (RoleplayService põe; o
 -- client/Controllers/NoticeBoardController abre a janela quando o próprio jogador aciona)
 Keys.NoticeBoardAttr = "QuadroDeAvisos"
+-- Attribute de uma inscrição na pedra (a peça onde o texto fica) e do prompt "Ler" dela: o id em Story/Inscriptions
+-- (RoleplayService põe o prompt; o client/Controllers/InscriptionController escreve na pedra e abre a janela)
+Keys.InscriptionAttr = "Inscricao"
 
 -- Horário (relógio do servidor) em que o item pode ser usado de novo (recarga da poção).
 function Keys.itemReadyAttr(itemId: string): string
