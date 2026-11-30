@@ -12,6 +12,7 @@ local ServerStorage: ServerStorage = game:GetService("ServerStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Keys = require(Shared.Keys)
+local PlaceLabel = require(Shared.PlaceLabel)
 local Remotes = require(Shared.Remotes)
 local Npcs = require(Shared.Story.Npcs)
 
@@ -70,22 +71,22 @@ end
 local function nameTag(head: BasePart, def: Npcs.NpcDef)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "NameTag"
-	gui.Size = UDim2.fromOffset(180, 40)
+	gui.Size = UDim2.fromOffset(200, 50)
 	gui.StudsOffset = Vector3.new(0, 2.2, 0)
 	gui.MaxDistance = 60
 	gui.Parent = head
 	local name = Instance.new("TextLabel")
-	name.Size = UDim2.fromScale(1, 0.6)
+	name.Size = UDim2.fromScale(1, 0.68)
 	name.BackgroundTransparency = 1
 	name.Text = def.displayName
 	name.TextColor3 = def.color
 	name.TextStrokeTransparency = 0.2
 	name.TextScaled = true
-	name.Font = Enum.Font.GothamBlack
+	name.FontFace = PlaceLabel.TITLE_FACE
 	name.Parent = gui
 	local title = Instance.new("TextLabel")
-	title.Size = UDim2.fromScale(1, 0.4)
-	title.Position = UDim2.fromScale(0, 0.6)
+	title.Size = UDim2.fromScale(1, 0.32)
+	title.Position = UDim2.fromScale(0, 0.68)
 	title.BackgroundTransparency = 1
 	title.Text = def.title
 	title.TextColor3 = Color3.fromRGB(220, 220, 230)

@@ -1,12 +1,12 @@
 --!strict
 -- Entrada do jogador (PC, controle e celular) -> intenções para o servidor.
--- ContextActionService: cada ação vale para teclado/mouse/controle e, no celular, ganha um botão na tela.
+-- ContextActionService: cada ação vale para teclado/mouse/controle; no celular, o botão na tela é do client/TouchControls.
 -- O cliente faz uma PREVISÃO (recarga, stamina, combo) só para responder na hora; quem decide é o servidor.
 --
 -- PC: clique = ataque (combo de 3) | Q = esquiva | 1 = Palma de Ferro | 2 = Foco Interior | 3 = Chute Giratório
 --     | 4 = ultimate (Rajada de Cem Punhos)
 -- Controle: R2 = ataque | B = esquiva | Y = Palma | R1 = Foco | L2 = Chute | L1 = ultimate
--- Celular: botões "Atacar", "Esquiva", "Palma", "Foco", "Chute" e "Rajada" na tela
+-- Celular: botões de ataque, esquiva, habilidades e ultimate em volta do pulo (TouchControls)
 -- As teclas das habilidades vêm de client/Hotkeys, na ordem das habilidades da classe.
 
 local CollectionService: CollectionService = game:GetService("CollectionService")
@@ -25,15 +25,10 @@ local Classes = require(Balance:WaitForChild("Classes"))
 local Abilities = require(Balance:WaitForChild("Abilities"))
 
 local Hotkeys = require(script.Parent.Parent:WaitForChild("Hotkeys"))
+local TouchControls = require(script.Parent.Parent:WaitForChild("TouchControls"))
 local CombatFeedbackController = require(script.Parent.CombatFeedbackController)
 
 local localPlayer = Players.LocalPlayer
-
--- Posições dos botões no celular (perto do botão de pular, canto inferior direito). Habilidades: Hotkeys.
-local TOUCH_LAYOUT: { [string]: UDim2 } = {
-	Attack = UDim2.new(1, -190, 1, -120),
-	Dodge = UDim2.new(1, -120, 1, -200),
-}
 
 local InputController = {}
 
@@ -197,33 +192,28 @@ end
 function InputController.init() end
 
 function InputController.start()
-	ContextActionService:BindAction("Attack", onAttack, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2)
-	ContextActionService:BindAction("Dodge", onDodge, true, Enum.KeyCode.Q, Enum.KeyCode.ButtonB)
-
-	ContextActionService:SetTitle("Attack", "Atacar")
-	ContextActionService:SetTitle("Dodge", "Esquiva")
-	for action, position in TOUCH_LAYOUT do
-		ContextActionService:SetPosition(action, position)
-	end
+	ContextActionService:BindAction("Attack", onAttack, false, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2)
+	ContextActionService:BindAction("Dodge", onDodge, false, Enum.KeyCode.Q, Enum.KeyCode.ButtonB)
+	TouchControls.setHandler("Attack", onAttack)
+	TouchControls.setHandler("Dodge", onDodge)
 
 	-- Uma ação por habilidade da classe e uma para a ultimate (o nome da ação é o id da habilidade).
-	local function bindAbility(abilityId: string, slot: Hotkeys.Slot)
-		local def = Abilities[abilityId]
-		if not def then
+	local function bindAbility(abilityId: string, slot: Hotkeys.Slot, spotName: string)
+		if not Abilities[abilityId] then
 			return
 		end
-		ContextActionService:BindAction(abilityId, makeAbilityHandler(abilityId), true, slot.key, slot.pad)
-		ContextActionService:SetTitle(abilityId, def.shortName)
-		ContextActionService:SetPosition(abilityId, slot.touch)
+		local handler = makeAbilityHandler(abilityId)
+		ContextActionService:BindAction(abilityId, handler, false, slot.key, slot.pad)
+		TouchControls.setHandler(spotName, handler)
 	end
 	local classDef = Classes.byId[Classes.defaultClassId]
 	for index, abilityId in classDef.abilities do
 		local slot = Hotkeys.abilities[index]
 		if slot then
-			bindAbility(abilityId, slot)
+			bindAbility(abilityId, slot, `Ability{index}`)
 		end
 	end
-	bindAbility(classDef.ultimate, Hotkeys.ultimate)
+	bindAbility(classDef.ultimate, Hotkeys.ultimate, "Ultimate")
 end
 
 return InputController

@@ -15,95 +15,51 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Shop = require(Shared:WaitForChild("Balance"):WaitForChild("Shop"))
 local ActionBar = require(script.Parent.Parent:WaitForChild("ActionBar"))
 local Hotkeys = require(script.Parent.Parent:WaitForChild("Hotkeys"))
+local TouchControls = require(script.Parent.Parent:WaitForChild("TouchControls"))
+local UiKit = require(script.Parent.Parent:WaitForChild("UiKit"))
+local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 
 local localPlayer = Players.LocalPlayer
 
-local SHORT_NAMES: { [string]: string } = { HealthPotion = "Vida", StaminaPotion = "Stamina", ManaPotion = "Mana" }
-local ICON_COLORS: { [string]: Color3 } = {
-	HealthPotion = Color3.fromRGB(150, 40, 50),
-	StaminaPotion = Color3.fromRGB(150, 120, 30),
-	ManaPotion = Color3.fromRGB(40, 80, 160),
-}
-
-type Icon = { frame: Frame, name: TextLabel, count: TextLabel, overlay: Frame, timer: TextLabel }
+local ICONS: { [string]: string } =
+	{ HealthPotion = "PocaoVida", StaminaPotion = "PocaoStamina", ManaPotion = "PocaoMana" }
 
 local PotionController = {}
 
-local icons: { [string]: Icon } = {}
+local icons: { [string]: UiKit.SlotView } = {}
 
 local function numberAttr(name: string): number
 	local value = localPlayer:GetAttribute(name)
 	return if typeof(value) == "number" then value else 0
 end
 
-local function makeText(parent: Instance, text: string, y: number, height: number, textSize: number): TextLabel
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.new(1, 0, 0, height)
-	label.Position = UDim2.fromOffset(0, y)
-	label.Text = text
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.5
-	label.TextSize = textSize
-	label.Font = Enum.Font.GothamBold
-	label.ZIndex = 3
-	label.Parent = parent
-	return label
-end
-
 local function build()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "PotionGui"
 	gui.ResetOnSpawn = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = localPlayer:WaitForChild("PlayerGui")
+	local root = UiKit.canvas(gui)
 	for index, itemId in Shop.order do
-		local def = Shop.items[itemId]
-		local frame = Instance.new("Frame")
-		frame.Name = `Potion_{itemId}`
-		frame.Size = UDim2.fromOffset(ActionBar.iconSize, ActionBar.iconSize)
-		frame.Position = ActionBar.position(ActionBar.potionSlot(index)) -- depois da esquiva e das habilidades
-		frame.BackgroundColor3 = ICON_COLORS[itemId] or Color3.fromRGB(60, 60, 70)
-		frame.BackgroundTransparency = 0.2
-		frame.Parent = gui
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 10)
-		corner.Parent = frame
-
 		local slot = Hotkeys.potions[itemId]
-		makeText(frame, if slot then slot.label else "", 4, 16, 14)
-		local name = makeText(frame, SHORT_NAMES[itemId] or def.displayName, 22, 14, 12)
-		local count = makeText(frame, "x0", 40, 18, 15)
-
-		local overlay = Instance.new("Frame")
-		overlay.BackgroundColor3 = Color3.new(0, 0, 0)
-		overlay.BackgroundTransparency = 0.35
-		overlay.BorderSizePixel = 0
-		overlay.AnchorPoint = Vector2.new(0, 1)
-		overlay.Position = UDim2.fromScale(0, 1)
-		overlay.Size = UDim2.fromScale(1, 0)
-		overlay.ZIndex = 2
-		overlay.Parent = frame
-		local overlayCorner = Instance.new("UICorner")
-		overlayCorner.CornerRadius = UDim.new(0, 10)
-		overlayCorner.Parent = overlay
-
-		local timer = makeText(frame, "", 22, 18, 18)
-		icons[itemId] = { frame = frame, name = name, count = count, overlay = overlay, timer = timer }
+		local key = if slot then slot.label else ""
+		local position = ActionBar.position(ActionBar.potionSlot(index)) -- depois da esquiva e das habilidades
+		local view = UiKit.slot(root, ActionBar.iconSize, position, ICONS[itemId] or "PocaoVida", key)
+		view.frame.Name = `Potion_{itemId}`
+		icons[itemId] = view
 	end
 end
 
 local function update()
 	local now = workspace:GetServerTimeNow()
-	for itemId, icon in icons do
+	for itemId, view in icons do
 		local def = Shop.items[itemId]
 		local owned = numberAttr(Keys.itemAttr(itemId))
-		icon.count.Text = `x{owned}`
-		icon.frame.BackgroundTransparency = if owned > 0 then 0.2 else 0.7
+		view.corner.Text = tostring(owned)
+		view.icon.ImageColor3 = if owned > 0 then Color3.new(1, 1, 1) else UiTheme.colors.empty
 		local remaining = math.max(numberAttr(Keys.itemReadyAttr(itemId)) - now, 0)
-		icon.overlay.Size = UDim2.fromScale(1, math.clamp(remaining / def.cooldown, 0, 1))
-		local cooling = remaining > 0.05
-		icon.timer.Text = if cooling then string.format("%.0f", math.ceil(remaining)) else ""
-		icon.name.Visible = not cooling -- os segundos da recarga ocupam o lugar do nome
+		local text = if remaining > 0.05 then string.format("%.0f", math.ceil(remaining)) else ""
+		UiKit.setCooldown(view, remaining / def.cooldown, text)
 	end
 end
 
@@ -125,14 +81,16 @@ function PotionController.init()
 end
 
 function PotionController.start()
-	for _, itemId in Shop.order do
-		local def = Shop.items[itemId]
-		local action = `Potion_{itemId}`
+	for index, itemId in Shop.order do
 		local slot = Hotkeys.potions[itemId]
 		if slot then
-			ContextActionService:BindAction(action, makeHandler(itemId), true, slot.key, slot.pad)
-			ContextActionService:SetTitle(action, SHORT_NAMES[itemId] or def.displayName)
-			ContextActionService:SetPosition(action, slot.touch)
+			local handler = makeHandler(itemId)
+			ContextActionService:BindAction(`Potion_{itemId}`, handler, false, slot.key, slot.pad)
+			local view = icons[itemId]
+			if view then
+				TouchControls.setView(`Potion{index}`, view)
+			end
+			TouchControls.setHandler(`Potion{index}`, handler)
 		end
 	end
 	RunService.Heartbeat:Connect(update)

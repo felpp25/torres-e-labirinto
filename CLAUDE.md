@@ -303,7 +303,8 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
   na captura do modo Edit. O `execute_luau` não lê `Lighting.Technology` (falta de capability). Captura toda branca
   (até o céu) com o eixo de orientação mexendo = o Studio parou de desenhar o 3D (aconteceu depois de reescrever o
   Terrain inteiro); um Play + Stop fez voltar. Depois do `WriteVoxels` do Túnel dos Ecos, nem dois Play + Stop
-  resolveram (nem no Play): só reabrindo o Studio.
+  resolveram (nem no Play): só reabrindo o Studio. Em 30/11 voltou depois de ligar e desligar o simulador de aparelho
+  (muda o tamanho da tela): tente isso antes de pedir para reabrir.
 - O jogo **ainda não é público**: vai a público quando o Lobby 2 estiver pronto com as duas torres (GDD > Visão geral).
 - O place está na nuvem com o nome antigo **"Torres e Labirinto"** (o título agora é "Ascending Labyrinths"; renomear
   no Creator Hub é AÇÃO MANUAL), placeId `91794479071367`, universeId `10776412975`
@@ -484,6 +485,18 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
 - Interface: a janela de chat do Roblox (CoreGui) fica no canto inferior esquerdo e ENGOLE cliques da nossa UI ali
   (medido: botão sem `Activated`). Janelas grandes escondem o chat enquanto abertas (`client/ChatBlocker`). Crie
   ScreenGuis com `ZIndexBehavior = Sibling` (com Global, o fundo de uma janela de ZIndex maior cobre os próprios filhos).
+- **Interface nova (30/11; documento do designer em `docs/# Ascending Labyrinths RPG — HUD.md`, por etapas com aprovação
+  entre elas):** cores, letra e ids das imagens em `client/UiTheme`; peças prontas em `client/UiKit` (`canvas` = tela
+  virtual de ~1400 × 760 com UIScale: tudo dentro usa px virtuais; `plate`, `window`, `bar`, `bossBar`, `slot`,
+  `menuButton`); menu em `client/SideMenu`. Tela nova usa essas peças, sem cor nem fonte solta. Arte: `scripts/blender/hud.py`
+  (molduras de 9 partes e ícones modelados e renderizados no Cycles numa cena própria "HUD"; `H.render([...])`,
+  `H.atlas()`), `scripts/hud-barras.py` e `scripts/hud-fundo.py` → PNGs em `lobby1-claude-code/hud/` → Decals pelo Open
+  Cloud (imagem nova = Decal novo; trocar o id no UiTheme). `TextScaled = true` liga o `TextWrapped` sozinho.
+  Duas letras: `UiKit.title(label)` (Grenze Gotisch Bold com degradê de metal e contorno: títulos, itens, missões, chefes,
+  NPCs e avisos; use ~1,4× o tamanho, ela sai pequena no Roblox) e Garamond no resto.
+- **Botões de toque são do `client/TouchControls`**, não do ContextActionService (que cria no máximo 7: medido, o celular
+  ficava sem Atacar nem Poção de Stamina; e as posições dele são relativas a uma área própria). No simulador de aparelho
+  com entalhe, o clique por `instance_path` cai ~60 px à esquerda: teste o toque no iPad (sem entalhe).
 - Balcões do lobby (loja, forja): cada janela fecha a `alcance + 6` studs do seu balcão. Balcão novo precisa ficar
   longe o bastante para duas janelas não abrirem juntas (medido: loja e forja a 22 studs abriam juntas; hoje 54).
 - Botão com "Confirmar?" (janela de 3 s): no teste pelo MCP, os dois cliques vão na MESMA chamada do

@@ -1,6 +1,6 @@
 --!strict
 -- Barra de ações embaixo, no centro da tela, CENTRALIZADA, nesta ordem: esquiva, habilidades da classe, ultimate e
--- poções. O HudController (esquiva, habilidades e ultimate) e o PotionController (poções) usam as posições daqui.
+-- poções. Posições em px da tela virtual (UiKit.canvas). O HudController (esquiva, habilidades e ultimate) e o PotionController (poções) usam as posições daqui.
 
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -8,9 +8,9 @@ local Balance = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Balance")
 local Classes = require(Balance:WaitForChild("Classes"))
 local Shop = require(Balance:WaitForChild("Shop"))
 
-local ICON_SIZE = 64
-local STEP = 80 -- distância entre o início de um ícone e o do próximo (64 + 16 de espaço)
-local BOTTOM_OFFSET = -80
+local ICON_SIZE = 70
+local STEP = 82 -- distância entre o início de um ícone e o do próximo
+local BOTTOM_OFFSET = -84
 
 local ActionBar = {}
 

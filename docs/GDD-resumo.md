@@ -769,7 +769,20 @@ temas").
   - Descartados: destruir a peça com gema junto com a gema; destruir uma unidade da pilha por vez.
 - **Baú cheio:** o drop vira Gold (preço de venda), com aviso que explica como liberar espaço (vender ou destruir). O
   aviso também aparece **ao entrar na torre e ao chegar no andar do chefe** com o baú cheio, antes de o drop se perder.
-- **Interface (layout provisório, inspirado na mochila do DDTank; arte depois):** janela "Personagem" na tecla C com o
+- **Interface nova (designer, 30/11/2026; documento `docs/# Ascending Labyrinths RPG — HUD.md`, MMORPG clássico / dark
+  fantasy, sobre uma imagem de referência; "adapte para o nosso"):** em etapas, cada uma aprovada antes da próxima: HUD
+  permanente → janela Personagem → mochila → minimapa e mapa → loja, forja e telas menores → polimento. Decisões: UMA
+  janela de Personagem (personagem com círculo mágico e os 7 slots, faixa de Vida, Stamina, Mana, Dano, Defesa e
+  Crítico embaixo dele, mochila ao lado; "Distribuir pontos" continua); um botão só, "Personagem", no menu lateral, e
+  um botão e janela de **Missões** (etapas feitas, a atual e quantas faltam; tecla J); Configurações e Sair ficam para
+  quando existirem sons e a regra de sair da run. **Mapa:** completo no lobby (sem o Túnel dos Ecos); na torre, só as
+  grutas já visitadas, com a Bússola como marca no anel do minimapa para quem comprou. Lista de jogadores do Roblox
+  escondida. **Letras (30/11):** Grenze Gotisch Bold com acabamento de metal nos títulos, itens, missões, chefes, NPCs,
+  avisos, nome do lugar e nível; Garamond nas descrições, objetivos e números. Descartados: a Hellshunx (licença de jogo
+  US$ 790 e o Roblox não aceita fonte própria), Pirata One, UnifrakturCook, New Rocker e Metal Mania (virariam imagem). *Etapa 2 feita (30/11):* painel do jogador (sem os atributos), menu, rastreador e janela de missões, barra de
+  ações, barra do chefe, avisos e botões de toque próprios. Descartados: coluna de atributos à direita, duas janelas,
+  mapa do andar inteiro.
+- **Interface anterior (layout provisório, inspirado na mochila do DDTank):** janela "Personagem" na tecla C com o
   personagem em 3D ao meio, o corpo à esquerda (Capacete, Armadura, Calças, Botas), arma e acessórios à direita
   (Arma, Pulseira, Colar), os atributos embaixo e a **mochila** (baú da conta) em grade ao lado. Clicar numa peça
   mostra os detalhes e a ação (Equipar/Trocar/Tirar). **Distribuir pontos** fica numa janela separada.

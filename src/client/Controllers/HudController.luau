@@ -1,6 +1,7 @@
 --!strict
 -- HUD (só exibe; os valores vêm do servidor por Attributes do Player e do Humanoid).
--- Canto superior esquerdo (padrão de RPG): nível, barras de vida/stamina/mana/XP, Gold e atributos.
+-- Arte e peças em client/UiTheme e client/UiKit. Canto superior esquerdo: nível, barras de vida/stamina/mana/XP, Gold,
+-- vidas da run e o lugar (os atributos ficam só na janela Personagem); o menu lateral (client/SideMenu) vem embaixo.
 -- A janela de chat do Roblox, que fica nesse canto por padrão, é movida para o canto inferior esquerdo.
 -- Embaixo, no centro: ícones de recarga da esquiva e das habilidades da classe (e o bônus de dano ativo).
 -- Centro da tela: aviso de "subiu de nível".
@@ -12,11 +13,11 @@ local StarterGui: StarterGui = game:GetService("StarterGui")
 local TextChatService: TextChatService = game:GetService("TextChatService")
 local TweenService: TweenService = game:GetService("TweenService")
 local TextService: TextService = game:GetService("TextService")
+local UserInputService: UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = Shared:WaitForChild("Balance")
 local Keys = require(Shared:WaitForChild("Keys"))
-local AttributeInfo = require(Shared:WaitForChild("AttributeInfo"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
@@ -35,39 +36,29 @@ local Dialogues = require(Story:WaitForChild("Dialogues"))
 local Npcs = require(Story:WaitForChild("Npcs"))
 
 local QUEUE_HINT = "Fique no portal: quem pisar nele agora entra no seu grupo"
-local QUEUE_WIDTH = 420
+local QUEUE_WIDTH = 470
 local Hotkeys = require(script.Parent.Parent:WaitForChild("Hotkeys"))
 local ActionBar = require(script.Parent.Parent:WaitForChild("ActionBar"))
+local TextFit = require(script.Parent.Parent:WaitForChild("TextFit"))
+local TouchControls = require(script.Parent.Parent:WaitForChild("TouchControls"))
+local UiKit = require(script.Parent.Parent:WaitForChild("UiKit"))
+local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 
 local localPlayer = Players.LocalPlayer
 
-local PANEL_WIDTH = 260
-local FONT = Enum.Font.GothamBold
+local LOBBY_NAME = "Lobby 1 - Abismo de Áuren"
+local BOSS_MAX_WIDTH, BOSS_SIDE_SPACE = 560, 800 -- a barra do chefe deixa livres os painéis dos dois lados
+-- ícone de cada habilidade na barra de ações (UiTheme.icons), pelo nome curto dela
+local ABILITY_ICONS: { [string]: string } = { Palma = "Palma", Foco = "Foco", Chute = "Chute", Rajada = "Rajada" }
 -- Como liberar espaço no baú (aviso de baú cheio): vender na loja ou destruir arrastando para fora da mochila.
 local FREE_SPACE_HINT = "Venda algo na loja ou arraste um item para fora da mochila (tecla C) para destruir."
 
-local COLORS = {
-	panel = Color3.fromRGB(20, 20, 28),
-	barBack = Color3.fromRGB(45, 45, 55),
-	health = Color3.fromRGB(220, 60, 60),
-	stamina = Color3.fromRGB(235, 195, 60),
-	mana = Color3.fromRGB(70, 130, 240),
-	xp = Color3.fromRGB(170, 90, 230),
-	gold = Color3.fromRGB(255, 205, 70),
-	text = Color3.fromRGB(255, 255, 255),
-	cooldown = Color3.fromRGB(0, 0, 0),
-	unavailable = Color3.fromRGB(120, 40, 40),
-	buff = Color3.fromRGB(150, 200, 255),
-	resonance = Color3.fromRGB(200, 160, 255),
-	resonanceNone = Color3.fromRGB(170, 170, 185),
-	ultimateReady = Color3.fromRGB(200, 150, 30),
-}
+local COLORS = UiTheme.colors
+local makeText = UiKit.text
+local setBar = UiKit.setBar
 
--- Nomes dos atributos na interface (ordem de exibição).
-local STAT_LABELS = AttributeInfo
-
-type Bar = { fill: Frame, label: TextLabel }
-type CooldownIcon = { frame: Frame, overlay: Frame, timer: TextLabel }
+type Bar = UiKit.Bar
+type SlotView = UiKit.SlotView
 
 local HudController = {}
 
@@ -75,8 +66,8 @@ local bars: { [string]: Bar } = {}
 local levelLabel: TextLabel? = nil
 local goldLabel: TextLabel? = nil
 local livesLabel: TextLabel? = nil
+local livesIcon: ImageLabel? = nil
 local lastLives: number? = nil
-local statsLabel: TextLabel? = nil
 local floorLabel: TextLabel? = nil
 local saveWarningLabel: TextLabel? = nil
 local bossFrame: Frame? = nil
@@ -85,237 +76,187 @@ local bossNameLabel: TextLabel? = nil
 local queueFrame: Frame? = nil
 local queueTitle: TextLabel? = nil
 local queueHint: TextLabel? = nil
-local dodgeIcon: CooldownIcon? = nil
-local abilityIcons: { [string]: CooldownIcon } = {} -- por id da habilidade
-local ultimateIcon: CooldownIcon? = nil
+local dodgeIcon: SlotView? = nil
+local abilityIcons: { [string]: SlotView } = {} -- por id da habilidade
+local ultimateIcon: SlotView? = nil
 local buffLabel: TextLabel? = nil
 local resonanceLabel: TextLabel? = nil
-local screenGui: ScreenGui? = nil
+local canvas: Frame? = nil -- a tela virtual (UiKit.canvas)
 
 local function numberAttr(name: string): number
 	local value = localPlayer:GetAttribute(name)
 	return if typeof(value) == "number" then value else 0
 end
 
-local function corner(parent: Instance, radius: number)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius)
-	c.Parent = parent
-end
-
-local function makeText(parent: Instance, text: string, size: UDim2, position: UDim2, textSize: number): TextLabel
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = size
-	label.Position = position
-	label.Text = text
-	label.TextColor3 = COLORS.text
-	label.TextStrokeTransparency = 0.5
-	label.TextSize = textSize
-	label.Font = FONT
-	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.Parent = parent
-	return label
-end
-
-local function makeBar(parent: Instance, y: number, height: number, color: Color3, showText: boolean): Bar
-	local back = Instance.new("Frame")
-	back.BackgroundColor3 = COLORS.barBack
-	back.BorderSizePixel = 0
-	back.Position = UDim2.fromOffset(62, y)
-	back.Size = UDim2.new(1, -70, 0, height)
-	back.Parent = parent
-	corner(back, 4)
-
-	local fill = Instance.new("Frame")
-	fill.BackgroundColor3 = color
-	fill.BorderSizePixel = 0
-	fill.Size = UDim2.fromScale(1, 1)
-	fill.Parent = back
-	corner(fill, 4)
-
-	local label = makeText(back, "", UDim2.fromScale(1, 1), UDim2.fromOffset(6, 0), math.max(height - 4, 10))
-	label.Visible = showText
-	return { fill = fill, label = label }
-end
-
-local function setBar(bar: Bar, current: number, max: number)
-	local ratio = if max > 0 then math.clamp(current / max, 0, 1) else 0
-	bar.fill.Size = UDim2.fromScale(ratio, 1)
-	bar.label.Text = `{math.floor(current)} / {math.floor(max)}`
-end
-
-local function makeCooldownIcon(parent: Instance, position: UDim2, title: string, key: string): CooldownIcon
-	local frame = Instance.new("Frame")
-	frame.BackgroundColor3 = COLORS.panel
-	frame.BackgroundTransparency = 0.2
-	frame.Size = UDim2.fromOffset(ActionBar.iconSize, ActionBar.iconSize)
-	frame.Position = position
-	frame.Parent = parent
-	corner(frame, 10)
-
-	local titleLabel = makeText(frame, title, UDim2.new(1, 0, 0, 16), UDim2.fromOffset(0, 26), 12)
-	titleLabel.TextXAlignment = Enum.TextXAlignment.Center
-	local keyLabel = makeText(frame, key, UDim2.new(1, 0, 0, 16), UDim2.fromOffset(0, 6), 14)
-	keyLabel.TextXAlignment = Enum.TextXAlignment.Center
-
-	-- Cortina escura que desce conforme a recarga termina.
-	local overlay = Instance.new("Frame")
-	overlay.BackgroundColor3 = COLORS.cooldown
-	overlay.BackgroundTransparency = 0.35
-	overlay.BorderSizePixel = 0
-	overlay.AnchorPoint = Vector2.new(0, 1)
-	overlay.Position = UDim2.fromScale(0, 1)
-	overlay.Size = UDim2.fromScale(1, 0)
-	overlay.ZIndex = 2
-	overlay.Parent = frame
-	corner(overlay, 10)
-
-	local timer = makeText(frame, "", UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 44), 16)
-	timer.TextXAlignment = Enum.TextXAlignment.Center
-	timer.ZIndex = 3
-	return { frame = frame, overlay = overlay, timer = timer }
-end
-
-local function updateCooldown(icon: CooldownIcon, readyAt: number, duration: number, affordable: boolean)
+local function updateCooldown(icon: SlotView, readyAt: number, duration: number, affordable: boolean)
 	local remaining = math.max(readyAt - workspace:GetServerTimeNow(), 0)
-	icon.overlay.Size = UDim2.fromScale(1, if duration > 0 then math.clamp(remaining / duration, 0, 1) else 0)
-	icon.timer.Text = if remaining > 0.05 then string.format("%.1f", remaining) else ""
-	icon.frame.BackgroundColor3 = if affordable then COLORS.panel else COLORS.unavailable
+	local text = if remaining > 0.05 then string.format("%.1f", remaining) else ""
+	UiKit.setCooldown(icon, if duration > 0 then remaining / duration else 0, text)
+	icon.icon.ImageColor3 = if affordable then Color3.new(1, 1, 1) else COLORS.unavailable
 end
 
-local function build()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Hud"
-	gui.ResetOnSpawn = false
-	gui.Parent = localPlayer:WaitForChild("PlayerGui")
-	screenGui = gui
+-- 1222 -> "1.222"
+local function thousands(value: number): string
+	local text = tostring(math.floor(value))
+	local count = 1
+	while count > 0 do
+		text, count = string.gsub(text, "^(%d+)(%d%d%d)", "%1.%2")
+	end
+	return text
+end
 
+local function buildPlayerPanel(root: Frame)
 	local panel = Instance.new("Frame")
-	panel.BackgroundColor3 = COLORS.panel
-	panel.BackgroundTransparency = 0.25
-	panel.Position = UDim2.fromOffset(12, 8)
-	panel.Size = UDim2.fromOffset(PANEL_WIDTH, 134)
-	panel.Parent = gui
-	corner(panel, 10)
+	panel.Name = "PlayerPanel"
+	panel.BackgroundTransparency = 1
+	panel.Position = UDim2.fromOffset(8, 4)
+	panel.Size = UDim2.fromOffset(390, 186)
+	panel.Parent = root
 
-	local badge = Instance.new("Frame")
-	badge.BackgroundColor3 = COLORS.xp
-	badge.Position = UDim2.fromOffset(8, 8)
-	badge.Size = UDim2.fromOffset(46, 46)
-	badge.Parent = panel
-	corner(badge, 23)
-	local level = makeText(badge, "1", UDim2.fromScale(1, 1), UDim2.new(), 22)
+	bars.health = UiKit.bar(panel, Vector2.new(270, 32), UDim2.fromOffset(112, 8), COLORS.health)
+	bars.stamina = UiKit.bar(panel, Vector2.new(256, 28), UDim2.fromOffset(116, 41), COLORS.stamina)
+	bars.mana = UiKit.bar(panel, Vector2.new(242, 28), UDim2.fromOffset(116, 70), COLORS.mana)
+	bars.xp = UiKit.thinBar(panel, Vector2.new(214, 7), UDim2.fromOffset(122, 102), COLORS.xp)
+	local spots: { [string]: Vector2 } =
+		{ Vida = Vector2.new(118, 6), Stamina = Vector2.new(119, 38), Mana = Vector2.new(119, 67) }
+	for name, spot in spots do
+		local icon = UiKit.icon(panel, name, 34, UDim2.fromOffset(spot.X, spot.Y))
+		icon.ZIndex = 4
+	end
+
+	local medallion = Instance.new("ImageLabel")
+	medallion.Name = "Level"
+	medallion.BackgroundTransparency = 1
+	medallion.Image = UiTheme.images.medallion
+	medallion.Size = UDim2.fromOffset(132, 132)
+	medallion.Position = UDim2.fromOffset(-6, -4)
+	medallion.ZIndex = 5
+	medallion.Parent = panel
+	local level = makeText(medallion, "1", UDim2.fromScale(1, 0.46), UDim2.fromScale(0, 0.18), 60)
+	UiKit.title(level)
 	level.TextXAlignment = Enum.TextXAlignment.Center
+	level.ZIndex = 6
 	levelLabel = level
-	local levelCaption = makeText(panel, "NÍVEL", UDim2.fromOffset(46, 12), UDim2.fromOffset(8, 56), 10)
-	levelCaption.TextXAlignment = Enum.TextXAlignment.Center
+	local caption = makeText(medallion, "Nível", UDim2.fromScale(1, 0.14), UDim2.fromScale(0, 0.58), 18)
+	caption.TextXAlignment = Enum.TextXAlignment.Center
+	caption.TextColor3 = COLORS.title
+	caption.ZIndex = 6
 
-	bars.health = makeBar(panel, 8, 18, COLORS.health, true)
-	bars.stamina = makeBar(panel, 30, 13, COLORS.stamina, true)
-	bars.mana = makeBar(panel, 47, 13, COLORS.mana, true)
-	bars.xp = makeBar(panel, 64, 8, COLORS.xp, false)
-
-	local gold = makeText(panel, "Gold: 0", UDim2.fromOffset(120, 16), UDim2.fromOffset(62, 76), 14)
+	UiKit.icon(panel, "Gold", 26, UDim2.fromOffset(122, 113))
+	local gold = makeText(panel, "0", UDim2.fromOffset(110, 26), UDim2.fromOffset(154, 113), 22)
 	gold.TextColor3 = COLORS.gold
 	goldLabel = gold
-	local livesText = makeText(panel, "", UDim2.fromOffset(90, 16), UDim2.fromOffset(170, 76), 14)
-	livesText.TextColor3 = COLORS.health
-	livesLabel = livesText
-	local stats = makeText(panel, "", UDim2.new(1, -16, 0, 14), UDim2.fromOffset(8, 94), 11)
-	-- Com o fortalecimento os atributos têm décimos (FOR 16,8): a linha encolhe para caber no painel.
-	stats.TextScaled = true
-	local sizeLimit = Instance.new("UITextSizeConstraint")
-	sizeLimit.MaxTextSize = 11
-	sizeLimit.Parent = stats
-	statsLabel = stats
-	floorLabel = makeText(panel, "", UDim2.new(1, -16, 0, 16), UDim2.fromOffset(8, 112), 13)
+	local icon = UiKit.icon(panel, "Vidas", 28, UDim2.fromOffset(264, 112))
+	icon.Visible = false
+	livesIcon = icon
+	livesLabel = makeText(panel, "", UDim2.fromOffset(80, 26), UDim2.fromOffset(298, 113), 22)
 
-	-- Aviso quando o progresso NÃO está sendo salvo (falha ao carregar do DataStore). Abaixo do botão de pontos.
-	local saveWarning =
-		makeText(gui, "⚠ Progresso NÃO está sendo salvo", UDim2.fromOffset(260, 18), UDim2.fromOffset(14, 184), 13)
-	saveWarning.TextColor3 = COLORS.health
-	saveWarning.TextStrokeTransparency = 0
-	saveWarning.Visible = false
-	saveWarningLabel = saveWarning
+	local place = UiKit.plate(panel, UDim2.fromOffset(300, 40), UDim2.fromOffset(4, 142))
+	place.Name = "Place"
+	local floor = makeText(place, "", UDim2.new(1, -32, 1, -6), UDim2.fromOffset(16, 3), 29)
+	floor.TextColor3 = COLORS.metal
+	UiKit.title(floor)
+	TextFit.shrinkToFit(floor, 11) -- na torre o texto é longo (torre, andar e objetivo)
+	floorLabel = floor
+end
 
-	dodgeIcon = makeCooldownIcon(gui, ActionBar.position(1), "Esquiva", "Q")
+local function buildActions(root: Frame)
+	dodgeIcon = UiKit.slot(root, ActionBar.iconSize, ActionBar.position(1), "Esquiva", "Q")
 	local classDef = Classes.byId[Classes.defaultClassId]
 	for index, abilityId in classDef.abilities do
 		local def = Abilities[abilityId]
 		local slot = Hotkeys.abilities[index]
 		if def and slot then
 			local position = ActionBar.position(ActionBar.abilitySlot(index))
-			abilityIcons[abilityId] = makeCooldownIcon(gui, position, def.shortName, slot.label)
+			local iconName = ABILITY_ICONS[def.shortName] or "Ataque"
+			abilityIcons[abilityId] = UiKit.slot(root, ActionBar.iconSize, position, iconName, slot.label)
 		end
 	end
 	local ultimateDef = Abilities[classDef.ultimate]
 	if ultimateDef then
 		local position = ActionBar.position(ActionBar.ultimateSlot())
-		ultimateIcon = makeCooldownIcon(gui, position, ultimateDef.shortName, Hotkeys.ultimate.label)
+		local iconName = ABILITY_ICONS[ultimateDef.shortName] or "Ataque"
+		ultimateIcon = UiKit.slot(root, ActionBar.iconSize, position, iconName, Hotkeys.ultimate.label)
 	end
 	-- Bônus de dano ativo (ex.: Foco Interior), logo acima da barra de ações.
-	local buffPosition = ActionBar.position(1) + UDim2.fromOffset(0, -24)
-	local buff = makeText(gui, "", UDim2.fromOffset(240, 18), buffPosition, 14)
+	local buffPosition = ActionBar.position(1) + UDim2.fromOffset(0, -34)
+	local buff = makeText(root, "", UDim2.fromOffset(240, 20), buffPosition, 18)
 	buff.TextColor3 = COLORS.buff
 	buff.TextStrokeTransparency = 0
 	buff.Visible = false
 	buffLabel = buff
 	-- Ressonância (peças da torre da run), acima do bônus de dano. Só nas runs da Torre 2 em diante.
-	local resonancePosition = ActionBar.position(1) + UDim2.fromOffset(0, -44)
-	local resonance = makeText(gui, "", UDim2.fromOffset(420, 18), resonancePosition, 14)
+	local resonancePosition = ActionBar.position(1) + UDim2.fromOffset(0, -56)
+	local resonance = makeText(root, "", UDim2.fromOffset(460, 20), resonancePosition, 18)
 	resonance.Name = "Resonance"
 	resonance.TextStrokeTransparency = 0
 	resonance.Visible = false
 	resonanceLabel = resonance
+end
 
+local function buildTop(root: Frame)
 	-- Barra do chefe: topo central, escondida até existir um chefe vivo.
 	local boss = Instance.new("Frame")
 	boss.Name = "BossBar"
-	boss.BackgroundColor3 = COLORS.panel
-	boss.BackgroundTransparency = 0.25
+	boss.BackgroundTransparency = 1
 	boss.AnchorPoint = Vector2.new(0.5, 0)
-	boss.Position = UDim2.new(0.5, 0, 0, 8)
-	boss.Size = UDim2.fromOffset(420, 52)
+	boss.Position = UDim2.new(0.5, 0, 0, 4)
+	boss.Size = UDim2.fromOffset(BOSS_MAX_WIDTH, 92)
 	boss.Visible = false
-	boss.Parent = gui
-	corner(boss, 10)
-	local name = makeText(boss, "", UDim2.new(1, -16, 0, 18), UDim2.fromOffset(8, 4), 15)
+	boss.Parent = root
+	local name = makeText(boss, "", UDim2.new(1, 0, 0, 40), UDim2.new(), 40)
 	name.TextXAlignment = Enum.TextXAlignment.Center
+	name.TextColor3 = COLORS.metal
+	UiKit.title(name)
 	bossNameLabel = name
-	local bar = makeBar(boss, 26, 18, COLORS.health, true)
-	-- makeBar deixa espaço à esquerda para o círculo de nível do painel; aqui a barra ocupa a largura toda.
-	local back = bar.fill.Parent :: Frame
-	back.Position = UDim2.fromOffset(8, 26)
-	back.Size = UDim2.new(1, -16, 0, 18)
-	bossBar = bar
+	bossBar = UiKit.bossBar(boss, 62, UDim2.fromOffset(0, 32))
 	bossFrame = boss
+	local function fit()
+		local width = math.clamp(UiKit.canvasSize(root).X - BOSS_SIDE_SPACE, 300, BOSS_MAX_WIDTH)
+		boss.Size = UDim2.fromOffset(width, 92)
+	end
+	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
 
 	-- Espera no portal (só no lobby; a barra do chefe só aparece na torre): topo central.
-	local queue = Instance.new("Frame")
+	local queue = UiKit.plate(root, UDim2.fromOffset(QUEUE_WIDTH, 66), UDim2.new(0.5, 0, 0, 8))
 	queue.Name = "QueueBanner"
-	queue.BackgroundColor3 = COLORS.panel
-	queue.BackgroundTransparency = 0.25
 	queue.AnchorPoint = Vector2.new(0.5, 0)
-	queue.Position = UDim2.new(0.5, 0, 0, 8)
-	queue.Size = UDim2.fromOffset(QUEUE_WIDTH, 52)
 	queue.Visible = false
-	queue.Parent = gui
-	corner(queue, 10)
-	local title = makeText(queue, "", UDim2.new(1, -16, 0, 20), UDim2.fromOffset(8, 5), 17)
+	local title = makeText(queue, "", UDim2.new(1, -24, 0, 30), UDim2.fromOffset(12, 5), 27)
 	title.Name = "Title"
 	title.TextXAlignment = Enum.TextXAlignment.Center
 	title.TextColor3 = COLORS.gold
+	UiKit.title(title)
 	queueTitle = title
 	-- Até 2 linhas: o motivo do portal trancado pode ser longo (nível e chave). O quadro cresce nesse caso.
-	local hint = makeText(queue, QUEUE_HINT, UDim2.new(1, -16, 0, 32), UDim2.fromOffset(8, 29), 12)
+	local hint = makeText(queue, QUEUE_HINT, UDim2.new(1, -24, 0, 40), UDim2.fromOffset(12, 34), 16)
 	hint.Name = "Hint"
 	hint.TextXAlignment = Enum.TextXAlignment.Center
 	hint.TextYAlignment = Enum.TextYAlignment.Top
 	hint.TextWrapped = true
-	hint.TextColor3 = COLORS.text
 	queueHint = hint
 	queueFrame = queue
+end
+
+local function build()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "Hud"
+	gui.ResetOnSpawn = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = localPlayer:WaitForChild("PlayerGui")
+	local root = UiKit.canvas(gui)
+	canvas = root
+	buildPlayerPanel(root)
+	buildActions(root)
+	buildTop(root)
+	-- Aviso quando o progresso NÃO está sendo salvo (falha ao carregar do DataStore). Abaixo do menu lateral.
+	local saveWarning =
+		makeText(root, "Progresso NÃO está sendo salvo", UDim2.fromOffset(300, 22), UDim2.fromOffset(16, 310), 18)
+	saveWarning.TextColor3 = COLORS.danger
+	saveWarning.TextStrokeTransparency = 0
+	saveWarning.Visible = false
+	saveWarningLabel = saveWarning
 end
 
 local function update()
@@ -338,12 +279,16 @@ local function update()
 		levelLabel.Text = tostring(math.max(numberAttr(Keys.PlayerAttr.Level), 1))
 	end
 	if goldLabel then
-		goldLabel.Text = `Gold: {numberAttr(Keys.PlayerAttr.Gold)}`
+		goldLabel.Text = thousands(numberAttr(Keys.PlayerAttr.Gold))
 	end
 	if livesLabel then
 		local lives = localPlayer:GetAttribute(Keys.RunAttr.Lives)
 		local inRun = localPlayer:GetAttribute(Keys.InRunAttr) == true
-		livesLabel.Text = if inRun and typeof(lives) == "number" then `Vidas: {lives}` else ""
+		local show = inRun and typeof(lives) == "number"
+		livesLabel.Text = if show then `{lives}` else ""
+		if livesIcon then
+			livesIcon.Visible = show
+		end
 	end
 	if saveWarningLabel then
 		saveWarningLabel.Visible = localPlayer:GetAttribute(Keys.PlayerAttr.SaveStatus) == "offline"
@@ -375,7 +320,7 @@ local function update()
 			local towerText = if typeof(tower) == "number" then `Torre {tower}  ·  ` else ""
 			floorLabel.Text = `{towerText}Andar {floorNumber}  ·  {goal}`
 		else
-			floorLabel.Text = "Lobby"
+			floorLabel.Text = LOBBY_NAME
 		end
 	end
 	if queueFrame and queueTitle and queueHint then
@@ -394,24 +339,14 @@ local function update()
 			queueTitle.Text = `TORRE {tower}  ·  começa em {seconds} s  ·  {count}/{Run.maxGroupSize} no grupo`
 			queueTitle.TextColor3 = COLORS.gold
 			queueHint.Text = QUEUE_HINT
-			queueFrame.Size = UDim2.fromOffset(QUEUE_WIDTH, 52)
+			queueFrame.Size = UDim2.fromOffset(QUEUE_WIDTH, 66)
 		elseif locked then
 			queueTitle.Text = if typeof(blockedTower) == "number" then `TORRE {blockedTower} TRANCADA` else "TRANCADA"
-			queueTitle.TextColor3 = COLORS.health
+			queueTitle.TextColor3 = COLORS.danger
 			queueHint.Text = blocked :: string
-			queueFrame.Size = UDim2.fromOffset(QUEUE_WIDTH, 68)
+			queueFrame.Size = UDim2.fromOffset(QUEUE_WIDTH, 86)
 		end
 	end
-	if statsLabel then
-		local parts: { string } = {}
-		-- Valores EFETIVOS: pontos distribuídos + equipamento (o painel Personagem mostra a divisão).
-		for _, stat in STAT_LABELS do
-			local value = numberAttr(Keys.statAttr(stat.key)) + numberAttr(Keys.gearStatAttr(stat.key))
-			table.insert(parts, `{stat.short} {GearInfo.formatNumber(value)}`) -- fortalecimento dá décimos
-		end
-		statsLabel.Text = table.concat(parts, "  ")
-	end
-
 	local stamina = numberAttr(Keys.PlayerAttr.Stamina)
 	if dodgeIcon then
 		local readyAt = numberAttr(Keys.PlayerAttr.DodgeReadyAt)
@@ -428,9 +363,11 @@ local function update()
 	if ultimateIcon and ultimate then
 		local charge = numberAttr(Keys.PlayerAttr.UltimateCharge)
 		local ready = charge >= ultimate.cost
-		ultimateIcon.overlay.Size = UDim2.fromScale(1, 1 - math.clamp(charge / ultimate.cost, 0, 1))
-		ultimateIcon.timer.Text = if ready then "" else `{charge}%`
-		ultimateIcon.frame.BackgroundColor3 = if ready then COLORS.ultimateReady else COLORS.panel
+		UiKit.setCooldown(ultimateIcon, 1 - charge / ultimate.cost, if ready then "" else `{charge}%`)
+		-- cheia: a moldura dourada pulsa devagar
+		local white = Color3.new(1, 1, 1)
+		local pulse = 0.5 + 0.5 * math.sin(os.clock() * 3)
+		ultimateIcon.art.ImageColor3 = if ready then white:Lerp(COLORS.gold, 0.45 + 0.55 * pulse) else white
 	end
 	if resonanceLabel then
 		local tower = localPlayer:GetAttribute(Keys.RunAttr.TowerId)
@@ -461,11 +398,11 @@ end
 -- Avisos na tela agora (faixa vertical ocupada, em pixels): um aviso novo não cobre os outros.
 type ToastSpace = { top: number, bottom: number }
 local activeToasts: { ToastSpace } = {}
-local TOAST_WIDTH = 500
-local TOAST_TITLE_HEIGHT = 50
-local TOAST_DETAIL_SIZE = 20
+local TOAST_WIDTH = 560
+local TOAST_TITLE_HEIGHT = 60
+local TOAST_DETAIL_SIZE = 24
 local TOAST_GAP = 6
-local TOAST_MIN_TOP = 70 -- abaixo da barra do chefe / aviso do portal
+local TOAST_MIN_TOP = 102 -- abaixo da barra do chefe / aviso do portal
 local TOAST_BOTTOM_MARGIN = 100 -- acima da barra de ações
 
 local function toastFits(top: number, height: number, screenHeight: number): boolean
@@ -502,15 +439,19 @@ end
 -- (fração da tela); se outro aviso já ocupa ali (ex.: no fim da torre chegam o nível, a torre concluída, a peça do
 -- chefe e a chave juntos), este vai para o lugar livre mais perto.
 local function showToast(title: string, detailText: string, color: Color3, heightScale: number)
-	local gui = screenGui
+	local gui = canvas
 	if not gui then
 		return
 	end
 	-- O detalhe quebra em até 2 linhas (ex.: o aviso de baú cheio explica como liberar espaço).
-	local detailHeight =
-		TextService:GetTextSize(detailText, TOAST_DETAIL_SIZE, FONT, Vector2.new(TOAST_WIDTH, TOAST_DETAIL_SIZE * 3)).Y
+	local detailHeight = TextService:GetTextSize(
+		detailText,
+		TOAST_DETAIL_SIZE,
+		UiTheme.fontEnum,
+		Vector2.new(TOAST_WIDTH, TOAST_DETAIL_SIZE * 3)
+	).Y
 	local height = TOAST_TITLE_HEIGHT + detailHeight
-	local screenHeight = gui.AbsoluteSize.Y
+	local screenHeight = UiKit.canvasSize(gui).Y
 	local top = toastTop(heightScale * screenHeight, height, screenHeight)
 	local space: ToastSpace = { top = top, bottom = top + height }
 	table.insert(activeToasts, space)
@@ -520,11 +461,11 @@ local function showToast(title: string, detailText: string, color: Color3, heigh
 		title,
 		UDim2.fromOffset(TOAST_WIDTH, TOAST_TITLE_HEIGHT),
 		UDim2.new(0.5, -TOAST_WIDTH / 2, 0, top),
-		40
+		54
 	)
 	toast.TextXAlignment = Enum.TextXAlignment.Center
 	toast.TextColor3 = color
-	toast.TextStrokeTransparency = 0
+	UiKit.title(toast)
 	local detail = makeText(
 		toast,
 		detailText,
@@ -543,7 +484,11 @@ local function showToast(title: string, detailText: string, color: Color3, heigh
 			table.remove(activeToasts, index)
 		end
 		local info = TweenInfo.new(0.6)
-		TweenService:Create(toast, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		TweenService:Create(toast, info, { TextTransparency = 1 }):Play()
+		local outline = toast:FindFirstChild("Outline")
+		if outline then
+			TweenService:Create(outline, info, { Transparency = 1 }):Play()
+		end
 		TweenService:Create(detail, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 		task.wait(0.7)
 		toast:Destroy()
@@ -551,7 +496,7 @@ local function showToast(title: string, detailText: string, color: Color3, heigh
 end
 
 local function showLevelUp(payload: unknown)
-	if typeof(payload) ~= "table" or not screenGui then
+	if typeof(payload) ~= "table" or not canvas then
 		return
 	end
 	local data = payload :: Remotes.LevelUpPayload
@@ -636,7 +581,7 @@ end
 -- Legenda de um NPC sem abrir a conversa (Story/Dialogues "Narration_..."): as falas em sequência, embaixo da tela,
 -- com o nome na cor do NPC (ex.: o Observador quando o Fornax cai)
 local function onNarration(payload: unknown)
-	local gui = screenGui
+	local gui = canvas
 	if typeof(payload) ~= "table" or not gui then
 		return
 	end
@@ -649,7 +594,7 @@ local function onNarration(payload: unknown)
 	task.spawn(function()
 		for _, line in dialogue.lines do
 			local label =
-				makeText(gui, "", UDim2.fromOffset(TOAST_WIDTH, 52), UDim2.new(0.5, -TOAST_WIDTH / 2, 0.72, 0), 20)
+				makeText(gui, "", UDim2.fromOffset(TOAST_WIDTH, 52), UDim2.new(0.5, -TOAST_WIDTH / 2, 0.72, 0), 24)
 			label.TextXAlignment = Enum.TextXAlignment.Center
 			label.TextWrapped = true
 			label.RichText = true
@@ -720,9 +665,9 @@ local function onLivesChanged()
 	end
 	if lives < previous then
 		local suffix = if lives == 1 then "ÚLTIMA VIDA!" else `restam {lives} vidas`
-		showToast("VIDA PERDIDA", `O andar recomeçou: {suffix}`, COLORS.health, 0.32)
+		showToast("VIDA PERDIDA", `O andar recomeçou: {suffix}`, COLORS.danger, 0.32)
 	elseif lives > previous then
-		showToast("+1 VIDA!", `Vidas: {lives}`, COLORS.health, 0.32)
+		showToast("+1 VIDA!", `Vidas: {lives}`, COLORS.danger, 0.32)
 	end
 end
 
@@ -736,7 +681,7 @@ local function onGameOver()
 	local previous = lastGameOvers or 0
 	lastGameOvers = count
 	if count > previous then
-		showToast("GAME OVER", "De volta ao lobby. Seu XP e Gold foram mantidos.", COLORS.health, 0.32)
+		showToast("GAME OVER", "De volta ao lobby. Seu XP e Gold foram mantidos.", COLORS.danger, 0.32)
 	end
 end
 
@@ -759,7 +704,7 @@ local function onFloorChanged()
 				isCavern
 			then `{place}Derrote {math.round(Caverns.gateKillShare * 100)}% dos mobs do andar para abrir a passagem da Gruta do Portal`
 			else "Ative as placas na sala azul para abrir a saída"
-		showToast(`ANDAR {floorNumber}`, hint, if isBossFloor then COLORS.health else COLORS.text, 0.32)
+		showToast(`ANDAR {floorNumber}`, hint, if isBossFloor then COLORS.danger else COLORS.text, 0.32)
 		if isBossFloor then
 			warnIfChestFull()
 		end
@@ -801,12 +746,14 @@ local function updateBossBar()
 	end
 end
 
--- A barra de vida padrão do Roblox some: a do HUD a substitui. SetCoreGuiEnabled pode falhar se chamado
+-- A barra de vida padrão do Roblox some (a do HUD a substitui) e a lista de jogadores também (o canto superior direito
+-- é do minimapa; plano da interface aprovado pelo designer em 30/11). SetCoreGuiEnabled pode falhar se chamado
 -- cedo demais, por isso as tentativas.
-local function hideDefaultHealthBar()
+local function hideDefaultGuis()
 	for _ = 1, 10 do
 		local ok = pcall(function()
 			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
 		end)
 		if ok then
 			return
@@ -820,7 +767,6 @@ function HudController.init()
 end
 
 -- Leva a janela de chat para o canto inferior esquerdo, liberando o superior esquerdo para o HUD.
--- (O superior direito fica livre para a lista de jogadores do Roblox no coop.)
 local function moveChatWindow()
 	local config = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
 		or TextChatService:WaitForChild("ChatWindowConfiguration", 10)
@@ -830,9 +776,31 @@ local function moveChatWindow()
 	end
 end
 
+-- Celular: os compartimentos viram os botões de toque (TouchControls; a barra de baixo some)
+local function giveTouchViews()
+	if not UserInputService.TouchEnabled then
+		return
+	end
+	if dodgeIcon then
+		TouchControls.setView("Dodge", dodgeIcon)
+	end
+	for index, abilityId in Classes.byId[Classes.defaultClassId].abilities do
+		local icon = abilityIcons[abilityId]
+		if icon then
+			TouchControls.setView(`Ability{index}`, icon)
+		end
+	end
+	if ultimateIcon then
+		TouchControls.setView("Ultimate", ultimateIcon)
+	end
+	local attack = UiKit.slot(Instance.new("Folder"), ActionBar.iconSize, UDim2.new(), "Ataque", "")
+	TouchControls.setView("Attack", attack)
+end
+
 function HudController.start()
-	task.spawn(hideDefaultHealthBar)
+	task.spawn(hideDefaultGuis)
 	task.spawn(moveChatWindow)
+	giveTouchViews()
 	Remotes.get("LevelUp").OnClientEvent:Connect(showLevelUp)
 	Remotes.get("GearNotice").OnClientEvent:Connect(onGearNotice)
 	Remotes.get("TowerUnlocked").OnClientEvent:Connect(onTowerUnlocked)
@@ -850,7 +818,7 @@ function HudController.start()
 	localPlayer:GetAttributeChangedSignal(Keys.RunAttr.BossAlert):Connect(function()
 		local text = localPlayer:GetAttribute(Keys.RunAttr.BossAlert)
 		if typeof(text) == "string" then
-			showToast("CUIDADO!", text, COLORS.health, 0.32)
+			showToast("CUIDADO!", text, COLORS.danger, 0.32)
 		end
 	end)
 	-- Entrou na torre com o baú cheio: avisa (um instante depois, para não cobrir o aviso do andar).

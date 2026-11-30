@@ -24,6 +24,7 @@ local Dialogues = require(Story:WaitForChild("Dialogues"))
 local Chronicles = require(Story:WaitForChild("Chronicles"))
 
 local ChatBlocker = require(script.Parent.Parent:WaitForChild("ChatBlocker"))
+local UiKit = require(script.Parent.Parent:WaitForChild("UiKit"))
 
 local localPlayer = Players.LocalPlayer
 
@@ -421,8 +422,9 @@ local function build(): Ui
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = panel
 
-	local name = makeText(panel, UDim2.new(1, -140, 0, 24), UDim2.fromOffset(18, 10), 20, Enum.Font.GothamBlack)
+	local name = makeText(panel, UDim2.new(1, -140, 0, 34), UDim2.fromOffset(18, 2), 34, Enum.Font.GothamBlack)
 	name.Name = "Speaker"
+	UiKit.title(name)
 	local subtitle = makeText(panel, UDim2.new(1, -140, 0, 16), UDim2.fromOffset(18, 34), 13, Enum.Font.GothamMedium)
 	subtitle.Name = "Subtitle"
 	subtitle.TextColor3 = COLORS.dim

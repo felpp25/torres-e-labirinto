@@ -8,6 +8,8 @@
 local PlaceLabel = {}
 
 PlaceLabel.FONT = Enum.Font.GrenzeGotisch
+-- Negrito da mesma letra: títulos, itens, missões, chefes e NPCs (designer, 30/11; UiTheme.fontTitle e NpcService)
+PlaceLabel.TITLE_FACE = Font.new(Font.fromEnum(PlaceLabel.FONT).Family, Enum.FontWeight.Bold)
 PlaceLabel.MAX_DISTANCE = 60 -- o mesmo dos nomes dos NPCs (NpcService)
 PlaceLabel.SIZE = UDim2.fromOffset(170, 30)
 PlaceLabel.COLOR = Color3.fromRGB(205, 180, 255) -- lavanda (o roxo do lobby, claro o bastante para ler no escuro)

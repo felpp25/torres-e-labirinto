@@ -14,25 +14,26 @@ local ContextActionService: ContextActionService = game:GetService("ContextActio
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Keys = require(Shared:WaitForChild("Keys"))
 local Hotkeys = require(script.Parent.Parent:WaitForChild("Hotkeys"))
+local UiKit = require(script.Parent.Parent:WaitForChild("UiKit"))
+local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 
 local localPlayer = Players.LocalPlayer
 
 local ACTION_NAME = "ToggleCompass"
-local FONT = Enum.Font.GothamBold
 local WIDTH = 440
 local HEIGHT = 30
 local SPAN = 180 -- graus visíveis na faixa (90 para cada lado do centro)
 local PX_PER_DEGREE = WIDTH / SPAN
 local TOP = 8
-local BELOW_BOSS_BAR = 68 -- a barra do chefão fica no topo (8 + 52 de altura)
+local BELOW_BOSS_BAR = 100 -- a barra do chefão fica no topo (4 + 92 de altura)
 local COLORS = {
-	panel = Color3.fromRGB(16, 14, 24),
-	cardinal = Color3.fromRGB(255, 225, 150),
-	minor = Color3.fromRGB(180, 175, 200),
-	tick = Color3.fromRGB(150, 145, 170),
-	marker = Color3.fromRGB(255, 190, 60),
-	text = Color3.fromRGB(255, 255, 255),
-	dim = Color3.fromRGB(170, 170, 185),
+	panel = UiTheme.colors.panel,
+	cardinal = UiTheme.colors.title,
+	minor = UiTheme.colors.dim,
+	tick = UiTheme.colors.dim,
+	marker = UiTheme.colors.gold,
+	text = UiTheme.colors.text,
+	dim = UiTheme.colors.dim,
 }
 local DIRECTIONS: { { degrees: number, text: string } } = {
 	{ degrees = 0, text = "N" },
@@ -81,7 +82,7 @@ local function makeLabel(parent: Instance, text: string, size: number, color: Co
 	l.TextSize = size
 	l.TextColor3 = color
 	l.TextStrokeTransparency = 0.5
-	l.Font = FONT
+	l.FontFace = UiTheme.font
 	l.Parent = parent
 	return l
 end
@@ -100,7 +101,7 @@ local function build()
 	frame.Position = UDim2.new(0.5, 0, 0, TOP)
 	frame.Size = UDim2.fromOffset(WIDTH, HEIGHT + 24)
 	frame.Visible = false
-	frame.Parent = gui
+	frame.Parent = UiKit.canvas(gui)
 	root = frame
 
 	-- a faixa: fundo escuro que some nas pontas, recorta o que sai dela
@@ -173,7 +174,7 @@ local function build()
 	text.TextSize = 13
 	text.TextColor3 = COLORS.text
 	text.TextStrokeTransparency = 0.3
-	text.Font = FONT
+	text.FontFace = UiTheme.font
 	text.Text = ""
 	text.Parent = frame
 	label = text
@@ -188,7 +189,7 @@ local function build()
 	small.Text = `Bússola ({Hotkeys.compass.label})`
 	small.TextSize = 12
 	small.TextColor3 = COLORS.dim
-	small.Font = FONT
+	small.FontFace = UiTheme.font
 	small.Visible = false
 	small.Parent = frame
 	local corner = Instance.new("UICorner")

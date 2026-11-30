@@ -31,6 +31,7 @@ local Gems = require(Balance:WaitForChild("Gems"))
 
 local ChatBlocker = require(script.Parent.Parent:WaitForChild("ChatBlocker"))
 local TextFit = require(script.Parent.Parent:WaitForChild("TextFit"))
+local UiKit = require(script.Parent.Parent:WaitForChild("UiKit"))
 
 local localPlayer = Players.LocalPlayer
 
@@ -1057,9 +1058,10 @@ end
 -- Nome e linha de baixo, ao lado da célula grande.
 local function makeTitleLines(side: Frame): (TextLabel, TextLabel)
 	local textX = 14 + BIG_CELL + 12
-	local name = makeText(side, "", UDim2.new(1, -(textX + 10), 0, 22), UDim2.fromOffset(textX, 18), 16)
+	local name = makeText(side, "", UDim2.new(1, -(textX + 10), 0, 28), UDim2.fromOffset(textX, 14), 27)
 	name.Name = "PieceName"
-	TextFit.shrinkToFit(name, 12) -- nome longo + "+10" encolhe em vez de cortar
+	UiKit.title(name)
+	TextFit.shrinkToFit(name, 15) -- nome longo + "+10" encolhe em vez de cortar
 	local slot = makeText(side, "", UDim2.new(1, -(textX + 10), 0, 16), UDim2.fromOffset(textX, 44), 12)
 	slot.TextColor3 = COLORS.dim
 	return name, slot
@@ -1276,7 +1278,8 @@ local function build()
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
 	updateScale()
 
-	local title = makeText(frame, "Forja", UDim2.fromOffset(90, 28), UDim2.fromOffset(14, 10), 20)
+	local title = makeText(frame, "Forja", UDim2.fromOffset(90, 36), UDim2.fromOffset(14, 6), 34)
+	UiKit.title(title)
 	title.TextColor3 = COLORS.forge
 	local tabs: { { tab: Tab, name: string, text: string } } = {
 		{ tab = "Enhance", name = "EnhanceTab", text = "Fortalecer" },

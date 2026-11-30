@@ -10,7 +10,7 @@
 -- O cliente só PEDE (AllocateAttribute, AllocateRecommended, EquipGear, UnequipGear); o servidor valida tudo e
 -- responde pelo GearResult. Botões cinza quando a ação é impossível (ex.: dentro da torre); a regra é do servidor.
 --
--- Abrir/fechar: tecla C, botão X do controle, ou o botão "Personagem" abaixo do HUD (sempre visível: no celular é
+-- Abrir/fechar: tecla C, botão X do controle, ou o botão "Personagem" do menu lateral (sempre visível: no celular é
 -- o único jeito de abrir).
 
 local ContextActionService: ContextActionService = game:GetService("ContextActionService")
@@ -31,7 +31,9 @@ local Classes = require(Balance:WaitForChild("Classes"))
 local Gear = require(Balance:WaitForChild("Gear"))
 
 local ChatBlocker = require(script.Parent.Parent:WaitForChild("ChatBlocker"))
+local SideMenu = require(script.Parent.Parent:WaitForChild("SideMenu"))
 local TextFit = require(script.Parent.Parent:WaitForChild("TextFit"))
+local UiKit = require(script.Parent.Parent:WaitForChild("UiKit"))
 
 local localPlayer = Players.LocalPlayer
 
@@ -103,7 +105,7 @@ local CharacterController = {}
 -- Janela principal
 local screenGui: ScreenGui? = nil
 local window: Frame? = nil
-local openButton: TextButton? = nil
+local menuEntry: SideMenu.Entry? = nil
 local previewViewport: ViewportFrame? = nil
 local headerLabel: TextLabel? = nil
 local slotViews: { [string]: SlotView } = {}
@@ -857,18 +859,11 @@ local function rebuildChest()
 end
 
 refresh = function()
-	local button = openButton
-	if button then
+	local entry = menuEntry
+	if entry then
 		local points = unspent()
-		if points > 0 then
-			button.Text = `Personagem  +{points} pts  (C)`
-			button.BackgroundColor3 = COLORS.gold
-			button.TextColor3 = Color3.fromRGB(30, 25, 10)
-		else
-			button.Text = "Personagem  (C)"
-			button.BackgroundColor3 = COLORS.openButton
-			button.TextColor3 = COLORS.text
-		end
+		entry.setText(if points > 0 then `Personagem (+{points})` else "Personagem", points > 0)
+		entry.setActive(window ~= nil and window.Visible)
 	end
 	if window and window.Visible then
 		refreshStats()
@@ -1075,9 +1070,10 @@ local function buildInventorySide(frame: Frame)
 	local detailCorner = Instance.new("UICorner")
 	detailCorner.CornerRadius = UDim.new(0, 8)
 	detailCorner.Parent = detail
-	local name = makeText(detail, "", UDim2.new(1, -120, 0, 20), UDim2.fromOffset(10, 8), 14)
+	local name = makeText(detail, "", UDim2.new(1, -120, 0, 26), UDim2.fromOffset(10, 4), 25)
 	name.RichText = true
-	TextFit.shrinkToFit(name, 11) -- nome longo + "+10" encolhe em vez de cortar
+	UiKit.title(name)
+	TextFit.shrinkToFit(name, 14) -- nome longo + "+10" encolhe em vez de cortar
 	detailName = name
 	local stats = makeText(detail, "", UDim2.new(1, -120, 0, 44), UDim2.fromOffset(10, 30), 11) -- até 3 linhas
 	stats.TextColor3 = COLORS.dim
@@ -1256,12 +1252,8 @@ local function build()
 	gui.Parent = localPlayer:WaitForChild("PlayerGui")
 	screenGui = gui
 
-	-- Botão "Personagem" logo abaixo do painel do HUD (canto superior esquerdo). Dourado com pontos livres.
-	local button = makeButton(gui, "", UDim2.fromOffset(190, 30), UDim2.fromOffset(12, 148), COLORS.openButton)
-	button.Name = "CharacterButton"
-	button.TextSize = 14
-	button.Activated:Connect(toggle)
-	openButton = button
+	-- Botão "Personagem" no menu lateral do HUD. Dourado com pontos livres.
+	menuEntry = SideMenu.add("CharacterButton", 1, "Personagem", "Personagem", toggle)
 
 	local frame = Instance.new("Frame")
 	frame.Name = "Window"
@@ -1278,7 +1270,8 @@ local function build()
 	addScale(gui, frame, WINDOW_WIDTH, WINDOW_HEIGHT)
 	window = frame
 
-	local title = makeText(frame, "Personagem", UDim2.new(1, -60, 0, 28), UDim2.fromOffset(14, 8), 20)
+	local title = makeText(frame, "Personagem", UDim2.new(1, -60, 0, 36), UDim2.fromOffset(14, 4), 34)
+	UiKit.title(title)
 	title.TextColor3 = COLORS.gold
 	local close = makeButton(frame, "X", UDim2.fromOffset(32, 32), UDim2.new(1, -42, 0, 6), COLORS.disabled)
 	close.Name = "Close"

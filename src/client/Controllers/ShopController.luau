@@ -25,6 +25,7 @@ local Gear = require(Balance:WaitForChild("Gear"))
 local Gems = require(Balance:WaitForChild("Gems"))
 
 local ChatBlocker = require(script.Parent.Parent:WaitForChild("ChatBlocker"))
+local UiKit = require(script.Parent.Parent:WaitForChild("UiKit"))
 
 local localPlayer = Players.LocalPlayer
 
@@ -203,7 +204,8 @@ local function rebuildSellRows()
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius = UDim.new(0, 8)
 		corner.Parent = row
-		local titleLabel = makeText(row, title, UDim2.new(1, -120, 0, 18), UDim2.fromOffset(10, 3), 14)
+		local titleLabel = makeText(row, title, UDim2.new(1, -120, 0, 24), UDim2.fromOffset(10, -1), 23)
+		UiKit.title(titleLabel)
 		titleLabel.RichText = true
 		titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
 		local detailLabel = makeText(row, detail, UDim2.new(1, -120, 0, 14), UDim2.fromOffset(10, 22), 11)
@@ -327,7 +329,7 @@ local function buildBuyPage(page: Frame)
 		local rowCorner = Instance.new("UICorner")
 		rowCorner.CornerRadius = UDim.new(0, 8)
 		rowCorner.Parent = row
-		makeText(row, name, UDim2.fromOffset(230, 18), UDim2.fromOffset(10, 5), 15)
+		UiKit.title(makeText(row, name, UDim2.fromOffset(260, 24), UDim2.fromOffset(10, 1), 23))
 		local desc = makeText(row, description, UDim2.fromOffset(240, 14), UDim2.fromOffset(10, 24), 12)
 		desc.TextColor3 = COLORS.dim
 		return row
@@ -448,7 +450,8 @@ local function buildGemsPage(page: Frame)
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius = UDim.new(0, 8)
 		corner.Parent = row
-		local titleLabel = makeText(row, title, UDim2.new(1, -230, 0, 18), UDim2.fromOffset(10, 3), 14)
+		local titleLabel = makeText(row, title, UDim2.new(1, -230, 0, 24), UDim2.fromOffset(10, -1), 23)
+		UiKit.title(titleLabel)
 		titleLabel.TextColor3 = titleColor
 		local detailLabel = makeText(row, detail, UDim2.new(1, -230, 0, 14), UDim2.fromOffset(10, 22), 11)
 		detailLabel.TextColor3 = COLORS.dim
