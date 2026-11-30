@@ -493,7 +493,8 @@ Cada classe primária evolui para uma classe avançada (detalhes de habilidades 
   - **Loja do Tanu e Forja de Cristal do Brokk: as duas no Mercado das Raízes**, a 36+ studs uma da outra (a
     distância medida para as duas janelas não abrirem juntas). Descartado: juntar tudo na Forja (duas janelas e dois
     NPCs num ponto só, mudança grande de código e do design da loja).
-  - **Ariadne: na Avenida das Colunas, entre as entradas das duas torres** (no caminho de todos; o jogador fala com
+  - **Ariadne: de costas para a rocha da coluna L3, de braços cruzados e respirando (designer, 30/11/2026; a espera
+    "enrola o fio" do Guia fica para depois)**; antes: **na Avenida das Colunas, entre as entradas das duas torres** (no caminho de todos; o jogador fala com
     ela em 5 das 9 etapas da missão). Descartados: o Acampamento dos Exploradores (fora do caminho) e o Altar, junto
     do Observador (~13 s do spawn). Em 28/11 o designer a mudou para o pé da coluna L3, ao lado do portão da Torre 2
     (21, −0,4, 11).

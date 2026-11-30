@@ -330,10 +330,13 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
   testar a torre pelo MCP: levar o personagem até `workspace.Lobby.TowerPortal_1` e
   **esperar ~10 s parado em cima** (espera do grupo; sair do portal cancela) ou usar
   `Players:GetPlayers()[1]:GetAttribute("InRun")` para saber onde ele está. Game over / torre concluída = lobby.
-  - **NPCs do lobby** (`workspace.Lobby.Npcs`): o Observador ao pé do altar (−14, 0, −72), Ariadne ao pé da coluna
-    L3, perto do portão da Torre 2 (21, −0,4, 11), Tanu na ponta da loja e Brokk na ponta da Forja. Falar = levar o personagem até perto e
+  - **NPCs do lobby** (`workspace.Lobby.Npcs`): o Observador ao pé do altar (−14, 0, −72), Ariadne de costas para a
+    rocha da coluna L3, perto do portão da Torre 2 (21,96, −0,45, 11,71; `FACINGS` no NpcService), Tanu na ponta da loja e Brokk na ponta da Forja. Falar = levar o personagem até perto e
     apertar F (`user_keyboard_input`); a conversa avança com Espaço. O prompt mais perto ganha: ao lado do balcão, o
     F abre o NPC, não a loja (medido com Tanu).
+    **Pose dos NPCs** (`client/Controllers/NpcVisualController`): gira os ossos Mixamo no cliente (Ariadne: braços
+    cruzados + respiração). Os giros foram achados fora do Studio, lendo `modelos/personagens/Ariadne.glb` em Python
+    (ossos, pele e prévia) e mirando ombro → cotovelo → pulso → mão; do glTF para o Roblox, x e z trocam de sinal.
   - **Torre 1 = caverna** (`Balance/Towers` > `layout = "Cavernas"`; a Torre 2 é `"Labirinto"`): `CavernGenerator`
     (grade 7 × 7, só dados; `debugMap` imprime o mapa no Output a cada andar) → `CavernBuilder` (greybox) →
     `GrutaService` (acordar, Véu, mobs, placas, Portal). No workspace: `Floor_<n>/Gruta_<i>_<papel>_<tamanho>` (i = 1
