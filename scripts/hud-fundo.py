@@ -1,4 +1,4 @@
-"""Fundo das janelas da interface: ferro escuro envelhecido, 256 × 256, sem emenda (ScaleType Tile no Roblox). Ruído em
+"""Fundo das janelas da interface: metal negro envelhecido, 256 × 256, sem emenda (ScaleType Tile no Roblox). Ruído em
 FFT (periódico por construção). Saída: lobby1-claude-code/hud/Fundo.png. Uso: python scripts/hud-fundo.py"""
 
 import os
@@ -24,7 +24,7 @@ rng = np.random.default_rng(1130)
 manchas = ruido(rng, 1.7)
 grao = ruido(rng, 0.6)
 riscos = ruido(rng, 1.0, (0.25, 2.5))
-v = 23 + manchas * 6 + grao * 5 + np.clip(riscos - 0.35, 0, 1) * 18
-cor = np.stack([v * 1.02, v * 0.985, v * 1.0], -1)
+v = 18 + manchas * 5 + grao * 4 + np.clip(riscos - 0.35, 0, 1) * 16
+cor = np.stack([v * 1.06, v * 0.98, v * 0.9], -1)  # metal negro puxando para o quente (Modern Dark Fantasy, 30/11)
 Image.fromarray(np.clip(cor, 0, 255).astype(np.uint8)).save(OUT)
 print(OUT, v.min().round(1), v.max().round(1))

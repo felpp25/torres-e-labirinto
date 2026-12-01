@@ -1,5 +1,5 @@
-"""Arte da INTERFACE (docs/# Ascending Labyrinths RPG — HUD.md: MMORPG clássico / dark fantasy; metal escuro envelhecido,
-bronze gasto, prata velha, pouco brilho). Molduras e ícones são MODELADOS (contornos 2D com espessura e chanfro) e
+"""Arte da INTERFACE (docs/# Ascending Labyrinths RPG — HUD.md; desde 30/11 "Modern Dark Fantasy": metal negro com quinas
+gastas, ouro vivo nos frisos, molduras de relíquia com espinhos e volutas, runas douradas acesas). Molduras e ícones são MODELADOS (contornos 2D com espessura e chanfro) e
 renderizados de cima no Cycles, com fundo transparente. Nada vem recortado da imagem de referência.
 
 Roda DENTRO do Blender (MCP for Blender), numa cena própria "HUD" (não mexe na cena aberta):
@@ -156,11 +156,13 @@ def mats():
         except ReferenceError:
             MATS.clear()
     M = MATS
-    M["ferro"] = material("ferro", (78, 74, 78), (158, 148, 138), 0.6, 0.52, 0.45)
-    M["escuro"] = material("escuro", (24, 23, 26), (58, 55, 56), 0.3, 0.75, 0.4)
-    M["bronze"] = material("bronze", (112, 84, 54), (214, 176, 122), 0.8, 0.42, 0.6)
+    # Modern Dark Fantasy (designer, 30/11): metal NEGRO com quinas gastas e ouro VIVO nos frisos (o nome "bronze" ficou
+    # para não mexer em todas as formas: hoje ele é o ouro dos frisos)
+    M["ferro"] = material("ferro", (30, 28, 33), (112, 102, 96), 0.75, 0.38, 0.5)
+    M["escuro"] = material("escuro", (12, 11, 13), (36, 34, 36), 0.4, 0.6, 0.4)
+    M["bronze"] = material("bronze", (212, 146, 36), (255, 234, 156), 0.95, 0.26, 0.18)
     M["prata"] = material("prata", (134, 134, 140), (226, 226, 230), 0.75, 0.4, 0.5)
-    M["ouro"] = material("ouro", (196, 146, 48), (255, 224, 140), 0.75, 0.36, 0.45)
+    M["ouro"] = material("ouro", (232, 170, 50), (255, 242, 182), 0.95, 0.22, 0.16)
     M["vermelho"] = material("vermelho", (168, 26, 30), (255, 120, 104), 0.1, 0.35, 0.4, bump=0.05)
     M["amarelo"] = material("amarelo", (222, 160, 40), (255, 226, 140), 0.1, 0.4, 0.35, bump=0.05)
     M["azul"] = material("azul", (36, 84, 178), (150, 190, 255), 0.1, 0.32, 0.4, bump=0.05)
@@ -169,6 +171,23 @@ def mats():
     M["couro"] = material("couro", (96, 62, 40), (168, 120, 82), 0.0, 0.75, 0.5)
     M["papel"] = material("papel", (186, 158, 112), (226, 204, 162), 0.0, 0.85, 0.35)
     M["pele"] = material("pele", (172, 128, 98), (222, 182, 150), 0.0, 0.7, 0.35, bump=0.06)
+    M["pedra"] = material("pedra", (50, 46, 50), (112, 104, 102), 0.0, 0.85, 0.5, bump=0.2)
+    M["branco"] = material("branco", (214, 216, 224), (255, 255, 255), 0.05, 0.3, 0.25, bump=0.03)
+    runa = bpy.data.materials.get("HUD_runa") or bpy.data.materials.new("HUD_runa")
+    runa.use_nodes = True
+    b = next(n for n in runa.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    b.inputs["Base Color"].default_value = _lin((130, 64, 10))
+    b.inputs["Emission Color"].default_value = _lin((255, 138, 28))
+    b.inputs["Emission Strength"].default_value = 1.25
+    M["runa"] = runa
+    brasa = bpy.data.materials.get("HUD_brasa") or bpy.data.materials.new("HUD_brasa")  # gema âmbar acesa
+    brasa.use_nodes = True
+    b = next(n for n in brasa.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    b.inputs["Base Color"].default_value = _lin((150, 50, 6))
+    b.inputs["Roughness"].default_value = 0.15
+    b.inputs["Emission Color"].default_value = _lin((230, 96, 14))
+    b.inputs["Emission Strength"].default_value = 0.7
+    M["brasa"] = brasa
     return M
 
 
@@ -246,6 +265,69 @@ def crescent(cx, cy, r_out, r_in, a0, a1, shift=0.0):
     return arc(cx, cy, r_out, a0, a1) + list(reversed(arc(cx + shift, cy, r_in, a0, a1)))
 
 
+def ribbon(pts, w0, w1=None):
+    """Fita ao longo de uma linha aberta (largura de w0 a w1): os frisos e volutas de ouro."""
+    w1 = w0 if w1 is None else w1
+    left, right = [], []
+    n = len(pts)
+    for i, (x, y) in enumerate(pts):
+        a, b = pts[max(i - 1, 0)], pts[min(i + 1, n - 1)]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        d = math.hypot(dx, dy) or 1
+        w = (w0 + (w1 - w0) * i / (n - 1)) / 2
+        left.append((x - dy / d * w, y + dx / d * w))
+        right.append((x + dy / d * w, y - dx / d * w))
+    loop = left + list(reversed(right))
+    area = sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(loop, loop[1:] + loop[:1]))
+    return loop if area > 0 else list(reversed(loop))
+
+
+def star4(cx, cy, r, ri, rot=45):
+    """Estrela de quatro pontas (o brasão dourado dos cantos e do título)."""
+    return [(cx + (r if i % 2 == 0 else ri) * math.cos(math.radians(rot + i * 45)),
+             cy + (r if i % 2 == 0 else ri) * math.sin(math.radians(rot + i * 45))) for i in range(8)]
+
+
+def spiral(cx, cy, r0, r1, a0, turns, sign=1, n=40):
+    """Voluta: do raio r0 (no ângulo a0, graus) ao r1, girando `turns` voltas (sign 1 = anti-horário)."""
+    return [(cx + (r0 + (r1 - r0) * k / n) * math.cos(math.radians(a0 + sign * 360 * turns * k / n)),
+             cy + (r0 + (r1 - r0) * k / n) * math.sin(math.radians(a0 + sign * 360 * turns * k / n))) for k in range(n + 1)]
+
+
+def _canto_reliquia(f, c, size=1.0):
+    """Ornamento de canto (quadrante +x +y; `f` espelha): espinho para fora, volutas de ouro correndo pelos dois frisos e
+    uma gema âmbar no meio. Tudo dentro do canto do 9-slice."""
+    k = size
+    # leque de espinhos para fora (metal negro com fio de ouro), presos na quina
+    for ang, comp, larg in ((45, 44, 9), (22, 32, 6), (68, 32, 6), (6, 22, 4), (84, 22, 4)):
+        a = math.radians(ang)
+        ux, uy = math.cos(a), math.sin(a)
+        px, py = -uy, ux
+        bx, by = c - 14 * k, c - 14 * k  # as pontas param antes da borda da imagem (192)
+        tip = (bx + ux * comp * k, by + uy * comp * k)
+        base = [(bx + px * larg * k, by + py * larg * k), tip, (bx - px * larg * k, by - py * larg * k)]
+        shape([f(base)], "ferro", 0.1, 0.07, 0.025)
+        fio = [(bx + px * larg * k * 0.35, by + py * larg * k * 0.35), tip, (bx - px * larg * k * 0.35, by - py * larg * k * 0.35)]
+        shape([f(fio)], "bronze", 0.17, 0.03, 0.01)
+    # volutas: saem do canto pelos dois lados, correm DENTRO da faixa do friso (c - 14 a c + 4) e enrolam ali mesmo
+    # (na janela grande, voluta que entrava no miolo passava por cima do título e dos textos)
+    for side in (0, 1):
+        def sw(pts):
+            return pts if side == 0 else [(y, x) for x, y in pts]
+        haste = [(c - 22 * k - 36 * k * t / 12, c - 5 * k + 1.5 * k * math.sin(math.pi * t / 6)) for t in range(13)]
+        # a voluta começa onde a haste acaba (ponta solta = fita dobrada e preenchimento errado)
+        vol = spiral(c - 58 * k, c - 9.5 * k, 4.5 * k, 1.6 * k, 90, 0.8, 1, 22)
+        linha = sw(haste + vol[1:])
+        loop = ribbon(linha, 4.5 * k, 2.2 * k)
+        shape([f(loop) if side == 0 else f(list(reversed(loop)))], "bronze", 0.2, 0.04, 0.01)
+    # placa do canto: losango de metal negro com friso de ouro, estrela de quatro pontas e brasa no meio
+    p0 = c - 9 * k
+    shape([f(diamond(p0, p0, 14 * k))], "ferro", 0.24, 0.08, 0.03)
+    shape([f(diamond(p0, p0, 14 * k)), f(diamond(p0, p0, 10 * k))], "bronze", 0.3, 0.04, 0.013)
+    shape([f(star4(p0, p0, 10 * k, 3.8 * k))], "ouro", 0.34, 0.04, 0.006)
+    shape([f(circle(p0, p0, 2.2 * k, 16))], "brasa", 0.42, 0.03, 0.012)
+
+
 # ---------------------------------------------------------------- molduras (9 partes)
 
 
@@ -261,12 +343,10 @@ def moldura():
                 q = [(sx * x, sy * y) for x, y in pts]
                 return q if sx * sy > 0 else list(reversed(q))
             c = h - 4
-            # cantoneira: lasca de ferro com pontas que correm pelos dois lados
+            # cantoneira: lasca de metal negro com pontas que correm pelos dois lados
             shape([f([(c + 10, c + 10), (c - 24, c + 4), (c - 62, c - 2), (c - 30, c - 12), (c - 22, c - 22),
                       (c - 12, c - 30), (c - 2, c - 62), (c + 4, c - 24)])], "ferro", 0.14, 0.09, 0.04)
-            shape([f([(c + 5, c + 5), (c - 18, c), (c - 34, c - 4), (c - 14, c - 9), (c - 9, c - 14), (c - 4, c - 34),
-                      (c, c - 18)])], "bronze", 0.23, 0.05, 0.03)
-            shape([f(diamond(c - 9, c - 9, 9))], "prata", 0.30, 0.05, 0.035)
+            _canto_reliquia(f, c)
 
 
 def moldura_peq():
@@ -296,13 +376,15 @@ def botao():
 
 
 def botao_ativo():
-    """O mesmo botão aceso (prata e azul escuro): janela aberta ou mouse em cima."""
+    """O mesmo botão aceso (ouro vivo e brasa): janela aberta ou mouse em cima."""
     w, h = 156, 40
     shape([_tag(w, h, 24, 0)], "escuro", -0.05, 0.02, 0.0)
     shape([_tag(w, h, 24, 0), _tag(w, h, 24, 9)], "ferro", 0, 0.06, 0.026)
-    shape([_tag(w, h, 24, 1), _tag(w, h, 24, 6)], "prata", 0.06, 0.05, 0.02)
+    shape([_tag(w, h, 24, 1), _tag(w, h, 24, 6.5)], "ouro", 0.06, 0.05, 0.02)
+    shape([_tag(w, h, 24, 8), _tag(w, h, 24, 10)], "runa", 0.03, 0.02, 0.006)  # fio aceso por dentro
     for sx in (-1, 1):
-        shape([diamond(sx * (w - 9), 0, 10, 13)], "azul", 0.12, 0.06, 0.04)
+        shape([diamond(sx * (w - 9), 0, 10, 13)], "ouro", 0.12, 0.06, 0.03)
+        shape([diamond(sx * (w - 9), 0, 5, 7)], "brasa", 0.2, 0.04, 0.02)
 
 
 def barra():
@@ -343,7 +425,7 @@ def medalhao():
     shape([circle(0, 0, 102), circle(0, 0, 95)], "bronze", 0.15, 0.06, 0.025)
     shape([circle(0, 0, 87), circle(0, 0, 82)], "bronze", 0.13, 0.05, 0.02)
     for k in range(4):
-        shape([move(diamond(98, 0, 13, 9), rot=k * 90)], "prata", 0.22, 0.06, 0.035)
+        shape([move(star4(98, 0, 15, 5.5), rot=k * 90)], "ouro", 0.22, 0.05, 0.008)
     for k in range(24):
         if k % 6:
             shape([move(circle(91, 0, 2.6, 12), rot=k * 15)], "bronze", 0.15, 0.04, 0.012)
@@ -529,6 +611,165 @@ def ic_coracao_vida():
     shape([move(smooth(pts, 2), 0, 1, 0.74)], "vermelho", 0.10, 0.10, 0.08)
 
 
+# ---------------------------------------------------------------- janela Personagem (etapa 3)
+
+
+def circulo():
+    """Círculo mágico atrás do avatar, 512 × 512: aros de ouro, estrela e runas douradas acesas (gira no jogo)."""
+    import random
+
+    rng = random.Random(3011)
+    shape([circle(0, 0, 250, 128), circle(0, 0, 242, 128)], "bronze", 0, 0.05, 0.015)
+    shape([circle(0, 0, 236, 128), circle(0, 0, 204, 128)], "escuro", -0.03, 0.02, 0.0)  # faixa das runas
+    shape([circle(0, 0, 202, 128), circle(0, 0, 195, 128)], "bronze", 0, 0.05, 0.012)
+    shape([circle(0, 0, 150, 128), circle(0, 0, 146, 128)], "runa", 0, 0.03, 0.006)
+    shape([circle(0, 0, 112, 96), circle(0, 0, 106, 96)], "bronze", 0, 0.05, 0.01)
+    for k in range(3):  # três quadrados girados: estrela de doze pontas
+        sq = [move([(0, 193)], rot=k * 30 + j * 90)[0] for j in range(4)]
+        inner = [(x * 0.975, y * 0.975) for x, y in sq]
+        shape([sq, inner], "runa", 0.02 + k * 0.02, 0.03, 0.008)
+    for k in range(12):  # pontos de bronze onde as pontas tocam o anel
+        shape([move(circle(198, 0, 6, 16), rot=k * 30)], "ouro", 0.06, 0.05, 0.02)
+    for k in range(28):  # runas: traços sorteados, uma a cada passo
+        a = k * 360 / 28
+        glyph = [[(-2, -15), (2, -15), (2, 15), (-2, 15)]]
+        for _ in range(rng.randint(1, 3)):
+            y0, y1, d = rng.uniform(-14, 10), rng.uniform(-10, 14), rng.choice((-1, 1)) * rng.uniform(6, 10)
+            glyph.append([(0, y0 - 2), (d, y1 - 2), (d, y1 + 2), (0, y0 + 2)])
+        for g in glyph:
+            if sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(g, g[1:] + g[:1])) < 0:
+                g = list(reversed(g))
+            shape([move([(y, -x) for x, y in move(g, 0, 220)], rot=a)], "runa", 0.03, 0.03, 0.006)
+
+
+def pedestal():
+    """Pedestal redondo de pedra lavrada visto de frente, 512 × 160 (inclinado: três degraus de blocos)."""
+    import random
+
+    import mathutils
+
+    rng = random.Random(3012)
+    for r0, r1, z, n in ((150, 238, 0.0, 18), (92, 176, 0.26, 14), (0, 118, 0.52, 1)):
+        if n == 1:
+            shape([circle(0, 0, r1, 72)], "pedra", z, 0.30, 0.04)
+            shape([circle(0, 0, 92, 72), circle(0, 0, 86, 72)], "runa", z + 0.17, 0.03, 0.006)
+            continue
+        for k in range(n):
+            a0, a1 = k * 360 / n + 0.7, (k + 1) * 360 / n - 0.7
+            ro = r1 + rng.uniform(-3, 3)
+            shape([arc(0, 0, ro, a0, a1, 6) + list(reversed(arc(0, 0, r0, a0, a1, 6)))], "pedra",
+                  z + rng.uniform(-0.02, 0.02), 0.30, 0.045)
+    tilt = mathutils.Matrix.Rotation(math.radians(-68), 4, "X")
+    for ob in scene().objects:
+        if ob.type == "CURVE":
+            # a posição vem do `location` (o matrix_world desta cena ainda não foi atualizado: perderia o z dos degraus)
+            ob.matrix_world = mathutils.Matrix.Translation((0, -0.1, 0)) @ tilt @ mathutils.Matrix.Translation(ob.location)
+
+
+def ic_arma():
+    """Manopla: a arma do Lutador (punho de ferro com placas)."""
+    _punho(0, 8, 1.1, "prata")
+    shape([[(-34, -38), (34, -38), (40, -62), (-40, -62)]], "ferro", 0.06, 0.14, 0.05)
+    for x in (-26, -8, 9, 27):
+        shape([diamond(x, 30, 8, 11)], "bronze", 0.26, 0.08, 0.04)
+
+
+def ic_capacete():
+    casco = [(-46, -30), (-46, 8), (-34, 42), (0, 56), (34, 42), (46, 8), (46, -30), (30, -30), (28, -4), (-28, -4),
+             (-30, -30)]
+    shape([smooth(casco, 1)], "prata", 0, 0.16, 0.07)
+    shape([rect(-48, -8, 48, 8, 3)], "bronze", 0.14, 0.08, 0.03)
+    shape([rect(-6, -40, 6, 6, 2)], "bronze", 0.18, 0.10, 0.03)
+    shape([[(0, 62), (-7, 48), (-6, 8), (6, 8), (7, 48)]], "ferro", 0.20, 0.08, 0.04)
+
+
+def ic_armadura():
+    peito = [(-22, 50), (-46, 44), (-58, 22), (-44, 8), (-36, 20), (-34, -50), (0, -58), (34, -50), (36, 20), (44, 8),
+             (58, 22), (46, 44), (22, 50), (12, 36), (-12, 36)]
+    shape([smooth(peito, 1)], "prata", 0, 0.16, 0.06)
+    shape([[(-3, 34), (3, 34), (3, -52), (-3, -52)]], "ferro", 0.16, 0.05, 0.02)
+    for y in (-6, -24, -42):
+        shape([rect(-33, y - 4, 33, y + 4, 2)], "bronze", 0.14, 0.06, 0.02)
+    shape([diamond(0, 18, 11, 14)], "bronze", 0.18, 0.08, 0.05)
+
+
+def ic_calcas():
+    pernas = [(-34, 52), (34, 52), (38, 6), (34, -56), (10, -56), (4, 8), (-4, 8), (-10, -56), (-34, -56), (-38, 6)]
+    shape([pernas], "couro", 0, 0.14, 0.06)
+    shape([rect(-36, 40, 36, 54, 3)], "bronze", 0.12, 0.08, 0.03)
+    for s_ in (-1, 1):
+        shape([smooth([(s_ * 24 - 13, 2), (s_ * 24 + 13, 2), (s_ * 23 + 11, -26), (s_ * 23, -36), (s_ * 23 - 11, -26)], 1)],
+              "prata", 0.12, 0.10, 0.05)
+
+
+def ic_botas():
+    _bota(lambda q: move(q, -14, 8, 0.82))
+    _bota(lambda q: move(q, 8, -10, 0.82))
+
+
+def ic_pulseira():
+    shape([circle(0, 0, 50, 64), circle(0, 0, 34, 64)], "prata", 0, 0.16, 0.06)
+    for k in range(8):
+        shape([move(diamond(42, 0, 9, 6), rot=k * 45 + 22.5)], "bronze", 0.16, 0.06, 0.035)
+    shape([move(diamond(0, 43, 13, 15), 0, 0)], "azul", 0.20, 0.10, 0.06)
+
+
+def ic_colar():
+    for k in range(17):
+        a = math.radians(200 + k * 140 / 16)
+        shape([circle(46 * math.cos(a), 52 + 92 * math.sin(a) * 0.82, 6.5, 18)], "ouro", 0, 0.08, 0.04)
+    shape([circle(0, -34, 23, 48)], "ouro", 0.06, 0.12, 0.05)
+    shape([circle(0, -34, 14, 40)], "roxo", 0.18, 0.08, 0.06)
+
+
+def ic_gema():
+    """Gema branca: o jogo tinge com a cor do atributo."""
+    fora = [(-26, 44), (26, 44), (50, 14), (0, -54), (-50, 14)]
+    shape([fora], "branco", 0, 0.12, 0.05)
+    shape([[(-18, 32), (18, 32), (28, 14), (0, 2), (-28, 14)]], "branco", 0.12, 0.08, 0.04)
+    for q in ([(-44, 12), (-32, 8), (-4, -42)], [(44, 12), (4, -42), (32, 8)]):
+        shape([q], "branco", 0.10, 0.06, 0.02)
+
+
+def ic_removedor():
+    """Removedor: pinça de ferro segurando uma gema pequena."""
+    for s_ in (-1, 1):
+        braco = [(s_ * 6, 56), (s_ * 22, 50), (s_ * 34, 6), (s_ * 18, -34), (s_ * 10, -28), (s_ * 20, 6), (s_ * 10, 40)]
+        shape([braco if s_ < 0 else list(reversed(braco))], "prata", 0, 0.12, 0.05)
+    shape([circle(0, 50, 11, 28)], "bronze", 0.10, 0.10, 0.04)
+    shape([diamond(0, -30, 18, 24)], "branco", 0.06, 0.12, 0.08)
+
+
+def ic_dano():
+    """Espada (Dano)."""
+    def q(pts):
+        return move(pts, 0, 0, 1, -45)
+    shape([q([(0, 66), (-9, 52), (-9, -14), (9, -14), (9, 52)])], "prata", 0, 0.12, 0.07)
+    shape([q(rect(-28, -22, 28, -13, 3))], "bronze", 0.06, 0.12, 0.04)
+    shape([q(rect(-5, -48, 5, -20, 2))], "couro", 0, 0.12, 0.04)
+    shape([q(circle(0, -54, 9, 24))], "bronze", 0.04, 0.12, 0.05)
+
+
+def ic_defesa():
+    """Escudo (Defesa)."""
+    esc = [(-44, 48), (0, 54), (44, 48), (44, 4), (30, -32), (0, -58), (-30, -32), (-44, 4)]
+    shape([smooth(esc, 1)], "prata", 0, 0.12, 0.05)
+    shape([move(smooth(esc, 1), 0, 1, 0.8)], "azul", 0.10, 0.08, 0.04)
+    shape([[(-5, 44), (5, 44), (5, -44), (-5, -44)]], "prata", 0.18, 0.05, 0.02)
+    shape([rect(-33, 4, 33, 14)], "prata", 0.20, 0.05, 0.02)
+    shape([diamond(0, 9, 12, 12)], "bronze", 0.24, 0.06, 0.04)
+
+
+def ic_critico():
+    """Estrela (Crítico)."""
+    pts = []
+    for k in range(10):
+        r = 58 if k % 2 == 0 else 25
+        a = math.radians(90 + k * 36)
+        pts.append((r * math.cos(a), r * math.sin(a)))
+    shape([pts], "ouro", 0, 0.12, 0.08)
+
+
 # nome -> (função, largura, altura)
 FRAMES = {
     "Moldura": (moldura, 384, 384),
@@ -540,6 +781,8 @@ FRAMES = {
     "Medalhao": (medalhao, 256, 256),
     "Slot": (slot, 128, 128),
     "Tecla": (tecla, 64, 64),
+    "Circulo": (circulo, 512, 512),
+    "Pedestal": (pedestal, 512, 256),
 }
 ICONS = {
     "Vida": ic_vida, "Stamina": ic_stamina, "Mana": ic_mana, "Gold": ic_gold, "Personagem": ic_personagem,
@@ -547,6 +790,9 @@ ICONS = {
     "Esquiva": ic_esquiva, "Palma": ic_palma, "Foco": ic_foco, "Chute": ic_chute, "Rajada": ic_rajada,
     "PocaoVida": ic_pocao_vida, "PocaoMana": ic_pocao_mana, "PocaoStamina": ic_pocao_stamina,
     "Ataque": ic_ataque,
+    "Arma": ic_arma, "Capacete": ic_capacete, "Armadura": ic_armadura, "Calcas": ic_calcas, "Botas": ic_botas,
+    "Pulseira": ic_pulseira, "Colar": ic_colar, "Gema": ic_gema, "Removedor": ic_removedor, "Dano": ic_dano,
+    "Defesa": ic_defesa, "Critico": ic_critico,
 }
 
 

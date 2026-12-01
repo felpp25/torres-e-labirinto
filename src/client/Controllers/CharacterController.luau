@@ -1,7 +1,8 @@
 --!strict
--- Janela "Personagem" (layout inspirado na mochila do DDTank; arte final virá depois):
--- - à esquerda: o personagem no meio (visual 3D), os equipamentos do corpo numa coluna (Capacete, Armadura, Calças,
---   Botas) e a arma e os acessórios na outra (Arma, Pulseira, Colar); embaixo, os atributos efetivos;
+-- Janela "Personagem" (interface nova, etapa 3; peças e arte em client/UiKit e client/UiTheme):
+-- - à esquerda: nome, nível e EXP; o personagem 3D no meio, sobre um pedestal e com o círculo mágico girando atrás; os
+--   equipamentos do corpo numa coluna (Capacete, Armadura, Calças, Botas) e a arma e os acessórios na outra (Arma,
+--   Pulseira, Colar); EMBAIXO do avatar, a faixa Vida, Stamina, Mana, Dano, Defesa e Crítico e os 7 atributos;
 -- - à direita: a mochila (baú da conta), uma grade com as peças que não estão equipadas e as pilhas de gemas e
 --   Removedores (cada pilha ocupa 1 espaço do baú; decisão do designer);
 -- - clicar numa peça (slot ou mochila) mostra os detalhes e a ação: Equipar/Trocar ou Tirar. Gemas e Removedores
@@ -16,6 +17,7 @@
 local ContextActionService: ContextActionService = game:GetService("ContextActionService")
 local UserInputService: UserInputService = game:GetService("UserInputService")
 local Players: Players = game:GetService("Players")
+local RunService: RunService = game:GetService("RunService")
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -34,97 +36,89 @@ local ChatBlocker = require(script.Parent.Parent:WaitForChild("ChatBlocker"))
 local SideMenu = require(script.Parent.Parent:WaitForChild("SideMenu"))
 local TextFit = require(script.Parent.Parent:WaitForChild("TextFit"))
 local UiKit = require(script.Parent.Parent:WaitForChild("UiKit"))
+local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 
 local localPlayer = Players.LocalPlayer
 
 local ACTION_NAME = "ToggleCharacter"
-local FONT = Enum.Font.GothamBold
 
--- Janela principal
-local WINDOW_WIDTH = 780
-local WINDOW_HEIGHT = 476
-local TITLE_HEIGHT = 44
-local LEFT_WIDTH = 380 -- painel do personagem
-local SLOT_SIZE = 64
+-- Janela principal (px da tela virtual: UiKit.canvas)
+local WINDOW_SIZE = Vector2.new(1080, 660)
+local LEFT_WIDTH = 520 -- lado do personagem
+local SLOT_SIZE = 76
 local SLOT_GAP = 8
-local CELL_SIZE = 46 -- quadrado da mochila
-local CELL_GAP = 5
+local CELL_SIZE = 62 -- célula da mochila (13_celula_mochila: as células encostam e as bordas viram a divisória)
+local CELL_COLUMNS = 7
+local CIRCLE_SPEED = 5 -- graus por segundo do círculo mágico
+local VITALS_STEP = 0.2 -- s entre duas leituras da vida, stamina e mana com a janela aberta
 
 -- Janela "Distribuir pontos"
-local ROW_HEIGHT = 44
-local ALLOC_WIDTH = 380
-local ALLOC_HEIGHT = 48 + #AttributeInfo * ROW_HEIGHT + 72
+local ROW_HEIGHT = 56
+local ALLOC_SIZE = Vector2.new(540, 112 + #AttributeInfo * ROW_HEIGHT + 90) -- a dica de baixo longe do friso
 
 local WEAPON_SLOT: Types.EquipSlot = "Weapon"
 local LEFT_SLOTS: { Types.EquipSlot } = { "Helmet", "Armor", "Pants", "Boots" }
 local RIGHT_SLOTS: { Types.EquipSlot } = { "Weapon", "Bracelet", "Necklace" }
--- Sigla no quadrado da peça (sem arte ainda).
-local SLOT_SHORT: { [string]: string } = {
-	Weapon = "ARMA",
-	Helmet = "CAP",
-	Armor = "ARM",
-	Pants = "CAL",
-	Boots = "BOT",
-	Bracelet = "PUL",
-	Necklace = "COL",
+local SLOT_ICONS: { [string]: string } = {
+	Weapon = "Arma",
+	Helmet = "Capacete",
+	Armor = "Armadura",
+	Pants = "Calcas",
+	Boots = "Botas",
+	Bracelet = "Pulseira",
+	Necklace = "Colar",
+}
+-- A faixa embaixo do avatar (3 × 2)
+type CombatStat = { key: string, name: string, icon: string }
+local COMBAT_STATS: { CombatStat } = {
+	{ key = "Health", name = "Vida", icon = "Vida" },
+	{ key = "Stamina", name = "Stamina", icon = "Stamina" },
+	{ key = "Mana", name = "Mana", icon = "Mana" },
+	{ key = "Damage", name = "Dano", icon = "Dano" },
+	{ key = "Defense", name = "Defesa", icon = "Defesa" },
+	{ key = "Crit", name = "Crítico", icon = "Critico" },
 }
 
-local COLORS = {
-	window = Color3.fromRGB(20, 20, 28),
-	section = Color3.fromRGB(30, 30, 40),
-	row = Color3.fromRGB(36, 36, 46),
-	cell = Color3.fromRGB(44, 44, 56),
-	cellEmpty = Color3.fromRGB(32, 32, 42),
-	text = Color3.fromRGB(255, 255, 255),
-	dim = Color3.fromRGB(170, 170, 185),
-	gold = Color3.fromRGB(255, 205, 70),
-	plus = Color3.fromRGB(70, 170, 90),
-	disabled = Color3.fromRGB(70, 70, 80),
-	recommended = Color3.fromRGB(70, 110, 200),
-	bonus = Color3.fromRGB(110, 220, 120),
-	equip = Color3.fromRGB(70, 170, 90),
-	remove = Color3.fromRGB(180, 70, 70),
-	ok = Color3.fromRGB(110, 220, 120),
-	fail = Color3.fromRGB(240, 110, 110),
-	openButton = Color3.fromRGB(50, 50, 62),
-	selected = Color3.fromRGB(255, 255, 255),
-	emptyStroke = Color3.fromRGB(60, 60, 74),
-	enhance = Color3.fromRGB(255, 170, 80), -- "+5" no canto da peça fortalecida
-	gemText = Color3.fromRGB(20, 20, 28),
-}
+local COLORS = UiTheme.colors
+local EMPTY_ICON = Color3.fromRGB(78, 76, 86) -- silhueta do slot vazio (ícone apagado, LEIA-ME dos ícones)
+local WHITE = Color3.new(1, 1, 1)
 
-type Row = { value: TextLabel, preview: TextLabel, plus: TextButton }
-type SlotView = { button: TextButton, label: TextLabel, badge: TextLabel, gem: TextLabel, stroke: UIStroke }
--- Borda de uma pilha da mochila e a cor dela fora da seleção.
-type StackView = { stroke: UIStroke, color: Color3 }
+type Row = { value: TextLabel, preview: TextLabel, plus: UiKit.Button }
+-- Compartimento de uma pilha da mochila e a cor da borda fora da seleção.
+type StackView = { slot: UiKit.ItemSlot, color: Color3 }
 
+local makeText = UiKit.text
 local fmt = GearInfo.formatNumber
 
 local CharacterController = {}
 
 -- Janela principal
 local screenGui: ScreenGui? = nil
-local window: Frame? = nil
+local window: UiKit.Window? = nil
 local menuEntry: SideMenu.Entry? = nil
 local previewViewport: ViewportFrame? = nil
 local headerLabel: TextLabel? = nil
-local slotViews: { [string]: SlotView } = {}
+local xpLabel: TextLabel? = nil
+local xpBar: UiKit.Bar? = nil
+local magicCircle: ImageLabel? = nil
+local slotViews: { [string]: UiKit.ItemSlot } = {}
 local statLabels: { [string]: TextLabel } = {}
-local derivedLabel: TextLabel? = nil
-local distributeButton: TextButton? = nil
+local combatLabels: { [string]: TextLabel } = {}
+local distributeButton: UiKit.Button? = nil
 local chestGrid: ScrollingFrame? = nil
 local chestHeader: TextLabel? = nil
 local goldLabel: TextLabel? = nil
-local cellStrokes: { [number]: UIStroke } = {}
+local cells: { [number]: UiKit.ItemSlot } = {}
 local stackViews: { [string]: StackView } = {}
 local detailName: TextLabel? = nil
 local detailStats: TextLabel? = nil
-local detailButton: TextButton? = nil
+local detailButton: UiKit.Button? = nil
+local detailIcon: UiKit.ItemSlot? = nil
 local messageLabel: TextLabel? = nil
 
 -- Janela "Distribuir pontos"
-local allocWindow: Frame? = nil
-local recommendedButton: TextButton? = nil
+local allocWindow: UiKit.Window? = nil
+local recommendedButton: UiKit.Button? = nil
 local rows: { [string]: Row } = {}
 
 -- Estado
@@ -205,50 +199,6 @@ local function preview(key: Types.AttributeName, attributes: Types.Attributes, c
 	end
 end
 
-local function makeText(parent: Instance, text: string, size: UDim2, position: UDim2, textSize: number): TextLabel
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = size
-	label.Position = position
-	label.Text = text
-	label.TextColor3 = COLORS.text
-	label.TextSize = textSize
-	label.Font = FONT
-	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.Parent = parent
-	return label
-end
-
-local function makeButton(parent: Instance, text: string, size: UDim2, position: UDim2, color: Color3): TextButton
-	local button = Instance.new("TextButton")
-	button.Size = size
-	button.Position = position
-	button.BackgroundColor3 = color
-	button.Text = text
-	button.TextColor3 = COLORS.text
-	button.TextSize = 16
-	button.Font = FONT
-	button.AutoButtonColor = true
-	button.Parent = parent
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 8)
-	corner.Parent = button
-	return button
-end
-
-local function makeSection(parent: Instance, name: string, size: UDim2, position: UDim2): Frame
-	local frame = Instance.new("Frame")
-	frame.Name = name
-	frame.Size = size
-	frame.Position = position
-	frame.BackgroundColor3 = COLORS.section
-	frame.Parent = parent
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
-	corner.Parent = frame
-	return frame
-end
-
 local function hexColor(color: Color3): string
 	return string.format(
 		"#%02X%02X%02X",
@@ -258,26 +208,11 @@ local function hexColor(color: Color3): string
 	)
 end
 
-local function addScale(gui: ScreenGui, frame: Frame, width: number, height: number)
-	-- Telas baixas (celular deitado): a janela encolhe para caber.
-	local scale = Instance.new("UIScale")
-	scale.Parent = frame
-	local function update()
-		local size = gui.AbsoluteSize
-		if size.X <= 0 or size.Y <= 0 then
-			return
-		end
-		scale.Scale = math.clamp(math.min((size.Y - 16) / height, (size.X - 16) / width), 0.4, 1)
-	end
-	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
-	update()
-end
-
 local function showMessage(text: string, ok: boolean)
 	local label = messageLabel
 	if label then
 		label.Text = text
-		label.TextColor3 = if ok then COLORS.ok else COLORS.fail
+		label.TextColor3 = if ok then COLORS.bonus else COLORS.danger
 	end
 end
 
@@ -292,41 +227,19 @@ local function chestEntries(): { Types.GearEntry }
 	return chest
 end
 
--- "+5" pequeno no canto superior direito da peça (some sem fortalecimento).
-local function makeBadge(parent: GuiObject, textSize: number): TextLabel
-	local badge = makeText(parent, "", UDim2.new(1, -4, 0, textSize + 2), UDim2.fromOffset(0, 2), textSize)
-	badge.Name = "Enhance"
-	badge.TextXAlignment = Enum.TextXAlignment.Right
-	badge.TextColor3 = COLORS.enhance
-	badge.TextStrokeTransparency = 0.4
-	return badge
-end
-
--- Quadradinho da gema encaixada, no canto inferior direito da peça: cor do atributo e o nível. Some sem gema.
-local function makeGemMark(parent: GuiObject, size: number): TextLabel
-	local mark = Instance.new("TextLabel")
-	mark.Name = "Gem"
-	mark.AnchorPoint = Vector2.new(1, 1)
-	mark.Position = UDim2.new(1, -3, 1, -3)
-	mark.Size = UDim2.fromOffset(size, size)
-	mark.Text = ""
-	mark.TextColor3 = COLORS.gemText
-	mark.TextSize = size - 3
-	mark.Font = FONT
-	mark.Visible = false
-	mark.Parent = parent
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 3)
-	corner.Parent = mark
-	return mark
-end
-
-local function setGemMark(mark: TextLabel, gem: Types.Gem?)
-	mark.Visible = gem ~= nil
+-- Gema encaixada na peça: o ícone na cor do atributo, com o nível. Some sem gema.
+local function setGemMark(slot: UiKit.ItemSlot, gem: Types.Gem?)
+	slot.gem.Visible = gem ~= nil
 	if gem then
-		mark.BackgroundColor3 = GearInfo.gemColor(gem.attribute)
-		mark.Text = tostring(gem.level)
+		slot.gem.ImageColor3 = GearInfo.gemColor(gem.attribute)
+		slot.gemLevel.Text = tostring(gem.level)
 	end
+end
+
+local function setIcon(slot: UiKit.ItemSlot, name: string, color: Color3)
+	slot.icon.Visible = true
+	slot.icon.ImageRectOffset = UiTheme.icons[name] or Vector2.zero
+	slot.icon.ImageColor3 = color
 end
 
 local function gemStackKey(attribute: Types.GemAttribute, level: number): string
@@ -364,43 +277,43 @@ end
 
 -- ===== Detalhes da peça escolhida =====
 
--- Ação possível para a peça escolhida: texto, cor e motivo do bloqueio (nil = liberado).
-local function currentAction(): (string?, Color3, string?)
+-- Ação possível para a peça escolhida: texto, estilo do botão (UiKit.styleButton) e motivo do bloqueio (nil = liberado).
+local function currentAction(): (string?, string, string?)
 	if selectedStack ~= nil then
-		return nil, COLORS.disabled, nil -- gemas e Removedores: a ação é na Forja
+		return nil, "disabled", nil -- gemas e Removedores: a ação é na Forja
 	elseif selectedId ~= nil then
 		local entry = GearSnapshot.find(snapshot, selectedId)
 		local def = if entry then Gear.byId[entry.defId] else nil
 		if not entry or not def or entry.inUse then
-			return nil, COLORS.disabled, nil
+			return nil, "disabled", nil
 		end
 		local text = if snapshot.equipped[def.slot] ~= nil then "Trocar" else "Equipar"
 		if inRun() then
-			return text, COLORS.disabled, "Troca de equipamento só no lobby"
+			return text, "disabled", "Troca de equipamento só no lobby"
 		end
 		if def.classId ~= nil and def.classId ~= Classes.defaultClassId then
-			return text, COLORS.disabled, "Esta arma é de outra classe"
+			return text, "disabled", "Esta arma é de outra classe"
 		end
 		if numberAttr(Keys.PlayerAttr.Level) < def.minLevel then
-			return text, COLORS.disabled, `Precisa do nível {def.minLevel}`
+			return text, "disabled", `Precisa do nível {def.minLevel}`
 		end
-		return text, COLORS.equip, nil
+		return text, "primary", nil
 	elseif selectedSlot ~= nil then
 		if not equippedEntry(selectedSlot) then
-			return nil, COLORS.disabled, nil
+			return nil, "disabled", nil
 		end
 		if selectedSlot == WEAPON_SLOT then
-			return "Só trocar", COLORS.disabled, "A arma não pode ser tirada: escolha outra arma na mochila"
+			return "Só trocar", "disabled", "A arma não pode ser tirada: escolha outra arma na mochila"
 		end
 		if inRun() then
-			return "Tirar", COLORS.disabled, "Troca de equipamento só no lobby"
+			return "Tirar", "disabled", "Troca de equipamento só no lobby"
 		end
 		if GearSnapshot.chestCount(snapshot) >= Gear.chestCapacity then
-			return "Tirar", COLORS.disabled, `Baú cheio ({Gear.chestCapacity}/{Gear.chestCapacity}): venda algo antes`
+			return "Tirar", "disabled", `Baú cheio ({Gear.chestCapacity}/{Gear.chestCapacity}): venda algo antes`
 		end
-		return "Tirar", COLORS.remove, nil
+		return "Tirar", "danger", nil
 	end
-	return nil, COLORS.disabled, nil
+	return nil, "disabled", nil
 end
 
 local function refreshDetail()
@@ -440,12 +353,35 @@ local function refreshDetail()
 		statsLabel.Text = "Escolha uma peça deste tipo na mochila"
 	else
 		nameLabel.Text = "Clique numa peça"
-		statsLabel.Text = "do personagem ou da mochila. Para destruir, arraste da mochila para fora da janela."
+		statsLabel.Text = "do personagem ou da mochila. Para destruir um item, arraste-o para fora da janela."
 	end
-	local text, color, _ = currentAction()
-	button.Visible = text ~= nil
-	button.Text = text or ""
-	button.BackgroundColor3 = color
+	-- o compartimento grande ao lado do nome
+	local big = detailIcon
+	if big then
+		local entryDef = if entry then Gear.byId[entry.defId] else nil
+		big.icon.Visible = false
+		big.badge.Text = ""
+		setGemMark(big, nil)
+		if stackName then
+			local isGem = string.sub(selectedStack or "", 1, 4) == "gem:"
+			setIcon(big, if isGem then "Gema" else "Removedor", if isGem then stackColor else WHITE)
+			UiKit.setItemBorder(big, stackColor, false)
+		elseif entry and entryDef then
+			setIcon(big, SLOT_ICONS[entryDef.slot], WHITE)
+			big.badge.Text = GearInfo.enhanceLabel(entry.enhance)
+			setGemMark(big, entry.gem)
+			UiKit.setItemBorder(big, GearInfo.rarityColor(entry.rarity), false)
+		elseif emptySlot then
+			setIcon(big, SLOT_ICONS[emptySlot], EMPTY_ICON)
+			UiKit.setItemBorder(big, nil, false)
+		else
+			UiKit.setItemBorder(big, nil, false)
+		end
+	end
+	local text, style, _ = currentAction()
+	button.button.Visible = text ~= nil
+	button.label.Text = text or ""
+	UiKit.styleButton(button, style)
 end
 
 local function onDetailAction()
@@ -471,49 +407,63 @@ local function refreshSlots()
 		local view = slotViews[slot]
 		if view then
 			local entry = equippedEntry(slot)
-			if entry then
-				view.label.Text = SLOT_SHORT[slot]
-				view.label.TextColor3 = COLORS.text
-				view.badge.Text = GearInfo.enhanceLabel(entry.enhance)
-				view.button.BackgroundColor3 = COLORS.cell
-				view.stroke.Color = GearInfo.rarityColor(entry.rarity)
-			else
-				view.label.Text = GearInfo.slotLabel(slot)
-				view.label.TextColor3 = COLORS.dim
-				view.badge.Text = ""
-				view.button.BackgroundColor3 = COLORS.cellEmpty
-				view.stroke.Color = COLORS.emptyStroke
-			end
-			setGemMark(view.gem, if entry then entry.gem else nil)
-			local isSelected = selectedSlot == slot
-			view.stroke.Thickness = if isSelected then 3 else 2
-			if isSelected then
-				view.stroke.Color = COLORS.selected
-			end
+			setIcon(view, SLOT_ICONS[slot], if entry then WHITE else EMPTY_ICON)
+			view.badge.Text = if entry then GearInfo.enhanceLabel(entry.enhance) else ""
+			setGemMark(view, if entry then entry.gem else nil)
+			local color = if entry then GearInfo.rarityColor(entry.rarity) else nil
+			UiKit.setItemBorder(view, color, selectedSlot == slot)
 		end
 	end
-	for id, stroke in cellStrokes do
+	for id, view in cells do
 		local entry = GearSnapshot.find(snapshot, id)
-		if selectedId == id then
-			stroke.Color = COLORS.selected
-			stroke.Thickness = 3
-		elseif entry then
-			stroke.Color = GearInfo.rarityColor(entry.rarity)
-			stroke.Thickness = 2
+		if entry then
+			UiKit.setItemBorder(view, GearInfo.rarityColor(entry.rarity), selectedId == id)
 		end
 	end
 	for key, view in stackViews do
-		local isSelected = selectedStack == key
-		view.stroke.Color = if isSelected then COLORS.selected else view.color
-		view.stroke.Thickness = if isSelected then 3 else 2
+		UiKit.setItemBorder(view.slot, view.color, selectedStack == key)
 	end
+end
+
+local function effectiveAttributes(): Types.Attributes
+	return Formulas.addAttributes(distributedAttributes(), gearAttributes())
+end
+
+local function setCombat(key: string, text: string)
+	local label = combatLabels[key]
+	if label then
+		label.Text = text
+	end
+end
+
+-- Vida, stamina e mana de agora (mudam o tempo todo: lidas em VITALS_STEP com a janela aberta)
+local function refreshVitals()
+	local character = localPlayer.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		setCombat("Health", `{math.floor(humanoid.Health)} / {math.floor(humanoid.MaxHealth)}`)
+	end
+	local attr = Keys.PlayerAttr
+	setCombat("Stamina", `{math.floor(numberAttr(attr.Stamina))} / {math.floor(numberAttr(attr.MaxStamina))}`)
+	setCombat("Mana", `{math.floor(numberAttr(attr.Mana))} / {math.floor(numberAttr(attr.MaxMana))}`)
+end
+
+-- Do golpe mais fraco ao mais forte do combo, com os atributos e o Poder da arma (sem crítico e sem a Defesa do alvo)
+local function damageRange(classDef: Types.ClassDef, attributes: Types.Attributes): string
+	local low, high = math.huge, 0
+	for _, hit in classDef.combo do
+		local damage = Formulas.damage(hit.baseDamage, "Physical", attributes, classDef, weaponPowerFor("Physical"))
+		low, high = math.min(low, damage), math.max(high, damage)
+	end
+	local first, last = math.round(low), math.round(high)
+	return if first == last then tostring(first) else `{first} – {last}`
 end
 
 local function refreshStats()
 	local classDef = Classes.byId[Classes.defaultClassId]
 	local distributed = distributedAttributes()
 	local bonus = gearAttributes()
-	local effective = Formulas.addAttributes(distributed, bonus)
+	local effective = effectiveAttributes()
 	for _, info in AttributeInfo do
 		local label = statLabels[info.key]
 		if label then
@@ -521,33 +471,33 @@ local function refreshStats()
 			local value = if extra > 0
 				then `{distributed[info.key]}<font color="{hexColor(COLORS.bonus)}">+{fmt(extra)}</font>`
 				else tostring(distributed[info.key])
-			label.Text = `<font color="{hexColor(COLORS.dim)}">{info.short}</font>  {value}`
+			label.Text = `<font color="{hexColor(COLORS.dim)}">{info.short}</font> {value}`
 		end
 	end
-	local derived = derivedLabel
-	if derived then
-		local damage = Formulas.damage(100, "Physical", effective, classDef, weaponPowerFor("Physical"))
-		local health = fmt(Formulas.maxHealth(classDef, effective))
-		local stamina = fmt(Formulas.maxStamina(classDef, effective))
-		local mana = fmt(Formulas.maxMana(classDef, effective))
-		local defense = percent(Formulas.defenseReduction(effective.Defense))
-		derived.Text = `Vida {health}  ·  Stamina {stamina}  ·  Mana {mana}  ·  Dano +{math.round(damage - 100)}%`
-			.. `  ·  Defesa {defense}`
-	end
+	refreshVitals()
+	setCombat("Damage", damageRange(classDef, effective))
+	setCombat("Defense", percent(Formulas.defenseReduction(effective.Defense)))
+	setCombat("Crit", percent(Formulas.critChance(effective.Luck)))
 	local header = headerLabel
 	if header then
 		header.Text = `{classDef.displayName}  ·  Nível {numberAttr(Keys.PlayerAttr.Level)}`
 	end
+	local xp, toNext = numberAttr(Keys.PlayerAttr.XP), numberAttr(Keys.PlayerAttr.XPToNext)
+	if xpLabel then
+		xpLabel.Text = if toNext > 0 then `EXP: {math.floor(xp)} / {math.floor(toNext)}` else "Nível máximo"
+	end
+	if xpBar then
+		UiKit.setBar(xpBar, if toNext > 0 then xp else 1, if toNext > 0 then toNext else 1)
+	end
 	local points = unspent()
 	local distribute = distributeButton
 	if distribute then
-		distribute.Text = if points > 0 then `Distribuir pontos (+{points})` else "Distribuir pontos"
-		distribute.BackgroundColor3 = if points > 0 then COLORS.gold else COLORS.openButton
-		distribute.TextColor3 = if points > 0 then Color3.fromRGB(30, 25, 10) else COLORS.text
+		distribute.label.Text = if points > 0 then `Distribuir pontos (+{points})` else "Distribuir pontos"
+		UiKit.styleButton(distribute, if points > 0 then "gold" else "normal")
 	end
 	local gold = goldLabel
 	if gold then
-		gold.Text = `Gold: {numberAttr(Keys.PlayerAttr.Gold)}`
+		gold.Text = UiKit.thousands(numberAttr(Keys.PlayerAttr.Gold))
 	end
 end
 
@@ -561,8 +511,9 @@ local refresh: () -> () -- definido abaixo (as células chamam ao serem clicadas
 type DragItem = {
 	name: string,
 	warning: string,
-	short: string,
-	color: Color3,
+	icon: string,
+	iconColor: Color3,
+	color: Color3, -- borda (raridade ou a cor da gema)
 	blocked: string?,
 	destroy: () -> (),
 }
@@ -570,11 +521,13 @@ type DragItem = {
 local DRAG_START_DISTANCE = 10 -- px que o ponteiro anda antes de virar arrasto (menos que isso é clique)
 local TOUCH_HOLD_TIME = 0.35 -- s segurando no toque antes de arrastar (arrastar logo de cara é rolar a mochila)
 
+local GHOST_SIZE = 54 -- px de verdade (o fantasma fica fora da tela virtual)
+
 local pressItem: DragItem? = nil
 local pressStart = Vector2.zero
 local pressAt = 0
 local pressTouch = false
-local dragGhost: TextLabel? = nil
+local dragGhost: ImageButton? = nil
 local confirmFrame: Frame? = nil
 local confirmText: TextLabel? = nil
 local pendingDestroy: DragItem? = nil
@@ -602,26 +555,14 @@ local function startDrag(item: DragItem, position: Vector2)
 	if not parent then
 		return
 	end
-	local ghost = Instance.new("TextLabel")
-	ghost.Name = "DragGhost"
+	local slot = UiKit.itemSlot(parent, "DragGhost", GHOST_SIZE, UDim2.new(), item.icon)
+	slot.icon.ImageColor3 = item.iconColor
+	UiKit.setItemBorder(slot, item.color, false)
+	local ghost = slot.button
 	ghost.AnchorPoint = Vector2.new(0.5, 0.5)
-	ghost.Size = UDim2.fromOffset(CELL_SIZE, CELL_SIZE)
-	ghost.BackgroundColor3 = COLORS.cell
-	ghost.BackgroundTransparency = 0.15
-	ghost.Text = item.short
-	ghost.TextColor3 = item.color
-	ghost.TextSize = 13
-	ghost.Font = FONT
+	ghost.Active = false
+	ghost.ImageTransparency = 0.15
 	ghost.ZIndex = 50
-	ghost.Parent = parent
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 6)
-	corner.Parent = ghost
-	local stroke = Instance.new("UIStroke")
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Thickness = 2
-	stroke.Color = item.color
-	stroke.Parent = ghost
 	dragGhost = ghost
 	moveGhost(position)
 	if chestGrid then
@@ -643,10 +584,11 @@ end
 -- O ponto está dentro da janela Personagem? (Mesmo espaço de coordenadas do InputObject.Position e do
 -- AbsolutePosition: o UIScale da janela já entra no AbsolutePosition/AbsoluteSize.)
 local function insideWindow(position: Vector2): boolean
-	local frame = window
-	if not frame then
+	local view = window
+	if not view then
 		return false
 	end
+	local frame = view.frame
 	local topLeft = frame.AbsolutePosition
 	local bottomRight = topLeft + frame.AbsoluteSize
 	return position.X >= topLeft.X
@@ -723,33 +665,24 @@ local function rebuildChest()
 			child:Destroy()
 		end
 	end
-	table.clear(cellStrokes)
+	table.clear(cells)
 	table.clear(stackViews)
 	local chest = chestEntries()
 	local used = GearSnapshot.chestCount(snapshot) -- peças + 1 por pilha de gema ou Removedor
 	local header = chestHeader
 	if header then
-		header.Text = `Mochila  ·  {used}/{Gear.chestCapacity}`
-		header.TextColor3 = if used > Gear.chestCapacity then COLORS.fail else COLORS.gold
+		header.Text = `{used} / {Gear.chestCapacity}`
+		header.TextColor3 = if used > Gear.chestCapacity then COLORS.danger else COLORS.dim
 	end
 
-	local function makeCell(name: string, index: number, filled: boolean): (TextButton, UIStroke)
-		local cell = Instance.new("TextButton")
-		cell.Name = name
-		cell.LayoutOrder = index
-		cell.AutoButtonColor = filled
-		cell.Text = ""
-		cell.BackgroundColor3 = if filled then COLORS.cell else COLORS.cellEmpty
-		cell.Parent = grid
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 6)
-		corner.Parent = cell
-		local stroke = Instance.new("UIStroke")
-		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		stroke.Thickness = 2
-		stroke.Color = COLORS.emptyStroke
-		stroke.Parent = cell
-		return cell, stroke
+	local function makeCell(name: string, index: number, iconName: string?): UiKit.ItemSlot
+		local slot = UiKit.itemSlot(grid, name, CELL_SIZE, UDim2.new(), iconName, true)
+		slot.button.LayoutOrder = index
+		if not iconName then -- compartimento vazio: não clica
+			slot.button.Active = false
+			slot.button.AutoButtonColor = false
+		end
+		return slot
 	end
 
 	local function selectStack(key: string)
@@ -760,25 +693,19 @@ local function rebuildChest()
 		refresh()
 	end
 
-	-- Pilha (gema ou Removedor): sigla, "Nv1" no canto e a quantidade embaixo. Arrastar para fora destrói a pilha
+	-- Pilha (gema ou Removedor): ícone, "Nv1" no canto e a quantidade embaixo. Arrastar para fora destrói a pilha
 	-- inteira (decisão do designer: destruir serve para liberar o espaço do baú).
 	local function makeStack(key: string, index: number, level: number, count: number, item: DragItem)
-		local cell, stroke = makeCell(`Stack_{key}`, index, true)
-		stroke.Color = item.color
-		local label = makeText(cell, item.short, UDim2.fromScale(1, 1), UDim2.new(), 13)
-		label.TextXAlignment = Enum.TextXAlignment.Center
-		label.TextColor3 = item.color
-		local levelLabel = makeBadge(cell, 10)
-		levelLabel.Text = `Nv{level}`
-		levelLabel.TextColor3 = COLORS.text
-		local countLabel = makeText(cell, `×{count}`, UDim2.new(1, -4, 0, 12), UDim2.new(0, 0, 1, -14), 10)
-		countLabel.TextXAlignment = Enum.TextXAlignment.Right
-		countLabel.TextColor3 = COLORS.dim
-		stackViews[key] = { stroke = stroke, color = item.color }
-		cell.Activated:Connect(function()
+		local slot = makeCell(`Stack_{key}`, index, item.icon)
+		slot.icon.ImageColor3 = item.iconColor
+		slot.badge.Text = `Nv{level}`
+		slot.badge.TextColor3 = COLORS.text
+		slot.count.Text = `×{count}`
+		stackViews[key] = { slot = slot, color = item.color }
+		slot.button.Activated:Connect(function()
 			selectStack(key)
 		end)
-		cell.InputBegan:Connect(function(input: InputObject)
+		slot.button.InputBegan:Connect(function(input: InputObject)
 			startPress(item, input)
 		end)
 	end
@@ -786,17 +713,14 @@ local function rebuildChest()
 	local index = 0
 	for _, entry in chest do
 		index += 1
-		local cell, stroke = makeCell(`Item_{entry.id}`, index, true)
 		local def = Gear.byId[entry.defId]
 		local rarity: Types.Rarity = entry.rarity
-		local label = makeText(cell, SLOT_SHORT[def.slot], UDim2.fromScale(1, 1), UDim2.new(), 13)
-		label.TextXAlignment = Enum.TextXAlignment.Center
-		makeBadge(cell, 11).Text = GearInfo.enhanceLabel(entry.enhance)
-		setGemMark(makeGemMark(cell, 14), entry.gem)
-		stroke.Color = GearInfo.rarityColor(rarity)
-		cellStrokes[entry.id] = stroke
+		local slot = makeCell(`Item_{entry.id}`, index, SLOT_ICONS[def.slot])
+		slot.badge.Text = GearInfo.enhanceLabel(entry.enhance)
+		setGemMark(slot, entry.gem)
+		cells[entry.id] = slot
 		local id = entry.id
-		cell.Activated:Connect(function()
+		slot.button.Activated:Connect(function()
 			selectedId = id
 			selectedSlot = nil
 			selectedStack = nil
@@ -813,14 +737,15 @@ local function rebuildChest()
 					entry.enhance
 				)} Gold). `
 				else "",
-			short = SLOT_SHORT[def.slot],
+			icon = SLOT_ICONS[def.slot],
+			iconColor = WHITE,
 			color = GearInfo.rarityColor(rarity),
 			blocked = if entry.gem then "Peça com gema: extraia a gema na Forja antes de destruir" else nil,
 			destroy = function()
 				Remotes.get("DestroyGear"):FireServer(id)
 			end,
 		}
-		cell.InputBegan:Connect(function(input: InputObject)
+		slot.button.InputBegan:Connect(function(input: InputObject)
 			startPress(item, input)
 		end)
 	end
@@ -831,7 +756,8 @@ local function rebuildChest()
 		makeStack(gemStackKey(attribute, level), index, level, stack.count, {
 			name = `{GearInfo.gemName(attribute, level)} (×{stack.count})`,
 			warning = "Some a pilha inteira. ",
-			short = GearInfo.gemShort(attribute),
+			icon = "Gema",
+			iconColor = GearInfo.gemColor(attribute),
 			color = GearInfo.gemColor(attribute),
 			blocked = nil,
 			destroy = function()
@@ -845,7 +771,8 @@ local function rebuildChest()
 		makeStack(removerStackKey(level), index, level, stack.count, {
 			name = `{GearInfo.removerName(level)} (×{stack.count})`,
 			warning = "Some a pilha inteira. ",
-			short = "REM",
+			icon = "Removedor",
+			iconColor = WHITE,
 			color = COLORS.dim,
 			blocked = nil,
 			destroy = function()
@@ -854,7 +781,7 @@ local function rebuildChest()
 		})
 	end
 	for empty = index + 1, math.max(Gear.chestCapacity, index) do
-		makeCell(`Empty_{empty}`, empty, false)
+		makeCell(`Empty_{empty}`, empty, nil)
 	end
 end
 
@@ -863,18 +790,18 @@ refresh = function()
 	if entry then
 		local points = unspent()
 		entry.setText(if points > 0 then `Personagem (+{points})` else "Personagem", points > 0)
-		entry.setActive(window ~= nil and window.Visible)
+		entry.setActive(window ~= nil and window.frame.Visible)
 	end
-	if window and window.Visible then
+	if window and window.frame.Visible then
 		refreshStats()
 		refreshSlots()
 		refreshDetail()
 	end
 	local alloc = allocWindow
-	if alloc and alloc.Visible then
+	if alloc and alloc.frame.Visible then
 		local points = unspent()
 		if recommendedButton then
-			recommendedButton.BackgroundColor3 = if points > 0 then COLORS.recommended else COLORS.disabled
+			UiKit.styleButton(recommendedButton, if points > 0 then "gold" else "disabled")
 		end
 		local classDef = Classes.byId[Classes.defaultClassId]
 		local distributed = distributedAttributes()
@@ -888,7 +815,7 @@ refresh = function()
 					then `{distributed[info.key]} <font color="{hexColor(COLORS.bonus)}">+{fmt(extra)}</font>`
 					else tostring(distributed[info.key])
 				row.preview.Text = preview(info.key, effective, classDef)
-				row.plus.BackgroundColor3 = if points > 0 then COLORS.plus else COLORS.disabled
+				UiKit.styleButton(row.plus, if points > 0 then "primary" else "disabled")
 			end
 		end
 	end
@@ -927,8 +854,8 @@ local function refreshPreview()
 	clone.Parent = world
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 40
-	-- O personagem olha para -Z: a câmera fica na frente dele, um pouco acima.
-	camera.CFrame = CFrame.lookAt(Vector3.new(0, 0.8, -9), Vector3.new(0, 0.2, 0))
+	-- O personagem olha para -Z: a câmera fica na frente dele, um pouco acima, com os pés no tampo do pedestal.
+	camera.CFrame = CFrame.lookAt(Vector3.new(0, -0.18, -10.2), Vector3.new(0, -0.78, 0))
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
 end
@@ -937,217 +864,230 @@ end
 
 local function buildSlotColumn(parent: Frame, slots: { Types.EquipSlot }, x: number, y: number)
 	for index, slot: Types.EquipSlot in slots do
-		local button = makeButton(
-			parent,
-			"",
-			UDim2.fromOffset(SLOT_SIZE, SLOT_SIZE),
-			UDim2.fromOffset(x, y + (index - 1) * (SLOT_SIZE + SLOT_GAP)),
-			COLORS.cellEmpty
-		)
-		button.Name = `Slot_{slot}`
-		local stroke = Instance.new("UIStroke")
-		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		stroke.Thickness = 2
-		stroke.Color = COLORS.emptyStroke
-		stroke.Parent = button
-		local label = makeText(button, "", UDim2.fromScale(1, 1), UDim2.new(), 12)
-		label.TextXAlignment = Enum.TextXAlignment.Center
-		label.TextWrapped = true
-		local badge = makeBadge(button, 13)
-		local gem = makeGemMark(button, 16)
-		button.Activated:Connect(function()
+		local position = UDim2.fromOffset(x, y + (index - 1) * (SLOT_SIZE + SLOT_GAP))
+		local view = UiKit.itemSlot(parent, `Slot_{slot}`, SLOT_SIZE, position, SLOT_ICONS[slot])
+		view.button.Activated:Connect(function()
 			selectedSlot = slot
 			selectedId = nil
 			selectedStack = nil
 			showMessage("", true)
 			refresh()
 		end)
-		slotViews[slot] = { button = button, label = label, badge = badge, gem = gem, stroke = stroke }
+		slotViews[slot] = view
 	end
 end
 
-local function buildCharacterSide(frame: Frame)
-	local side = makeSection(
-		frame,
-		"CharacterSide",
-		UDim2.fromOffset(LEFT_WIDTH, WINDOW_HEIGHT - TITLE_HEIGHT - 10),
-		UDim2.fromOffset(10, TITLE_HEIGHT)
-	)
-	local header = makeText(side, "", UDim2.new(1, -20, 0, 20), UDim2.fromOffset(12, 6), 14)
-	header.TextColor3 = COLORS.gold
-	headerLabel = header
+-- O avatar no meio: brilho azul, círculo mágico (gira devagar), pedestal de pedra e o personagem 3D por cima
+local function buildAvatar(side: Frame, x: number, y: number, width: number, height: number)
+	local function image(name: string, id: string, size: Vector2, center: Vector2, z: number): ImageLabel
+		local label = Instance.new("ImageLabel")
+		label.Name = name
+		label.BackgroundTransparency = 1
+		label.AnchorPoint = Vector2.new(0.5, 0.5)
+		label.Position = UDim2.fromOffset(x + center.X, y + center.Y)
+		label.Size = UDim2.fromOffset(size.X, size.Y)
+		label.Image = id
+		label.ZIndex = z
+		label.Parent = side
+		return label
+	end
+	local middle = width / 2
+	local glow = image("Glow", UiTheme.images.glow, Vector2.one * 350, Vector2.new(middle, 150), 1)
+	glow.ImageColor3 = COLORS.magic
+	glow.ImageTransparency = 0.45
+	local circle = image("MagicCircle", UiTheme.images.circle, Vector2.one * 300, Vector2.new(middle, 152), 2)
+	circle.ImageTransparency = 0
+	magicCircle = circle
+	image("Pedestal", UiTheme.images.pedestal, Vector2.new(250, 125), Vector2.new(middle, height - 34), 3)
 
-	local slotsTop = 32
-	buildSlotColumn(side, LEFT_SLOTS, 10, slotsTop)
-	buildSlotColumn(side, RIGHT_SLOTS, LEFT_WIDTH - 10 - SLOT_SIZE, slotsTop)
-
-	-- Personagem ao meio.
 	local viewport = Instance.new("ViewportFrame")
 	viewport.Name = "Preview"
-	local previewX = 10 + SLOT_SIZE + 10
-	local previewHeight = 4 * SLOT_SIZE + 3 * SLOT_GAP
-	viewport.Position = UDim2.fromOffset(previewX, slotsTop)
-	viewport.Size = UDim2.fromOffset(LEFT_WIDTH - 2 * previewX, previewHeight)
-	viewport.BackgroundColor3 = Color3.fromRGB(24, 24, 34)
-	viewport.Ambient = Color3.fromRGB(170, 170, 180)
-	viewport.LightColor = Color3.fromRGB(255, 255, 255)
+	viewport.Position = UDim2.fromOffset(x, y)
+	viewport.Size = UDim2.fromOffset(width, height)
+	viewport.BackgroundTransparency = 1
+	viewport.Ambient = Color3.fromRGB(165, 162, 172)
+	viewport.LightColor = Color3.fromRGB(255, 246, 232)
+	viewport.LightDirection = Vector3.new(-0.6, -1, 1)
+	viewport.ZIndex = 4
 	viewport.Parent = side
-	local viewportCorner = Instance.new("UICorner")
-	viewportCorner.CornerRadius = UDim.new(0, 10)
-	viewportCorner.Parent = viewport
 	previewViewport = viewport
-
-	-- Atributos (efetivos: distribuídos + equipamento em verde), em duas linhas.
-	local statsTop = slotsTop + previewHeight + 12
-	for index, info in AttributeInfo do
-		local column = (index - 1) % 4
-		local line = math.floor((index - 1) / 4)
-		local label =
-			makeText(side, "", UDim2.fromOffset(86, 20), UDim2.fromOffset(12 + column * 90, statsTop + line * 22), 14)
-		label.RichText = true
-		statLabels[info.key] = label
-	end
-	local derived = makeText(side, "", UDim2.new(1, -24, 0, 16), UDim2.fromOffset(12, statsTop + 48), 11)
-	derived.TextColor3 = COLORS.dim
-	derived.TextWrapped = true
-	derivedLabel = derived
-
-	local distribute = makeButton(
-		side,
-		"Distribuir pontos",
-		UDim2.new(1, -20, 0, 36),
-		UDim2.fromOffset(10, statsTop + 72),
-		COLORS.openButton
-	)
-	distribute.Name = "DistributeButton"
-	distribute.TextSize = 15
-	distributeButton = distribute
 end
 
-local function buildInventorySide(frame: Frame)
-	local x = 10 + LEFT_WIDTH + 10
-	local width = WINDOW_WIDTH - x - 10
-	local side = makeSection(
-		frame,
-		"InventorySide",
-		UDim2.fromOffset(width, WINDOW_HEIGHT - TITLE_HEIGHT - 10),
-		UDim2.fromOffset(x, TITLE_HEIGHT)
+local function buildCharacterSide(body: Frame)
+	local side = Instance.new("Frame")
+	side.Name = "CharacterSide"
+	side.BackgroundTransparency = 1
+	side.Size = UDim2.new(0, LEFT_WIDTH, 1, 0)
+	side.Parent = body
+
+	-- nome, classe, nível e EXP
+	local name = makeText(side, localPlayer.DisplayName, UDim2.fromOffset(250, 34), UDim2.fromOffset(2, -4), 34)
+	name.TextColor3 = COLORS.metal
+	UiKit.title(name)
+	TextFit.shrinkToFit(name, 16)
+	local header = makeText(side, "", UDim2.fromOffset(250, 20), UDim2.fromOffset(4, 28), 18)
+	header.TextColor3 = COLORS.title
+	headerLabel = header
+	local xpText = makeText(side, "", UDim2.fromOffset(230, 20), UDim2.fromOffset(LEFT_WIDTH - 232, 6), 17)
+	xpText.TextXAlignment = Enum.TextXAlignment.Right
+	xpText.TextColor3 = COLORS.dim
+	xpLabel = xpText
+	xpBar = UiKit.thinBar(side, Vector2.new(230, 10), UDim2.fromOffset(LEFT_WIDTH - 232, 31), COLORS.xp)
+
+	local top = 58
+	local height = 4 * SLOT_SIZE + 3 * SLOT_GAP
+	local middleX = SLOT_SIZE + 8
+	buildAvatar(side, middleX, top, LEFT_WIDTH - 2 * middleX, height)
+	buildSlotColumn(side, LEFT_SLOTS, 0, top)
+	buildSlotColumn(side, RIGHT_SLOTS, LEFT_WIDTH - SLOT_SIZE, top)
+
+	-- faixa dos 6 valores de combate, abaixo do avatar (decisão do designer: nunca numa coluna lateral)
+	local strip = UiKit.plate(side, UDim2.fromOffset(LEFT_WIDTH, 84), UDim2.fromOffset(0, top + height + 6))
+	strip.Name = "Stats"
+	strip.ZIndex = 5
+	local cellWidth = (LEFT_WIDTH - 30) / 3
+	for index, info in COMBAT_STATS do
+		local column, line = (index - 1) % 3, math.floor((index - 1) / 3)
+		local x, y = 16 + column * cellWidth, 9 + line * 34
+		UiKit.icon(strip, info.icon, 26, UDim2.fromOffset(x + 4, y + 2))
+		local title = makeText(strip, info.name, UDim2.fromOffset(60, 30), UDim2.fromOffset(x + 32, y), 17)
+		title.TextColor3 = COLORS.dim
+		local value = makeText(strip, "", UDim2.fromOffset(cellWidth - 42, 30), UDim2.fromOffset(x + 32, y), 19)
+		value.TextXAlignment = Enum.TextXAlignment.Right
+		combatLabels[info.key] = value
+		if column > 0 and line == 0 then
+			UiKit.divider(strip, UDim2.fromOffset(1, 58), UDim2.fromOffset(x - 4, 13))
+		end
+	end
+
+	-- os 7 atributos (distribuídos + equipamento em verde) e o botão de distribuir
+	local statsTop = top + height + 94
+	for index, info in AttributeInfo do
+		local label = makeText(
+			side,
+			"",
+			UDim2.fromOffset(LEFT_WIDTH / 7, 22),
+			UDim2.fromOffset((index - 1) * LEFT_WIDTH / 7, statsTop),
+			17
+		)
+		label.RichText = true
+		label.TextXAlignment = Enum.TextXAlignment.Center
+		TextFit.shrinkToFit(label, 11)
+		statLabels[info.key] = label
+	end
+	distributeButton = UiKit.button(
+		side,
+		"DistributeButton",
+		"Distribuir pontos",
+		Vector2.new(LEFT_WIDTH, 36),
+		UDim2.fromOffset(0, statsTop + 27)
 	)
-	local header = makeText(side, "Mochila", UDim2.new(1, -140, 0, 20), UDim2.fromOffset(12, 6), 14)
-	header.TextColor3 = COLORS.gold
-	chestHeader = header
-	local gold = makeText(side, "Gold: 0", UDim2.fromOffset(120, 20), UDim2.new(1, -132, 0, 6), 14)
+end
+
+local function buildInventorySide(body: Frame)
+	local side = Instance.new("Frame")
+	side.Name = "InventorySide"
+	side.BackgroundTransparency = 1
+	side.Position = UDim2.fromOffset(LEFT_WIDTH + 32, 0)
+	side.Size = UDim2.new(1, -(LEFT_WIDTH + 32), 1, 0)
+	side.Parent = body
+	UiKit.ornateDivider(body, WINDOW_SIZE.Y - 122, UDim2.new(0, LEFT_WIDTH + 16, 0.5, 0), true)
+
+	local title = makeText(side, "Mochila", UDim2.fromOffset(140, 34), UDim2.fromOffset(2, -4), 34)
+	title.TextColor3 = COLORS.metal
+	UiKit.title(title)
+	local used = makeText(side, "", UDim2.fromOffset(80, 24), UDim2.fromOffset(120, 4), 19)
+	used.TextColor3 = COLORS.dim
+	chestHeader = used
+	UiKit.icon(side, "Gold", 26, UDim2.new(1, -116, 0, 2))
+	local gold = makeText(side, "0", UDim2.fromOffset(86, 26), UDim2.new(1, -86, 0, 2), 22)
 	gold.TextColor3 = COLORS.gold
-	gold.TextXAlignment = Enum.TextXAlignment.Right
 	goldLabel = gold
 
-	local detailHeight = 100
+	local detailHeight = 148
 	local grid = Instance.new("ScrollingFrame")
+	-- fundo da grade (aparece só onde não há célula, depois do último espaço da mochila)
+	local gridWidth = CELL_COLUMNS * CELL_SIZE
+	local back = Instance.new("Frame")
+	back.Name = "GridBack"
+	back.BackgroundColor3 = Color3.fromRGB(14, 12, 12)
+	back.BackgroundTransparency = 0.1
+	back.BorderSizePixel = 0
+	back.Position = UDim2.fromOffset(0, 38)
+	back.Size = UDim2.new(0, gridWidth, 1, -(38 + detailHeight + 10))
+	back.Parent = side
+
 	grid.Name = "Grid"
-	grid.Position = UDim2.fromOffset(10, 32)
-	grid.Size = UDim2.new(1, -20, 1, -(32 + detailHeight + 16))
+	grid.Position = UDim2.fromOffset(0, 38)
+	grid.Size = UDim2.new(0, gridWidth + 10, 1, -(38 + detailHeight + 10)) -- a barra de rolagem fica fora do fundo
 	grid.BackgroundTransparency = 1
 	grid.BorderSizePixel = 0
 	grid.ScrollBarThickness = 6
+	grid.ScrollBarImageColor3 = COLORS.bronze
 	grid.CanvasSize = UDim2.new()
 	grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	grid.ScrollingDirection = Enum.ScrollingDirection.Y
 	grid.Parent = side
 	local layout = Instance.new("UIGridLayout")
 	layout.CellSize = UDim2.fromOffset(CELL_SIZE, CELL_SIZE)
-	layout.CellPadding = UDim2.fromOffset(CELL_GAP, CELL_GAP)
+	layout.CellPadding = UDim2.new()
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = grid
 	chestGrid = grid
 
 	-- Detalhes da peça escolhida + ação.
-	local detail = Instance.new("Frame")
+	local detail = UiKit.plate(side, UDim2.new(1, 0, 0, detailHeight), UDim2.new(0, 0, 1, -detailHeight))
 	detail.Name = "Detail"
-	detail.Position = UDim2.new(0, 10, 1, -(detailHeight + 8))
-	detail.Size = UDim2.new(1, -20, 0, detailHeight)
-	detail.BackgroundColor3 = COLORS.row
-	detail.Parent = side
-	local detailCorner = Instance.new("UICorner")
-	detailCorner.CornerRadius = UDim.new(0, 8)
-	detailCorner.Parent = detail
-	local name = makeText(detail, "", UDim2.new(1, -120, 0, 26), UDim2.fromOffset(10, 4), 25)
+	local slot = UiKit.itemSlot(detail, "DetailIcon", 72, UDim2.fromOffset(14, 14))
+	slot.button.Active = false
+	slot.button.AutoButtonColor = false
+	detailIcon = slot
+	local name = makeText(detail, "", UDim2.new(1, -112, 0, 30), UDim2.fromOffset(98, 10), 29)
 	name.RichText = true
 	UiKit.title(name)
-	TextFit.shrinkToFit(name, 14) -- nome longo + "+10" encolhe em vez de cortar
+	TextFit.shrinkToFit(name, 15) -- nome longo + "+10" encolhe em vez de cortar
 	detailName = name
-	local stats = makeText(detail, "", UDim2.new(1, -120, 0, 44), UDim2.fromOffset(10, 30), 11) -- até 3 linhas
+	local stats = makeText(detail, "", UDim2.new(1, -112, 0, 54), UDim2.fromOffset(98, 40), 17) -- até 3 linhas
 	stats.TextColor3 = COLORS.dim
 	stats.TextWrapped = true
 	stats.TextYAlignment = Enum.TextYAlignment.Top
 	detailStats = stats
-	local action = makeButton(detail, "", UDim2.fromOffset(100, 34), UDim2.new(1, -110, 0, 10), COLORS.equip)
-	action.Name = "Action"
-	action.TextSize = 14
-	action.Visible = false
-	action.Activated:Connect(onDetailAction)
+	local action = UiKit.button(detail, "Action", "", Vector2.new(150, 36), UDim2.new(1, -164, 1, -48))
+	action.button.Visible = false
+	action.button.Activated:Connect(onDetailAction)
 	detailButton = action
-	local message = makeText(detail, "", UDim2.new(1, -20, 0, 18), UDim2.new(0, 10, 1, -24), 12)
+	local message = makeText(detail, "", UDim2.new(1, -190, 0, 40), UDim2.new(0, 16, 1, -50), 16)
+	message.TextWrapped = true
 	messageLabel = message
 end
 
-local function buildAllocWindow(gui: ScreenGui)
-	local frame = Instance.new("Frame")
-	frame.Name = "AllocWindow"
-	frame.AnchorPoint = Vector2.new(0.5, 0.5)
-	frame.Position = UDim2.fromScale(0.5, 0.5)
-	frame.Size = UDim2.fromOffset(ALLOC_WIDTH, ALLOC_HEIGHT)
-	frame.BackgroundColor3 = COLORS.window
-	frame.Visible = false
-	frame.ZIndex = 5
-	frame.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 12)
-	corner.Parent = frame
-	addScale(gui, frame, ALLOC_WIDTH, ALLOC_HEIGHT)
-	allocWindow = frame
-
-	local title = makeText(frame, "Distribuir pontos", UDim2.new(1, -60, 0, 24), UDim2.fromOffset(14, 12), 18)
-	title.TextColor3 = COLORS.gold
-	local close = makeButton(frame, "X", UDim2.fromOffset(32, 32), UDim2.new(1, -42, 0, 8), COLORS.disabled)
-	close.Name = "Close"
-	close.Activated:Connect(function()
-		frame.Visible = false
+local function buildAllocWindow(root: Frame)
+	local view = UiKit.window(root, "AllocWindow", ALLOC_SIZE, "Distribuir pontos", "Critico")
+	view.frame.ZIndex = 5
+	allocWindow = view
+	view.close.Activated:Connect(function()
+		UiKit.showWindow(view, false)
 	end)
 
 	local classDef = Classes.byId[Classes.defaultClassId]
 	for index, info in AttributeInfo do
-		local y = 48 + (index - 1) * ROW_HEIGHT
-		local row = Instance.new("Frame")
+		local row =
+			UiKit.plate(view.body, UDim2.new(1, 0, 0, ROW_HEIGHT - 4), UDim2.fromOffset(0, (index - 1) * ROW_HEIGHT))
 		row.Name = `Row_{info.key}`
-		row.Position = UDim2.fromOffset(10, y)
-		row.Size = UDim2.new(1, -20, 0, ROW_HEIGHT - 6)
-		row.BackgroundColor3 = COLORS.row
-		row.Parent = frame
-		local rowCorner = Instance.new("UICorner")
-		rowCorner.CornerRadius = UDim.new(0, 8)
-		rowCorner.Parent = row
-
 		local isScaling = Formulas.isScaling(classDef, info.key)
-		local name = makeText(
-			row,
-			`{info.long}{if isScaling then "  ★" else ""}`,
-			UDim2.fromOffset(170, 18),
-			UDim2.fromOffset(10, 3),
-			15
-		)
+		local name = makeText(row, info.long, UDim2.fromOffset(190, 24), UDim2.fromOffset(16, 4), 21)
 		if isScaling then
 			name.TextColor3 = COLORS.gold
+			UiKit.icon(row, "Critico", 18, UDim2.fromOffset(150, 8))
 		end
-		local previewLabel = makeText(row, "", UDim2.fromOffset(200, 14), UDim2.fromOffset(10, 21), 12)
+		local previewLabel = makeText(row, "", UDim2.fromOffset(250, 18), UDim2.fromOffset(16, 27), 16)
 		previewLabel.TextColor3 = COLORS.dim
-		local value = makeText(row, "0", UDim2.fromOffset(80, 38), UDim2.new(1, -136, 0, 0), 18)
+		local value = makeText(row, "0", UDim2.fromOffset(100, 48), UDim2.new(1, -192, 0, 2), 23)
 		value.TextXAlignment = Enum.TextXAlignment.Right
 		value.RichText = true
-
-		local plus = makeButton(row, "+1", UDim2.fromOffset(44, 30), UDim2.new(1, -50, 0, 4), COLORS.plus)
-		plus.Name = "Plus"
+		local plus = UiKit.button(row, "Plus", "+1", Vector2.new(70, 34), UDim2.new(1, -82, 0, 9))
 		local key = info.key
-		plus.Activated:Connect(function()
+		plus.button.Activated:Connect(function()
 			if unspent() > 0 then
 				Remotes.get("AllocateAttribute"):FireServer(key)
 			end
@@ -1155,74 +1095,62 @@ local function buildAllocWindow(gui: ScreenGui)
 		rows[key] = { value = value, preview = previewLabel, plus = plus }
 	end
 
-	local footerY = 48 + #AttributeInfo * ROW_HEIGHT + 6
+	local footerY = #AttributeInfo * ROW_HEIGHT + 6
 	local recommended =
-		makeButton(frame, "Recomendado", UDim2.new(1, -20, 0, 38), UDim2.fromOffset(10, footerY), COLORS.recommended)
-	recommended.Activated:Connect(function()
+		UiKit.button(view.body, "Recommended", "Recomendado", Vector2.new(260, 40), UDim2.new(0.5, -130, 0, footerY))
+	recommended.button.Activated:Connect(function()
 		if unspent() > 0 then
 			Remotes.get("AllocateRecommended"):FireServer()
 		end
 	end)
-	recommended.Name = "Recommended"
 	recommendedButton = recommended
 	local hint = makeText(
-		frame,
-		"★ = forte na sua classe (+50%)  ·  verde = equipamento",
-		UDim2.new(1, -20, 0, 14),
-		UDim2.fromOffset(12, footerY + 44),
-		11
+		view.body,
+		"Estrela = forte na sua classe (+50%)  ·  verde = equipamento",
+		UDim2.new(1, 0, 0, 18),
+		UDim2.fromOffset(0, footerY + 46),
+		16
 	)
+	hint.TextXAlignment = Enum.TextXAlignment.Center
 	hint.TextColor3 = COLORS.dim
 end
 
 -- Confirmação de destruir (aparece ao soltar um item da mochila fora da janela). Fica por cima da janela.
 local function buildConfirm(frame: Frame)
-	local box = Instance.new("Frame")
+	local box = UiKit.plate(frame, UDim2.fromOffset(420, 190), UDim2.fromScale(0.5, 0.5))
 	box.Name = "ConfirmDestroy"
 	box.AnchorPoint = Vector2.new(0.5, 0.5)
-	box.Position = UDim2.fromScale(0.5, 0.5)
-	box.Size = UDim2.fromOffset(360, 170)
-	box.BackgroundColor3 = COLORS.window
 	box.Active = true -- não deixa o clique passar para a janela de trás
 	box.ZIndex = 10
 	box.Visible = false
-	box.Parent = frame
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 12)
-	corner.Parent = box
-	local stroke = Instance.new("UIStroke")
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Thickness = 2
-	stroke.Color = COLORS.remove
-	stroke.Parent = box
 	confirmFrame = box
 
-	local title = makeText(box, "Destruir?", UDim2.new(1, -28, 0, 24), UDim2.fromOffset(14, 12), 18)
-	title.TextColor3 = COLORS.fail
-	local text = makeText(box, "", UDim2.new(1, -28, 0, 60), UDim2.fromOffset(14, 42), 13)
+	local title = makeText(box, "Destruir?", UDim2.new(1, -40, 0, 34), UDim2.fromOffset(20, 10), 32)
+	title.TextColor3 = COLORS.danger
+	UiKit.title(title)
+	local text = makeText(box, "", UDim2.new(1, -40, 0, 76), UDim2.fromOffset(20, 48), 18)
 	text.Name = "Text"
 	text.TextWrapped = true
 	text.TextYAlignment = Enum.TextYAlignment.Top
 	confirmText = text
 
-	local destroy = makeButton(box, "Destruir", UDim2.new(0.5, -20, 0, 38), UDim2.new(0, 14, 1, -52), COLORS.remove)
-	destroy.Name = "DestroyButton"
-	destroy.Activated:Connect(function()
+	local destroy = UiKit.button(box, "DestroyButton", "Destruir", Vector2.new(180, 40), UDim2.new(0, 20, 1, -56))
+	UiKit.styleButton(destroy, "danger")
+	destroy.button.Activated:Connect(function()
 		local item = pendingDestroy
 		closeConfirm()
 		if item then
 			item.destroy()
 		end
 	end)
-	local cancel = makeButton(box, "Cancelar", UDim2.new(0.5, -20, 0, 38), UDim2.new(0.5, 6, 1, -52), COLORS.disabled)
-	cancel.Name = "CancelButton"
-	cancel.Activated:Connect(closeConfirm)
+	local cancel = UiKit.button(box, "CancelButton", "Cancelar", Vector2.new(180, 40), UDim2.new(1, -200, 1, -56))
+	cancel.button.Activated:Connect(closeConfirm)
 end
 
 local function setOpen(open: boolean)
-	local frame = window
-	if frame then
-		frame.Visible = open
+	local view = window
+	if view then
+		UiKit.showWindow(view, open)
 	end
 	ChatBlocker.setHidden("Character", open)
 	stopDrag()
@@ -1232,13 +1160,13 @@ local function setOpen(open: boolean)
 		rebuildChest()
 		refreshPreview()
 	elseif allocWindow then
-		allocWindow.Visible = false
+		UiKit.showWindow(allocWindow, false)
 	end
 	refresh()
 end
 
 local function toggle()
-	setOpen(not (window ~= nil and window.Visible))
+	setOpen(not (window ~= nil and window.frame.Visible))
 end
 
 local function build()
@@ -1255,41 +1183,24 @@ local function build()
 	-- Botão "Personagem" no menu lateral do HUD. Dourado com pontos livres.
 	menuEntry = SideMenu.add("CharacterButton", 1, "Personagem", "Personagem", toggle)
 
-	local frame = Instance.new("Frame")
-	frame.Name = "Window"
-	frame.AnchorPoint = Vector2.new(0.5, 0.5)
-	frame.Position = UDim2.fromScale(0.5, 0.5)
-	frame.Size = UDim2.fromOffset(WINDOW_WIDTH, WINDOW_HEIGHT)
-	frame.BackgroundColor3 = COLORS.window
-	frame.BackgroundTransparency = 0.05
-	frame.Visible = false
-	frame.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 12)
-	corner.Parent = frame
-	addScale(gui, frame, WINDOW_WIDTH, WINDOW_HEIGHT)
-	window = frame
-
-	local title = makeText(frame, "Personagem", UDim2.new(1, -60, 0, 36), UDim2.fromOffset(14, 4), 34)
-	UiKit.title(title)
-	title.TextColor3 = COLORS.gold
-	local close = makeButton(frame, "X", UDim2.fromOffset(32, 32), UDim2.new(1, -42, 0, 6), COLORS.disabled)
-	close.Name = "Close"
-	close.Activated:Connect(function()
+	local root = UiKit.canvas(gui)
+	local view = UiKit.window(root, "Window", WINDOW_SIZE, "Personagem", "Personagem")
+	view.close.Activated:Connect(function()
 		setOpen(false)
 	end)
+	window = view
 
-	buildCharacterSide(frame)
-	buildInventorySide(frame)
-	buildConfirm(frame)
-	buildAllocWindow(gui)
+	buildCharacterSide(view.body)
+	buildInventorySide(view.body)
+	buildConfirm(view.frame)
+	buildAllocWindow(root)
 
 	local distribute = distributeButton
 	if distribute then
-		distribute.Activated:Connect(function()
+		distribute.button.Activated:Connect(function()
 			local alloc = allocWindow
 			if alloc then
-				alloc.Visible = not alloc.Visible
+				UiKit.showWindow(alloc, not alloc.frame.Visible)
 				refresh()
 			end
 		end)
@@ -1304,6 +1215,7 @@ local function onToggleAction(_: string, state: Enum.UserInputState, _: InputObj
 end
 
 local function onGearDataChanged()
+	local before = snapshot.equipped
 	snapshot = GearSnapshot.decode(localPlayer:GetAttribute(Keys.PlayerAttr.GearData))
 	-- A peça escolhida na mochila foi equipada: passa a mostrar o slot dela.
 	if selectedId ~= nil then
@@ -1320,10 +1232,33 @@ local function onGearDataChanged()
 	if selectedStack ~= nil and stackDetail(selectedStack) == nil then
 		selectedStack = nil
 	end
-	if window and window.Visible then
+	if window and window.frame.Visible then
 		rebuildChest()
 	end
 	refresh()
+	if window and window.frame.Visible then
+		for _, slot: Types.EquipSlot in Gear.slots do
+			local view = slotViews[slot]
+			if view and snapshot.equipped[slot] ~= nil and before[slot] ~= snapshot.equipped[slot] then
+				UiKit.flashItem(view) -- acabou de equipar
+			end
+		end
+	end
+end
+
+local elapsed = 0
+local function onHeartbeat(dt: number)
+	if not window or not window.frame.Visible then
+		return
+	end
+	if magicCircle then
+		magicCircle.Rotation = (magicCircle.Rotation + dt * CIRCLE_SPEED) % 360
+	end
+	elapsed += dt
+	if elapsed >= VITALS_STEP then
+		elapsed = 0
+		refreshVitals()
+	end
 end
 
 local function onGearResult(payload: unknown)
@@ -1352,6 +1287,7 @@ function CharacterController.start()
 			name == Keys.PlayerAttr.UnspentPoints
 			or name == Keys.PlayerAttr.WeaponPower
 			or name == Keys.PlayerAttr.Level
+			or name == Keys.PlayerAttr.XP
 			or name == Keys.PlayerAttr.Gold
 			or name == Keys.InRunAttr
 			or string.sub(name, 1, 5) == "Stat_"
@@ -1362,12 +1298,13 @@ function CharacterController.start()
 	end)
 	localPlayer:GetAttributeChangedSignal(Keys.PlayerAttr.GearData):Connect(onGearDataChanged)
 	localPlayer.CharacterAdded:Connect(function()
-		if window and window.Visible then
+		if window and window.frame.Visible then
 			task.wait(0.5) -- acessórios e roupas do avatar chegam logo depois
 			refreshPreview()
 		end
 	end)
 	Remotes.get("GearResult").OnClientEvent:Connect(onGearResult)
+	RunService.Heartbeat:Connect(onHeartbeat)
 	onGearDataChanged()
 end
 

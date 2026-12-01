@@ -10,6 +10,7 @@ local UiTheme = require(script.Parent:WaitForChild("UiTheme"))
 local BASE_WIDTH, BASE_HEIGHT = 1400, 760
 local MIN_SCALE, MAX_SCALE = 0.6, 1.25
 local HOVER = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local FLASH = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local OPEN = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 export type Bar = { frame: Frame, fill: Frame, label: TextLabel }
@@ -23,6 +24,18 @@ export type SlotView = {
 	key: ImageLabel, -- plaquinha da tecla
 }
 export type Window = { frame: Frame, body: Frame, title: TextLabel, close: ImageButton }
+export type ItemSlot = {
+	button: ImageButton,
+	border: ImageLabel, -- brilho atrás do ícone, na cor da raridade
+	iconScale: number, -- tamanho do ícone em relação ao compartimento (o miolo muda com a moldura)
+	plain: boolean, -- célula da grade da mochila (13_celula_mochila, sem moldura de gemas)
+	icon: ImageLabel,
+	badge: TextLabel, -- "+N" (ou "Nv1" das pilhas), em cima à direita
+	count: TextLabel, -- quantidade, embaixo à direita
+	gem: ImageLabel, -- gema encaixada, embaixo à esquerda
+	gemLevel: TextLabel,
+}
+export type Button = { button: ImageButton, label: TextLabel }
 export type MenuButton = { button: ImageButton, label: TextLabel, icon: ImageLabel }
 
 local UiKit = {}
@@ -108,6 +121,16 @@ function UiKit.title(label: TextLabel)
 	stroke.Parent = label
 end
 
+-- 1222 -> "1.222"
+function UiKit.thousands(value: number): string
+	local text = tostring(math.floor(value))
+	local count = 1
+	while count > 0 do
+		text, count = string.gsub(text, "^(%d+)(%d%d%d)", "%1.%2")
+	end
+	return text
+end
+
 function UiKit.icon(parent: Instance, name: string, size: number, position: UDim2): ImageLabel
 	local image = Instance.new("ImageLabel")
 	image.Name = "Icon"
@@ -135,38 +158,46 @@ local function slice(parent: Instance, image: string, center: Rect, scale: numbe
 	return art
 end
 
--- Fundo de ferro escuro (ladrilho sem emenda) com uma margem por dentro da moldura
-local function backdrop(parent: Instance, inset: number, transparency: number)
+local KIT = UiTheme.kit
+local WINDOW_SCALE = 0.65 -- moldura da janela grande (o LEIA-ME sugere 0,75 para 1120 × 640)
+local TAB_SCALE = 0.66
+
+-- Fundo de pedra (12_textura_pedra) por trás de uma moldura vazada: ocupa a área de conteúdo + 4 px
+local function stoneBack(parent: Instance, scale: number): ImageLabel
+	local inset = KIT.window.inset
 	local back = Instance.new("ImageLabel")
 	back.Name = "Back"
 	back.BackgroundColor3 = UiTheme.colors.panel
-	back.BackgroundTransparency = transparency
 	back.BorderSizePixel = 0
-	back.Position = UDim2.fromOffset(inset, inset)
-	back.Size = UDim2.new(1, -inset * 2, 1, -inset * 2)
+	back.Position = UDim2.fromOffset(inset.Min.X * scale - 4, inset.Min.Y * scale - 4)
+	back.Size = UDim2.new(1, -(inset.Min.X + inset.Max.X) * scale + 8, 1, -(inset.Min.Y + inset.Max.Y) * scale + 8)
 	back.Image = UiTheme.images.background
-	back.ImageTransparency = transparency
-	back.ScaleType = Enum.ScaleType.Tile
-	back.TileSize = UDim2.fromOffset(192, 192)
+	back.ScaleType = Enum.ScaleType.Crop -- não deforma as rachaduras da pedra
+	back.ZIndex = 0
 	back.Parent = parent
+	return back
 end
 
 -- ------------------------------------------------------------------ quadros e janelas
 
--- Quadro pequeno (rastreador, nome do lugar, avisos fixos)
+-- Quadro (rastreador, nome do lugar, faixas e detalhes): a moldura do painel em escala pequena com a pedra por trás.
+-- A escala acompanha a altura (os cantos de cima e de baixo precisam caber).
 function UiKit.plate(parent: Instance, size: UDim2, position: UDim2): Frame
 	local frame = Instance.new("Frame")
 	frame.BackgroundTransparency = 1
 	frame.Size = size
 	frame.Position = position
 	frame.Parent = parent
-	slice(frame, UiTheme.images.plate, Rect.new(56, 56, 328, 136), 0.5)
+	local scale = math.clamp(size.Y.Offset / 330, 0.1, 0.24)
+	stoneBack(frame, scale)
+	slice(frame, UiTheme.images.window, KIT.window.center, scale)
 	return frame
 end
 
--- Janela grande: moldura, título com ícone, botão de fechar e `body` (a área útil). Começa fechada; abrir e fechar por
--- UiKit.showWindow.
-function UiKit.window(canvas: Frame, name: string, size: Vector2, title: string, iconName: string): Window
+-- Janela grande: moldura dourada com a pedra por trás, ornamentos no meio do topo e da base, aba do título por cima
+-- do friso de cima, botão de fechar no canto e `body` (a área útil). Começa fechada; abrir e fechar por
+-- UiKit.showWindow. (O ícone não aparece: a aba já tem a estrela.)
+function UiKit.window(canvas: Frame, name: string, size: Vector2, title: string, _iconName: string): Window
 	local frame = Instance.new("Frame")
 	frame.Name = name
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -184,38 +215,64 @@ function UiKit.window(canvas: Frame, name: string, size: Vector2, title: string,
 	end
 	canvas:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
 	update()
-	backdrop(frame, 14, 0.04)
-	slice(frame, UiTheme.images.window, Rect.new(192, 192, 576, 576), 0.4)
+	stoneBack(frame, WINDOW_SCALE)
+	local art = slice(frame, UiTheme.images.window, KIT.window.center, WINDOW_SCALE)
+	art.ZIndex = 1
 
-	UiKit.icon(frame, iconName, 40, UDim2.fromOffset(34, 22))
-	local heading = UiKit.text(frame, title, UDim2.new(1, -150, 0, 50), UDim2.fromOffset(84, 16), 46)
+	local function ornament(image: string, anchorY: number, y: UDim)
+		local label = Instance.new("ImageLabel")
+		label.Name = "Ornament"
+		label.BackgroundTransparency = 1
+		label.AnchorPoint = Vector2.new(0.5, anchorY)
+		label.Position = UDim2.new(UDim.new(0.5, 0), y)
+		label.Size = UDim2.fromOffset(KIT.ornament.X * WINDOW_SCALE, KIT.ornament.Y * WINDOW_SCALE)
+		label.Image = image
+		label.ScaleType = Enum.ScaleType.Fit
+		label.ZIndex = 3
+		label.Parent = frame
+	end
+
+	-- aba do título: estica na largura conforme o texto (a estrela fica à esquerda)
+	local tab = Instance.new("ImageLabel")
+	tab.Name = "TitleTab"
+	tab.BackgroundTransparency = 1
+	local tabHeight = KIT.titleTab.size.Y * TAB_SCALE
+	local textLeft = KIT.titleTab.textLeft * TAB_SCALE
+	local tabWidth = math.max(KIT.titleTab.size.X * TAB_SCALE, textLeft + (utf8.len(title) or #title) * 21 + 46)
+	tab.Size = UDim2.fromOffset(tabWidth, tabHeight)
+	tab.Position = UDim2.fromOffset(8, 26 - tabHeight / 2) -- o meio da aba em cima do friso de cima
+	tab.Image = UiTheme.images.titleTab
+	tab.ScaleType = Enum.ScaleType.Slice
+	tab.SliceCenter = KIT.titleTab.center
+	tab.SliceScale = TAB_SCALE
+	tab.ZIndex = 4
+	tab.Parent = frame
+	if 8 + tabWidth < size.X / 2 - KIT.ornament.X * WINDOW_SCALE / 2 - 8 then
+		ornament(UiTheme.images.windowTop, 0, UDim.new(0, 0)) -- o friso do ornamento coincide com o da moldura
+	end
+	ornament(UiTheme.images.windowBottom, 1, UDim.new(1, 0))
+	local heading =
+		UiKit.text(tab, title, UDim2.new(1, -textLeft - 26, 0, 46), UDim2.fromOffset(textLeft, tabHeight / 2 - 18), 42)
 	heading.TextColor3 = UiTheme.colors.metal
+	heading.ZIndex = 5
 	UiKit.title(heading)
-	local line = Instance.new("Frame")
-	line.Name = "Line"
-	line.BackgroundColor3 = UiTheme.colors.bronze
-	line.BackgroundTransparency = 0.3
-	line.BorderSizePixel = 0
-	line.Position = UDim2.fromOffset(34, 68)
-	line.Size = UDim2.new(1, -68, 0, 2)
-	line.Parent = frame
 
 	local close = Instance.new("ImageButton")
 	close.Name = "Close"
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -30, 0, 24)
-	close.Size = UDim2.fromOffset(36, 36)
+	close.AnchorPoint = Vector2.new(0.5, 0.5)
+	close.Position = UDim2.new(1, -24, 0, 26)
+	close.Size = UDim2.fromOffset(48, 48)
 	close.BackgroundTransparency = 1
-	close.Image = UiTheme.images.key
+	close.Image = UiTheme.images.close
+	close.ZIndex = 5
 	close.Parent = frame
-	local x = UiKit.text(close, "X", UDim2.fromScale(1, 1), UDim2.new(), 20)
-	x.TextXAlignment = Enum.TextXAlignment.Center
 
 	local body = Instance.new("Frame")
 	body.Name = "Body"
 	body.BackgroundTransparency = 1
-	body.Position = UDim2.fromOffset(34, 80)
-	body.Size = UDim2.new(1, -68, 1, -112)
+	body.Position = UDim2.fromOffset(38, 80) -- margem para os frisos e os cantos da moldura
+	body.Size = UDim2.new(1, -76, 1, -122)
+	body.ZIndex = 2
 	body.Parent = frame
 	return { frame = frame, body = body, title = heading, close = close }
 end
@@ -234,65 +291,71 @@ end
 
 -- ------------------------------------------------------------------ barras
 
--- Barra com ponta à direita: fundo, enchimento recortado na largura e moldura por cima
+-- Barra do kit: a moldura (06_barra_moldura, com o sulco escuro) e o enchimento POR CIMA dela, no sulco, com degradê e o
+-- reflexo (22_reflexo_barra). `fill` é o enchimento: o UiKit.setBar muda a largura dele (0 a 1).
+local function kitBar(frame: Frame, height: number, color: Color3): (Frame, TextLabel)
+	local scale = height / KIT.bar.size.Y
+	local art = slice(frame, UiTheme.images.bar, KIT.bar.center, scale)
+	art.ZIndex = 1
+	local inset = KIT.bar.inset
+	local groove = Instance.new("Frame")
+	groove.Name = "Groove"
+	groove.BackgroundTransparency = 1
+	groove.Position = UDim2.fromOffset(inset.Min.X * scale, inset.Min.Y * scale)
+	groove.Size = UDim2.new(1, -(inset.Min.X + inset.Max.X) * scale, 1, -(inset.Min.Y + inset.Max.Y) * scale)
+	groove.ZIndex = 2
+	groove.Parent = frame
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.BackgroundColor3 = color
+	fill.BorderSizePixel = 0
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.ZIndex = 2
+	fill.Parent = groove
+	local gradient = Instance.new("UIGradient") -- claro em cima, escuro embaixo
+	gradient.Rotation = 90
+	gradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.45, Color3.fromRGB(225, 225, 225)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 120, 120)),
+	})
+	gradient.Parent = fill
+	local shine = Instance.new("ImageLabel")
+	shine.Name = "Shine"
+	shine.BackgroundTransparency = 1
+	shine.Size = UDim2.fromScale(1, 1)
+	shine.Image = UiTheme.images.barShine
+	shine.ScaleType = Enum.ScaleType.Stretch
+	shine.ImageTransparency = 0.55
+	shine.ZIndex = 3
+	shine.Parent = fill
+	local label = UiKit.text(frame, "", UDim2.fromScale(1, 1), UDim2.new(), math.floor(height * 0.5))
+	label.TextXAlignment = Enum.TextXAlignment.Center
+	label.TextStrokeTransparency = 0.1
+	label.ZIndex = 4
+	return fill, label
+end
+
+-- Barra de vida, stamina ou mana
 function UiKit.bar(parent: Instance, size: Vector2, position: UDim2, color: Color3): Bar
 	local frame = Instance.new("Frame")
 	frame.BackgroundTransparency = 1
 	frame.Size = UDim2.fromOffset(size.X, size.Y)
 	frame.Position = position
 	frame.Parent = parent
-	local scale = size.Y / 96 -- a imagem tem 96 px de altura: a fatia do meio só estica na largura
-	local center = Rect.new(40, 47, 700, 49)
-	local back = slice(frame, UiTheme.images.barFill, center, scale)
-	back.ImageColor3 = UiTheme.colors.barBack
-	back.ImageTransparency = 0.1
-	local fill = Instance.new("Frame")
-	fill.Name = "Fill"
-	fill.BackgroundTransparency = 1
-	fill.ClipsDescendants = true
-	fill.Size = UDim2.fromScale(1, 1)
-	fill.Parent = frame
-	local full = slice(fill, UiTheme.images.barFill, center, scale)
-	full.Size = UDim2.fromOffset(size.X, size.Y)
-	full.ImageColor3 = color
-	local art = slice(frame, UiTheme.images.bar, center, scale)
-	art.ZIndex = 2
-	local label = UiKit.text(frame, "", UDim2.new(1, -56, 1, 0), UDim2.fromOffset(46, 0), math.floor(size.Y * 0.58))
-	label.ZIndex = 3
-	label.TextStrokeTransparency = 0.1
+	local fill, label = kitBar(frame, size.Y, color)
 	return { frame = frame, fill = fill, label = label }
 end
 
--- Barra do chefe: pontas dos dois lados; a largura pode mudar depois (o enchimento acompanha)
+-- Barra do chefe: a mesma moldura, mais alta; a largura pode mudar depois
 function UiKit.bossBar(parent: Instance, height: number, position: UDim2): Bar
 	local frame = Instance.new("Frame")
 	frame.BackgroundTransparency = 1
 	frame.Size = UDim2.new(1, 0, 0, height)
 	frame.Position = position
 	frame.Parent = parent
-	local scale = height / 160
-	local center = Rect.new(160, 79, 864, 81)
-	local back = slice(frame, UiTheme.images.bossFill, center, scale)
-	back.ImageColor3 = UiTheme.colors.barBack
-	local fill = Instance.new("Frame")
-	fill.Name = "Fill"
-	fill.BackgroundTransparency = 1
-	fill.ClipsDescendants = true
-	fill.Size = UDim2.fromScale(1, 1)
-	fill.Parent = frame
-	local full = slice(fill, UiTheme.images.bossFill, center, scale)
-	full.ImageColor3 = UiTheme.colors.health
-	local function follow()
-		full.Size = UDim2.fromOffset(UiKit.virtualWidth(frame), height)
-	end
-	frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(follow)
-	follow()
-	local art = slice(frame, UiTheme.images.boss, center, scale)
-	art.ZIndex = 2
-	local label = UiKit.text(frame, "", UDim2.fromScale(1, 1), UDim2.new(), math.floor(height * 0.28))
-	label.TextXAlignment = Enum.TextXAlignment.Center
-	label.TextStrokeTransparency = 0.1
-	label.ZIndex = 3
+	local fill, label = kitBar(frame, height, UiTheme.colors.health)
+	label.TextSize = math.floor(height * 0.34)
 	return { frame = frame, fill = fill, label = label }
 end
 
@@ -329,11 +392,11 @@ function UiKit.slot(parent: Instance, size: number, position: UDim2, iconName: s
 	art.Name = "Art"
 	art.BackgroundTransparency = 1
 	art.Size = UDim2.fromScale(1, 1)
-	art.Image = UiTheme.images.slot
+	art.Image = UiTheme.images.slotSmall
 	art.Parent = frame
 	local icon = UiKit.icon(frame, iconName, size, UDim2.fromScale(0.5, 0.5))
 	icon.AnchorPoint = Vector2.new(0.5, 0.5)
-	icon.Size = UDim2.fromScale(0.72, 0.72)
+	icon.Size = UDim2.fromScale(0.6, 0.6) -- o miolo do 09_slot_hotbar tem ~62% do compartimento
 	icon.ZIndex = 2
 	local overlay = Instance.new("Frame")
 	overlay.Name = "Overlay"
@@ -341,8 +404,8 @@ function UiKit.slot(parent: Instance, size: number, position: UDim2, iconName: s
 	overlay.BackgroundTransparency = 0.3
 	overlay.BorderSizePixel = 0
 	overlay.AnchorPoint = Vector2.new(0.5, 1)
-	overlay.Position = UDim2.fromScale(0.5, 0.91)
-	overlay.Size = UDim2.fromScale(0.82, 0)
+	overlay.Position = UDim2.fromScale(0.5, 0.8)
+	overlay.Size = UDim2.fromScale(0.64, 0)
 	overlay.ZIndex = 3
 	overlay.Parent = frame
 	local timer = UiKit.text(frame, "", UDim2.fromScale(1, 1), UDim2.new(), math.floor(size * 0.3))
@@ -370,7 +433,7 @@ end
 
 -- Recarga de um compartimento: fração que falta (0 a 1) e o texto
 function UiKit.setCooldown(view: SlotView, share: number, text: string)
-	view.overlay.Size = UDim2.fromScale(0.82, 0.82 * math.clamp(share, 0, 1))
+	view.overlay.Size = UDim2.fromScale(0.64, 0.6 * math.clamp(share, 0, 1))
 	view.timer.Text = text
 end
 
@@ -383,13 +446,13 @@ function UiKit.menuButton(parent: Instance, size: Vector2, position: UDim2, icon
 	button.Position = position
 	button.Image = UiTheme.images.button
 	button.ScaleType = Enum.ScaleType.Slice
-	button.SliceCenter = Rect.new(120, 87, 520, 89)
-	button.SliceScale = size.Y / 176
+	button.SliceCenter = KIT.button.center
+	button.SliceScale = size.Y / KIT.button.size.Y
 	button.Parent = parent
-	local icon =
-		UiKit.icon(button, iconName, math.floor(size.Y * 0.72), UDim2.new(0, math.floor(size.Y * 0.42), 0.5, 0))
+	local cap = math.floor(KIT.button.capWidth * size.Y / KIT.button.size.Y) -- a ponta com a gema
+	local icon = UiKit.icon(button, iconName, math.floor(size.Y * 0.66), UDim2.new(0, cap, 0.5, 0))
 	icon.AnchorPoint = Vector2.new(0, 0.5)
-	local left = math.floor(size.Y * 1.3)
+	local left = cap + math.floor(size.Y * 0.74)
 	local label = UiKit.text(button, text, UDim2.new(1, -left - 16, 1, 0), UDim2.fromOffset(left, 0), 20)
 	label.TextColor3 = UiTheme.colors.title
 	local constraint = Instance.new("UITextSizeConstraint") -- "Personagem (+12)" encolhe em vez de cortar
@@ -410,9 +473,174 @@ function UiKit.menuButton(parent: Instance, size: Vector2, position: UDim2, icon
 	return { button = button, label = label, icon = icon }
 end
 
--- Janela aberta = botão em prata com as pontas azuis
+-- Janela aberta = botão aceso (05_botao_menu_selecionado, já com o brilho na borda)
 function UiKit.setMenuActive(menu: MenuButton, active: boolean)
 	menu.button.Image = if active then UiTheme.images.buttonActive else UiTheme.images.button
+	menu.button.SliceCenter = if active then KIT.buttonActive.center else KIT.button.center
+end
+
+-- ------------------------------------------------------------------ itens e botões
+
+-- Compartimento de item (equipamento e mochila): moldura, ícone, borda na cor da raridade, "+N", gema e quantidade
+-- `plain` = célula da grade da mochila (13_celula_mochila: encostadas, as bordas douradas viram as divisórias)
+function UiKit.itemSlot(
+	parent: Instance,
+	name: string,
+	size: number,
+	position: UDim2,
+	iconName: string?,
+	plain: boolean?
+): ItemSlot
+	local button = Instance.new("ImageButton")
+	button.Name = name
+	button.BackgroundTransparency = 1
+	button.BorderSizePixel = 0
+	button.Size = UDim2.fromOffset(size, size)
+	button.Position = position
+	-- equipamento (grande) no 03_slot_inventario; detalhes pequenos no 09_slot_hotbar; mochila sem moldura
+	local big = size >= 70
+	button.Image = if plain
+		then UiTheme.images.gridCell
+		elseif big then UiTheme.images.slot
+		else UiTheme.images.slotSmall
+	button.Parent = parent
+	local iconScale = if plain then 0.72 elseif big then 0.68 else 0.66
+	local border = Instance.new("ImageLabel") -- brilho de raridade atrás do ícone (LEIA-ME dos ícones)
+	border.Name = "Border"
+	border.BackgroundTransparency = 1
+	border.AnchorPoint = Vector2.new(0.5, 0.5)
+	border.Position = UDim2.fromScale(0.5, 0.5)
+	border.Size = UDim2.fromScale(0.9, 0.9)
+	border.Image = UiTheme.images.glow
+	border.ImageTransparency = 0.25
+	border.Visible = false
+	border.Parent = button
+	local icon = UiKit.icon(button, iconName or "", size, UDim2.fromScale(0.5, 0.5))
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Size = UDim2.fromScale(iconScale, iconScale)
+	icon.Visible = iconName ~= nil
+	icon.ZIndex = 2
+	local badge =
+		UiKit.text(button, "", UDim2.fromScale(0.86, 0.3), UDim2.fromScale(0.04, 0.07), math.floor(size * 0.25))
+	badge.TextXAlignment = Enum.TextXAlignment.Right
+	badge.TextColor3 = UiTheme.colors.enhance
+	badge.TextStrokeTransparency = 0
+	badge.ZIndex = 3
+	local count =
+		UiKit.text(button, "", UDim2.fromScale(0.86, 0.28), UDim2.fromScale(0.04, 0.66), math.floor(size * 0.24))
+	count.TextXAlignment = Enum.TextXAlignment.Right
+	count.TextStrokeTransparency = 0
+	count.ZIndex = 3
+	local gem = UiKit.icon(button, "Gema", size, UDim2.fromScale(0.1, 0.9))
+	gem.Name = "Gem"
+	gem.AnchorPoint = Vector2.new(0, 1)
+	gem.Size = UDim2.fromScale(0.32, 0.32)
+	gem.Visible = false
+	gem.ZIndex = 3
+	local gemLevel = UiKit.text(gem, "", UDim2.fromScale(1, 0.9), UDim2.new(), math.floor(size * 0.2))
+	gemLevel.TextXAlignment = Enum.TextXAlignment.Center
+	gemLevel.TextStrokeTransparency = 0
+	gemLevel.ZIndex = 4
+	return {
+		button = button,
+		border = border,
+		iconScale = iconScale,
+		plain = plain == true,
+		icon = icon,
+		badge = badge,
+		count = count,
+		gem = gem,
+		gemLevel = gemLevel,
+	}
+end
+
+-- Borda do compartimento (nil = sem borda) e a moldura dourada de quem está escolhido
+function UiKit.setItemBorder(slot: ItemSlot, color: Color3?, selected: boolean)
+	slot.border.Visible = color ~= nil or selected
+	slot.border.ImageColor3 = if selected then UiTheme.colors.gold else color or Color3.new(1, 1, 1)
+	-- célula da mochila: a escolhida fica só com o brilho dourado (a imagem já é dourada; tingir só escurece)
+	if not slot.plain then
+		slot.button.ImageColor3 = if selected then Color3.fromRGB(255, 222, 160) else Color3.new(1, 1, 1)
+	end
+end
+
+-- Piscada dourada (a peça do compartimento mudou)
+function UiKit.flashItem(slot: ItemSlot)
+	slot.border.Visible = true
+	slot.border.ImageColor3 = Color3.new(1, 1, 1)
+	slot.icon.Size = UDim2.fromScale(slot.iconScale * 1.3, slot.iconScale * 1.3)
+	TweenService:Create(slot.icon, FLASH, { Size = UDim2.fromScale(slot.iconScale, slot.iconScale) }):Play()
+end
+
+local BUTTON_STYLES: { [string]: { image: Color3, text: Color3 } } = {
+	normal = { image = Color3.new(1, 1, 1), text = UiTheme.colors.title },
+	primary = { image = Color3.fromRGB(150, 235, 150), text = Color3.fromRGB(176, 236, 160) },
+	danger = { image = Color3.fromRGB(255, 130, 120), text = Color3.fromRGB(255, 150, 138) },
+	gold = { image = Color3.fromRGB(255, 226, 150), text = UiTheme.colors.gold },
+	disabled = { image = Color3.fromRGB(120, 116, 116), text = UiTheme.colors.dim },
+}
+
+-- Botão de ação com texto no meio (pontas em seta, como os do menu)
+function UiKit.button(parent: Instance, name: string, text: string, size: Vector2, position: UDim2): Button
+	local button = Instance.new("ImageButton")
+	button.Name = name
+	button.BackgroundTransparency = 1
+	button.Size = UDim2.fromOffset(size.X, size.Y)
+	button.Position = position
+	button.Image = UiTheme.images.button
+	button.ScaleType = Enum.ScaleType.Slice
+	button.SliceCenter = KIT.button.center
+	button.SliceScale = size.Y / KIT.button.size.Y
+	button.Parent = parent
+	local cap = math.floor(KIT.button.capWidth * size.Y / KIT.button.size.Y * 0.8)
+	local label =
+		UiKit.text(button, text, UDim2.new(1, -2 * cap, 1, 0), UDim2.fromOffset(cap, 0), math.floor(size.Y * 0.48))
+	label.TextXAlignment = Enum.TextXAlignment.Center
+	label.TextColor3 = UiTheme.colors.title
+	return { button = button, label = label }
+end
+
+function UiKit.styleButton(button: Button, style: string)
+	local look = BUTTON_STYLES[style] or BUTTON_STYLES.normal
+	button.button.ImageColor3 = look.image
+	button.label.TextColor3 = look.text
+end
+
+-- Linha divisória fina (bronze)
+function UiKit.divider(parent: Instance, size: UDim2, position: UDim2): Frame
+	local line = Instance.new("Frame")
+	line.Name = "Divider"
+	line.BackgroundColor3 = UiTheme.colors.bronze
+	line.BackgroundTransparency = 0.5
+	line.BorderSizePixel = 0
+	line.Size = size
+	line.Position = position
+	line.Parent = parent
+	return line
+end
+
+-- Divisor do kit (11_divisor + a gema do meio, 11b), deitado ou em pé (girado 90°). `center` = o meio dele.
+function UiKit.ornateDivider(parent: Instance, length: number, center: UDim2, vertical: boolean): Frame
+	local scale = 0.45
+	local holder = Instance.new("Frame")
+	holder.Name = "OrnateDivider"
+	holder.BackgroundTransparency = 1
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = center
+	holder.Size = UDim2.fromOffset(length, KIT.divider.size.Y * scale)
+	holder.Rotation = if vertical then 90 else 0
+	holder.Parent = parent
+	slice(holder, UiTheme.images.divider, KIT.divider.center, scale)
+	local gem = Instance.new("ImageLabel")
+	gem.Name = "Gem"
+	gem.BackgroundTransparency = 1
+	gem.AnchorPoint = Vector2.new(0.5, 0.5)
+	gem.Position = UDim2.fromScale(0.5, 0.5)
+	gem.Size = UDim2.fromOffset(KIT.dividerGem.X * scale, KIT.dividerGem.Y * scale)
+	gem.Image = UiTheme.images.dividerGem
+	gem.ZIndex = 2
+	gem.Parent = holder
+	return holder
 end
 
 -- Linha fina (barra de XP)

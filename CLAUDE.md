@@ -494,6 +494,23 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
   Cloud (imagem nova = Decal novo; trocar o id no UiTheme). `TextScaled = true` liga o `TextWrapped` sozinho.
   Duas letras: `UiKit.title(label)` (Grenze Gotisch Bold com degradê de metal e contorno: títulos, itens, missões, chefes,
   NPCs e avisos; use ~1,4× o tamanho, ela sai pequena no Roblox) e Garamond no resto.
+  Janela Personagem (etapa 3): `UiKit.itemSlot`/`setItemBorder`/`flashItem` (compartimento com borda da raridade, +N,
+  gema e quantidade), `UiKit.button` + `styleButton` (normal, primary, danger, gold, disabled), `UiKit.thousands`. Borda
+  do compartimento e brilho: `scripts/hud-efeitos.py`. O círculo e o pedestal do avatar saem do `hud.py`. Dentro do
+  canvas, `TextScaled`/`UITextSizeConstraint` contam px de VERDADE (no celular a janela grande fica a ~0,41): por isso o
+  `TextFit` reduz o mínimo. O dano mostrado (faixa do combo, sem crítico) bate com o `"DamagePreview"`.
+  **Kit dourado do designer (30/11; vale mais que a arte do Blender):** `lobby1-claude-code/hud/kit-hud-dourado` (molduras,
+  com SliceCenter e escalas no LEIA-ME) e `kit-icones-hud` (ícones). Ids e medidas em `UiTheme.images`/`UiTheme.kit`; o
+  atlas de ícones sai do `scripts/hud-kit.py` (mapa nome do jogo -> arquivo do kit, na ordem do `ICON_NAMES`). A moldura
+  do painel é VAZADA: a pedra (`12_textura_pedra`, Crop) vai por trás; os quadros (`UiKit.plate`) usam a mesma moldura em
+  escala pequena (altura / 330, de 0,1 a 0,24). O enchimento das barras vai POR CIMA da moldura, no sulco. Os
+  ornamentos de topo e base encaixam com a borda da imagem rente à da moldura (o friso coincide). Do Blender ficaram só
+  o círculo, o pedestal e a plaquinha da tecla. A pasta do kit já está liberada no MCP Permissions para upload.
+  **Mochila sem moldura por célula** (pedido do designer: "quadradinho por quadradinho" ficou feio): `UiKit.itemSlot(...,
+  plain = true)` = a célula `13_celula_mochila` (gerada pelo designer: miolo escuro e borda de ferro escuro em chanfro,
+  cheia até a borda da imagem; a versão dourada ficou em `13_celula_mochila_dourada`); encostadas, as bordas viram as divisórias. Células de 62 px sem CellPadding; o `GridBack` do
+  CharacterController só aparece depois do último espaço. Tentativas descartadas: linhas douradas de 1 px (somem em
+  algumas posições com a escala da tela virtual) e linhas pretas de 2 px (o designer não gostou).
 - **Botões de toque são do `client/TouchControls`**, não do ContextActionService (que cria no máximo 7: medido, o celular
   ficava sem Atacar nem Poção de Stamina; e as posições dele são relativas a uma área própria). No simulador de aparelho
   com entalhe, o clique por `instance_path` cai ~60 px à esquerda: teste o toque no iPad (sem entalhe).

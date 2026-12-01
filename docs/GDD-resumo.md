@@ -780,8 +780,26 @@ temas").
   escondida. **Letras (30/11):** Grenze Gotisch Bold com acabamento de metal nos títulos, itens, missões, chefes, NPCs,
   avisos, nome do lugar e nível; Garamond nas descrições, objetivos e números. Descartados: a Hellshunx (licença de jogo
   US$ 790 e o Roblox não aceita fonte própria), Pirata One, UnifrakturCook, New Rocker e Metal Mania (virariam imagem). *Etapa 2 feita (30/11):* painel do jogador (sem os atributos), menu, rastreador e janela de missões, barra de
-  ações, barra do chefe, avisos e botões de toque próprios. Descartados: coluna de atributos à direita, duas janelas,
+  ações, barra do chefe, avisos e botões de toque próprios. *Etapa 3 feita (30/11, aguardando aprovação):* janela
+  Personagem com avatar sobre pedestal e círculo mágico, compartimentos com borda da raridade, faixa dos 6 valores
+  abaixo do avatar (o Dano é a faixa do combo, sem crítico), os 7 atributos e "Distribuir pontos" no estilo novo. No
+  celular baixo a janela cabe inteira, mas fica pequena (compartimentos de ~24 px): resolver no polimento. Descartados: coluna de atributos à direita, duas janelas,
   mapa do andar inteiro.
+- **Direção "Modern Dark Fantasy" (designer, 30/11/2026, sobre uma 2ª imagem de referência; atmosfera de RPGs de fantasia
+  sombria, sem perder as proporções do Roblox):** painéis de metal negro com ornamentos, dourado vivo e brilhante nos
+  destaques, molduras de relíquia antiga, círculos mágicos de runas com energia DOURADA, letra medieval legível.
+  Decisões: **janela Personagem + mochila continuam juntas** (a referência separa o Inventário; o designer manteve uma
+  só); **equipamento = ícones novos, um por peça** (metal, couro, pedra e gravuras douradas; peças 3D no corpo ficam
+  fora por enquanto: o jogador aparece com o próprio avatar); **"materiais mais realistas" vale para personagens e
+  itens** (NPCs, chefões, mobs, ícones, interface: refazer as TEXTURAS, mantendo malhas, ossos e animações); o cenário
+  continua no Padrão de beleza (BONES). Ordem: A) pele nova da interface inteira; B) ícones das peças; C) telas que
+  faltam (mochila com categorias, mapa e minimapa, loja, forja, conversas) já no estilo novo; D) texturas de NPCs,
+  chefões e mobs. Cada etapa com aprovação antes da próxima.
+  *Etapa A (30/11):* a pele feita no Blender foi substituída pelo **kit dourado do designer** (molduras e ícones em
+  `lobby1-claude-code/hud/kit-hud-dourado` e `kit-icones-hud`), aplicado ao HUD e à janela Personagem sem mudar layout
+  nem lógica: painel de metal dourado com gemas roxas sobre pedra, aba do título com estrela, losango do nível, barras,
+  botões, compartimentos e ícones novos (um ícone por tipo de peça; brilho da raridade atrás do ícone). Aguardando
+  aprovação.
 - **Interface anterior (layout provisório, inspirado na mochila do DDTank):** janela "Personagem" na tecla C com o
   personagem em 3D ao meio, o corpo à esquerda (Capacete, Armadura, Calças, Botas), arma e acessórios à direita
   (Arma, Pulseira, Colar), os atributos embaixo e a **mochila** (baú da conta) em grade ao lado. Clicar numa peça
