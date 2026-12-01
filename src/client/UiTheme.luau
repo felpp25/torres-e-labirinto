@@ -84,6 +84,16 @@ return table.freeze({
 		circle = "rbxassetid://78875036556350",
 		pedestal = "rbxassetid://102511607109119",
 	}),
+	-- Ícone de cada tipo de peça (painel Personagem e Forja)
+	slotIcons = table.freeze({
+		Weapon = "Arma",
+		Helmet = "Capacete",
+		Armor = "Armadura",
+		Pants = "Calcas",
+		Boots = "Botas",
+		Bracelet = "Pulseira",
+		Necklace = "Colar",
+	}),
 	-- Medidas das peças do kit, em px da imagem original (LEIA-ME do kit-hud-dourado)
 	kit = table.freeze({
 		window = {

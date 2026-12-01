@@ -511,6 +511,17 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
   cheia até a borda da imagem; a versão dourada ficou em `13_celula_mochila_dourada`); encostadas, as bordas viram as divisórias. Células de 62 px sem CellPadding; o `GridBack` do
   CharacterController só aparece depois do último espaço. Tentativas descartadas: linhas douradas de 1 px (somem em
   algumas posições com a escala da tela virtual) e linhas pretas de 2 px (o designer não gostou).
+  **Telas montadas à mão (Loja, Forja, conversas; etapa C1):** em vez de refazer, o `UiKit` aplica o kit por cima do
+  que existe: `skinPanel` (moldura e pedra POR FORA do frame: o conteúdo não muda de lugar; o ajuste de escala da tela
+  soma ~70 × 50 da moldura), `skinPlate` (linhas e seções), `skinButton` (o TextButton fica transparente e ganha a arte
+  e um TextLabel "Label" que copia o Text; a BackgroundColor3 que a lógica põe vira o tom: cinza = apagado),
+  `skinClose` e `skinCell` (célula da mochila atrás; a UIStroke da raridade fica). Arte filha fica em ZIndex 0. Frame com
+  UIListLayout/UIPadding empurra a arte: ponha o conteúdo num quadro de dentro (menu das Crônicas). Ícone de cada tipo
+  de peça: `UiTheme.slotIcons`.
+  Medido: `TextWrapped = false` DEPOIS de `TextScaled = true` desliga o TextScaled (a letra caiu para 1); para encolher
+  sem quebrar linha, só TextScaled + UITextSizeConstraint. Seção alta com texto no topo e no rodapé (Forja):
+  `skinPlate(frame, 0.1)`. Frame com AutomaticSize e a moldura do `skinPanel` por fora cresce sem parar: tire o
+  AutomaticSize e copie a altura do conteúdo (menu das Crônicas).
 - **Botões de toque são do `client/TouchControls`**, não do ContextActionService (que cria no máximo 7: medido, o celular
   ficava sem Atacar nem Poção de Stamina; e as posições dele são relativas a uma área própria). No simulador de aparelho
   com entalhe, o clique por `instance_path` cai ~60 px à esquerda: teste o toque no iPad (sem entalhe).

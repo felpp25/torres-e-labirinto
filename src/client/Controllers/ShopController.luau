@@ -26,13 +26,13 @@ local Gems = require(Balance:WaitForChild("Gems"))
 
 local ChatBlocker = require(script.Parent.Parent:WaitForChild("ChatBlocker"))
 local UiKit = require(script.Parent.Parent:WaitForChild("UiKit"))
+local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 
 local localPlayer = Players.LocalPlayer
 
 local PROMPT_NAME = "ShopPrompt"
 local CLOSE_DISTANCE = Shop.shopRange + 6
 local CONFIRM_WINDOW = 3 -- s: o reset e a venda de peça Rara ou fortalecida pedem um segundo clique para confirmar
-local FONT = Enum.Font.GothamBold
 local ROW_HEIGHT = 64
 local SELL_ROW_HEIGHT = 46
 local GEM_ROW_HEIGHT = 46
@@ -45,16 +45,16 @@ local PANEL_HEIGHT = HEADER_HEIGHT + BUY_ROWS * ROW_HEIGHT + 40
 local COLORS = {
 	panel = Color3.fromRGB(20, 20, 28),
 	row = Color3.fromRGB(36, 36, 46),
-	text = Color3.fromRGB(255, 255, 255),
-	dim = Color3.fromRGB(170, 170, 185),
-	gold = Color3.fromRGB(255, 205, 70),
+	text = UiTheme.colors.text,
+	dim = UiTheme.colors.dim,
+	gold = UiTheme.colors.gold,
 	buy = Color3.fromRGB(70, 170, 90),
 	disabled = Color3.fromRGB(70, 70, 80),
 	danger = Color3.fromRGB(190, 70, 60),
 	ok = Color3.fromRGB(120, 255, 140),
 	fail = Color3.fromRGB(255, 110, 110),
-	tabActive = Color3.fromRGB(70, 110, 200),
-	tabIdle = Color3.fromRGB(50, 50, 62),
+	tabActive = Color3.fromRGB(226, 168, 60), -- aba aberta: botão do kit em ouro claro
+	tabIdle = Color3.fromRGB(50, 50, 62), -- cinza: botão apagado
 }
 
 type Tab = "Buy" | "Sell" | "Gems"
@@ -94,8 +94,10 @@ local function makeText(parent: Instance, text: string, size: UDim2, position: U
 	label.Position = position
 	label.Text = text
 	label.TextColor3 = COLORS.text
-	label.TextSize = textSize
-	label.Font = FONT
+	label.TextStrokeColor3 = UiTheme.colors.outline
+	label.TextStrokeTransparency = 0.5
+	label.TextSize = math.floor(textSize * 1.12 + 0.5) -- a Garamond sai menor que a Gotham de antes
+	label.FontFace = UiTheme.font
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.Parent = parent
 	return label
@@ -109,11 +111,13 @@ local function makeButton(parent: Instance, text: string, size: UDim2, position:
 	button.Text = text
 	button.TextColor3 = COLORS.text
 	button.TextSize = 15
-	button.Font = FONT
 	button.Parent = parent
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 8)
-	corner.Parent = button
+	-- visual do kit: a cor acima vira o tom do botão ("X" vira o botão de fechar)
+	if text == "X" then
+		UiKit.skinClose(button)
+	else
+		UiKit.skinButton(button)
+	end
 	return button
 end
 
@@ -137,7 +141,7 @@ local function refresh()
 	end
 	local gold = numberAttr(Keys.PlayerAttr.Gold)
 	if goldLabel then
-		goldLabel.Text = `Gold: {gold}`
+		goldLabel.Text = `Gold: {UiKit.thousands(gold)}`
 	end
 	for name, button in tabButtons do
 		button.BackgroundColor3 = if name == currentTab then COLORS.tabActive else COLORS.tabIdle
@@ -199,11 +203,8 @@ local function rebuildSellRows()
 		row.Name = `Sell_{key}`
 		row.LayoutOrder = order
 		row.Size = UDim2.new(1, -8, 0, SELL_ROW_HEIGHT - 4)
-		row.BackgroundColor3 = COLORS.row
 		row.Parent = list
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 8)
-		corner.Parent = row
+		UiKit.skinPlate(row)
 		local titleLabel = makeText(row, title, UDim2.new(1, -120, 0, 24), UDim2.fromOffset(10, -1), 23)
 		UiKit.title(titleLabel)
 		titleLabel.RichText = true
@@ -324,11 +325,8 @@ local function buildBuyPage(page: Frame)
 		local row = Instance.new("Frame")
 		row.Position = UDim2.fromOffset(10, HEADER_HEIGHT + (index - 1) * ROW_HEIGHT)
 		row.Size = UDim2.new(1, -20, 0, ROW_HEIGHT - 8)
-		row.BackgroundColor3 = COLORS.row
 		row.Parent = page
-		local rowCorner = Instance.new("UICorner")
-		rowCorner.CornerRadius = UDim.new(0, 8)
-		rowCorner.Parent = row
+		UiKit.skinPlate(row)
 		UiKit.title(makeText(row, name, UDim2.fromOffset(260, 24), UDim2.fromOffset(10, 1), 23))
 		local desc = makeText(row, description, UDim2.fromOffset(240, 14), UDim2.fromOffset(10, 24), 12)
 		desc.TextColor3 = COLORS.dim
@@ -445,11 +443,8 @@ local function buildGemsPage(page: Frame)
 		row.Name = name
 		row.LayoutOrder = order
 		row.Size = UDim2.new(1, -8, 0, GEM_ROW_HEIGHT - 4)
-		row.BackgroundColor3 = COLORS.row
 		row.Parent = list
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 8)
-		corner.Parent = row
+		UiKit.skinPlate(row)
 		local titleLabel = makeText(row, title, UDim2.new(1, -230, 0, 24), UDim2.fromOffset(10, -1), 23)
 		UiKit.title(titleLabel)
 		titleLabel.TextColor3 = titleColor
@@ -506,6 +501,7 @@ local function build()
 	gui.Name = "ShopGui"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 6
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = localPlayer:WaitForChild("PlayerGui")
 
 	local frame = Instance.new("Frame")
@@ -513,13 +509,9 @@ local function build()
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.5)
 	frame.Size = UDim2.fromOffset(PANEL_WIDTH, PANEL_HEIGHT)
-	frame.BackgroundColor3 = COLORS.panel
-	frame.BackgroundTransparency = 0.08
 	frame.Visible = false
 	frame.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 12)
-	corner.Parent = frame
+	UiKit.skinPanel(frame) -- moldura dourada e pedra por fora do painel
 	panel = frame
 
 	-- Telas baixas (celular deitado): o painel encolhe para caber.
@@ -530,7 +522,9 @@ local function build()
 		if size.X <= 0 or size.Y <= 0 then
 			return
 		end
-		scale.Scale = math.clamp(math.min((size.Y - 16) / PANEL_HEIGHT, (size.X - 16) / PANEL_WIDTH), 0.5, 1)
+		-- + a moldura, que fica por fora (~70 de altura e ~50 de largura)
+		scale.Scale =
+			math.clamp(math.min((size.Y - 16) / (PANEL_HEIGHT + 70), (size.X - 16) / (PANEL_WIDTH + 50)), 0.5, 1)
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
 	updateScale()

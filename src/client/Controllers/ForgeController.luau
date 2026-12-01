@@ -32,13 +32,13 @@ local Gems = require(Balance:WaitForChild("Gems"))
 local ChatBlocker = require(script.Parent.Parent:WaitForChild("ChatBlocker"))
 local TextFit = require(script.Parent.Parent:WaitForChild("TextFit"))
 local UiKit = require(script.Parent.Parent:WaitForChild("UiKit"))
+local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 
 local localPlayer = Players.LocalPlayer
 
 local PROMPT_NAME = "ForgePrompt"
 local CLOSE_DISTANCE = Forge.forgeRange + 6
 local CONFIRM_WINDOW = 3 -- s: tentativa que pode tirar um nível pede um segundo clique
-local FONT = Enum.Font.GothamBold
 
 local WINDOW_WIDTH = 720
 local WINDOW_HEIGHT = 440
@@ -49,36 +49,25 @@ local CELL_SIZE = 46
 local CELL_GAP = 5
 local BIG_CELL = 84
 
--- Sigla no quadrado da peça (sem arte ainda; mesma do painel Personagem).
-local SLOT_SHORT: { [string]: string } = {
-	Weapon = "ARMA",
-	Helmet = "CAP",
-	Armor = "ARM",
-	Pants = "CAL",
-	Boots = "BOT",
-	Bracelet = "PUL",
-	Necklace = "COL",
-}
-
 local COLORS = {
 	window = Color3.fromRGB(20, 20, 28),
 	section = Color3.fromRGB(30, 30, 40),
 	cell = Color3.fromRGB(44, 44, 56),
-	text = Color3.fromRGB(255, 255, 255),
-	dim = Color3.fromRGB(170, 170, 185),
-	gold = Color3.fromRGB(255, 205, 70),
+	text = UiTheme.colors.text,
+	dim = UiTheme.colors.dim,
+	gold = UiTheme.colors.gold,
 	forge = Color3.fromRGB(255, 150, 70),
 	enhance = Color3.fromRGB(255, 170, 80),
 	inUse = Color3.fromRGB(110, 220, 120),
-	selected = Color3.fromRGB(255, 255, 255),
+	selected = UiTheme.colors.gold, -- borda da peça ou gema escolhida
 	button = Color3.fromRGB(205, 110, 40),
 	extract = Color3.fromRGB(180, 70, 70),
 	confirm = Color3.fromRGB(190, 70, 60),
 	disabled = Color3.fromRGB(70, 70, 80),
 	ok = Color3.fromRGB(110, 220, 120),
 	fail = Color3.fromRGB(240, 110, 110),
-	tabActive = Color3.fromRGB(70, 110, 200),
-	tabIdle = Color3.fromRGB(50, 50, 62),
+	tabActive = Color3.fromRGB(226, 168, 60), -- aba aberta: botão do kit em ouro claro
+	tabIdle = Color3.fromRGB(50, 50, 62), -- cinza: botão apagado
 	gemText = Color3.fromRGB(20, 20, 28),
 }
 
@@ -88,6 +77,7 @@ type Tab = "Enhance" | "Gems" | "Fuse" | "Transfer"
 type PieceHeader = {
 	cell: Frame,
 	label: TextLabel,
+	icon: ImageLabel, -- ícone do tipo de peça (o "?" do label aparece sem peça escolhida)
 	badge: TextLabel,
 	gemMark: TextLabel,
 	stroke: UIStroke,
@@ -132,6 +122,7 @@ local gemButton: TextButton? = nil
 -- Aba Fundir
 local fuseStroke: UIStroke? = nil
 local fuseCellLabel: TextLabel? = nil
+local fuseIcon: ImageLabel? = nil -- ícone da gema escolhida (tingido)
 local fuseLevelLabel: TextLabel? = nil
 local fuseCountLabel: TextLabel? = nil
 local fuseName: TextLabel? = nil
@@ -181,8 +172,10 @@ local function makeText(parent: Instance, text: string, size: UDim2, position: U
 	label.Position = position
 	label.Text = text
 	label.TextColor3 = COLORS.text
-	label.TextSize = textSize
-	label.Font = FONT
+	label.TextStrokeColor3 = UiTheme.colors.outline
+	label.TextStrokeTransparency = 0.5
+	label.TextSize = math.floor(textSize * 1.12 + 0.5) -- a Garamond sai menor que a Gotham de antes
+	label.FontFace = UiTheme.font
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.Parent = parent
 	return label
@@ -196,11 +189,13 @@ local function makeButton(parent: Instance, text: string, size: UDim2, position:
 	button.Text = text
 	button.TextColor3 = COLORS.text
 	button.TextSize = 16
-	button.Font = FONT
 	button.Parent = parent
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 8)
-	corner.Parent = button
+	-- visual do kit: a cor acima vira o tom do botão ("X" vira o botão de fechar)
+	if text == "X" then
+		UiKit.skinClose(button)
+	else
+		UiKit.skinButton(button)
+	end
 	return button
 end
 
@@ -209,11 +204,8 @@ local function makeSection(parent: Instance, name: string, size: UDim2, position
 	frame.Name = name
 	frame.Size = size
 	frame.Position = position
-	frame.BackgroundColor3 = COLORS.section
 	frame.Parent = parent
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
-	corner.Parent = frame
+	UiKit.skinPlate(frame, 0.1) -- fina: o título e o rodapé de cada lado ficam rente à borda
 	return frame
 end
 
@@ -222,6 +214,7 @@ local function makeStroke(parent: GuiObject, color: Color3): UIStroke
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Thickness = 2
 	stroke.Color = color
+	stroke.Transparency = 0.35 -- a borda da raridade não briga com a moldura do kit (a escolhida fica cheia)
 	stroke.Parent = parent
 	return stroke
 end
@@ -252,7 +245,8 @@ local function makeGemMark(parent: GuiObject, size: number): TextLabel
 	mark.Text = ""
 	mark.TextColor3 = COLORS.gemText
 	mark.TextSize = size - 3
-	mark.Font = FONT
+	mark.FontFace = UiTheme.font
+	mark.ZIndex = 3
 	mark.Visible = false
 	mark.Parent = parent
 	makeCorner(mark, 3)
@@ -274,13 +268,13 @@ local function makeStackCell(parent: Instance, stack: Types.GemStack, order: num
 	cell.Name = `Gem_{stack.attribute}_{stack.level}`
 	cell.LayoutOrder = order
 	cell.Text = ""
-	cell.BackgroundColor3 = COLORS.cell
 	cell.Parent = parent
-	makeCorner(cell, 6)
+	UiKit.skinCell(cell)
 	local stroke = makeStroke(cell, color)
-	local label = makeText(cell, GearInfo.gemShort(stack.attribute), UDim2.fromScale(1, 1), UDim2.new(), 13)
-	label.TextXAlignment = Enum.TextXAlignment.Center
-	label.TextColor3 = color
+	local gemIcon = UiKit.icon(cell, "Gema", CELL_SIZE, UDim2.fromScale(0.5, 0.5))
+	gemIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	gemIcon.Size = UDim2.fromScale(0.62, 0.62)
+	gemIcon.ImageColor3 = color
 	local level = makeBadge(cell, 10)
 	level.Text = `Nv{stack.level}`
 	level.TextColor3 = COLORS.text
@@ -495,7 +489,11 @@ local function refreshPieceHeader(header: PieceHeader?)
 		return
 	end
 	local entry, def = selectedEntry()
-	header.label.Text = if def then SLOT_SHORT[def.slot] else "?"
+	header.label.Text = if def then "" else "?"
+	header.icon.Visible = def ~= nil
+	if def then
+		header.icon.ImageRectOffset = UiTheme.icons[UiTheme.slotIcons[def.slot]] or Vector2.zero
+	end
 	header.badge.Text = if entry then GearInfo.enhanceLabel(entry.enhance) else ""
 	header.stroke.Color = if entry then GearInfo.rarityColor(entry.rarity) else COLORS.disabled
 	setGemMark(header.gemMark, if entry then entry.gem else nil)
@@ -557,6 +555,7 @@ local function paintStackViews(views: { [string]: StackView }, chosen: Types.Gem
 		local isSelected = key == chosenKey
 		view.stroke.Color = if isSelected then COLORS.selected else view.color
 		view.stroke.Thickness = if isSelected then 3 else 2
+		view.stroke.Transparency = if isSelected then 0 else 0.35
 	end
 end
 
@@ -615,8 +614,11 @@ local function refreshFuse()
 		local color = GearInfo.gemColor(stack.attribute)
 		local have = GearSnapshot.gemCount(snapshot, stack.attribute, stack.level)
 		stroke.Color = color
-		cellLabel.Text = GearInfo.gemShort(stack.attribute)
-		cellLabel.TextColor3 = color
+		cellLabel.Text = ""
+		if fuseIcon then
+			fuseIcon.Visible = true
+			fuseIcon.ImageColor3 = color
+		end
 		levelLabel.Text = `Nv{stack.level}`
 		countLabel.Text = `×{have}`
 		name.Text = GearInfo.gemName(stack.attribute, stack.level)
@@ -636,6 +638,9 @@ local function refreshFuse()
 		stroke.Color = COLORS.disabled
 		cellLabel.Text = "?"
 		cellLabel.TextColor3 = COLORS.text
+		if fuseIcon then
+			fuseIcon.Visible = false
+		end
 		levelLabel.Text = ""
 		countLabel.Text = ""
 		name.Text = "Escolha uma gema"
@@ -686,9 +691,11 @@ local function refreshTransfer()
 		if transferTargetId == id then
 			stroke.Color = COLORS.selected
 			stroke.Thickness = 3
+			stroke.Transparency = 0
 		elseif entry then
 			stroke.Color = GearInfo.rarityColor(entry.rarity)
 			stroke.Thickness = 2
+			stroke.Transparency = 0.35
 		end
 	end
 	paintButton(transferButton, transferAction)
@@ -700,7 +707,7 @@ local function refresh()
 		return
 	end
 	if goldLabel then
-		goldLabel.Text = `Gold: {numberAttr(Keys.PlayerAttr.Gold)}`
+		goldLabel.Text = `Gold: {UiKit.thousands(numberAttr(Keys.PlayerAttr.Gold))}`
 	end
 	for name, button in tabButtons do
 		button.BackgroundColor3 = if name == currentTab then COLORS.tabActive else COLORS.tabIdle
@@ -710,9 +717,11 @@ local function refresh()
 		if selectedId == id then
 			stroke.Color = COLORS.selected
 			stroke.Thickness = 3
+			stroke.Transparency = 0
 		elseif entry then
 			stroke.Color = GearInfo.rarityColor(entry.rarity)
 			stroke.Thickness = 2
+			stroke.Transparency = 0.35
 		end
 	end
 	if currentTab == "Enhance" then
@@ -743,17 +752,18 @@ local function makePieceCell(parent: Instance, entry: Types.GearEntry, order: nu
 	cell.Name = `Item_{entry.id}`
 	cell.LayoutOrder = order
 	cell.Text = ""
-	cell.BackgroundColor3 = COLORS.cell
 	cell.Parent = parent
-	makeCorner(cell, 6)
+	UiKit.skinCell(cell)
 	local stroke = makeStroke(cell, GearInfo.rarityColor(entry.rarity))
-	local label = makeText(cell, SLOT_SHORT[def.slot], UDim2.fromScale(1, 1), UDim2.new(), 13)
-	label.TextXAlignment = Enum.TextXAlignment.Center
+	local icon = UiKit.icon(cell, UiTheme.slotIcons[def.slot], CELL_SIZE, UDim2.fromScale(0.5, 0.5))
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Size = UDim2.fromScale(0.7, 0.7)
 	makeBadge(cell, 11).Text = GearInfo.enhanceLabel(entry.enhance)
 	setGemMark(makeGemMark(cell, 14), entry.gem)
 	if entry.inUse then
 		local mark = makeText(cell, "E", UDim2.fromOffset(14, 14), UDim2.new(0, 3, 1, -15), 11)
 		mark.Name = "InUse"
+		mark.ZIndex = 3
 		mark.TextColor3 = COLORS.inUse
 	end
 	cell.Activated:Connect(onClick)
@@ -848,8 +858,12 @@ local function flash(color: Color3)
 	if not header then
 		return
 	end
-	header.cell.BackgroundColor3 = color
-	TweenService:Create(header.cell, TweenInfo.new(0.6), { BackgroundColor3 = COLORS.cell }):Play()
+	local glow = header.cell:FindFirstChild("Flash")
+	if glow and glow:IsA("Frame") then
+		glow.BackgroundColor3 = color
+		glow.BackgroundTransparency = 0.35
+		TweenService:Create(glow, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
+	end
 end
 
 local function onEnhanceClicked()
@@ -1048,11 +1062,29 @@ local function makeBigCell(side: Frame): (Frame, TextLabel, UIStroke)
 	cell.Position = UDim2.fromOffset(14, 14)
 	cell.BackgroundColor3 = COLORS.cell
 	cell.Parent = side
-	makeCorner(cell, 10)
+	UiKit.skinCell(cell)
 	local stroke = makeStroke(cell, COLORS.disabled)
 	local label = makeText(cell, "?", UDim2.fromScale(1, 1), UDim2.new(), 20)
 	label.TextXAlignment = Enum.TextXAlignment.Center
+	-- piscada do resultado (o fundo da célula fica atrás da arte: a cor vai numa camada por cima)
+	local glow = Instance.new("Frame")
+	glow.Name = "Flash"
+	glow.BackgroundColor3 = COLORS.cell
+	glow.BackgroundTransparency = 1
+	glow.BorderSizePixel = 0
+	glow.Size = UDim2.fromScale(1, 1)
+	glow.ZIndex = 2
+	glow.Parent = cell
 	return cell, label, stroke
+end
+
+-- Ícone grande no meio da célula escolhida (tipo de peça ou gema)
+local function makeBigIcon(cell: Frame, name: string): ImageLabel
+	local icon = UiKit.icon(cell, name, BIG_CELL, UDim2.fromScale(0.5, 0.5))
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Size = UDim2.fromScale(0.72, 0.72)
+	icon.Visible = false
+	return icon
 end
 
 -- Nome e linha de baixo, ao lado da célula grande.
@@ -1073,6 +1105,7 @@ local function buildPieceHeader(side: Frame): PieceHeader
 	return {
 		cell = cell,
 		label = label,
+		icon = makeBigIcon(cell, "Arma"),
 		badge = makeBadge(cell, 16),
 		gemMark = makeGemMark(cell, 20),
 		stroke = stroke,
@@ -1159,6 +1192,7 @@ local function buildFuseSide(frame: Frame)
 	local cell, label, stroke = makeBigCell(side)
 	fuseStroke = stroke
 	fuseCellLabel = label
+	fuseIcon = makeBigIcon(cell, "Gema")
 	local level = makeBadge(cell, 14)
 	level.TextColor3 = COLORS.text
 	fuseLevelLabel = level
@@ -1258,11 +1292,9 @@ local function build()
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.5)
 	frame.Size = UDim2.fromOffset(WINDOW_WIDTH, WINDOW_HEIGHT)
-	frame.BackgroundColor3 = COLORS.window
-	frame.BackgroundTransparency = 0.05
 	frame.Visible = false
 	frame.Parent = gui
-	makeCorner(frame, 12)
+	UiKit.skinPanel(frame) -- moldura dourada e pedra por fora da janela
 	window = frame
 
 	-- Telas baixas (celular deitado): a janela encolhe para caber.
@@ -1273,7 +1305,9 @@ local function build()
 		if size.X <= 0 or size.Y <= 0 then
 			return
 		end
-		scale.Scale = math.clamp(math.min((size.Y - 16) / WINDOW_HEIGHT, (size.X - 16) / WINDOW_WIDTH), 0.4, 1)
+		-- + a moldura, que fica por fora (~70 de altura e ~50 de largura)
+		scale.Scale =
+			math.clamp(math.min((size.Y - 16) / (WINDOW_HEIGHT + 70), (size.X - 16) / (WINDOW_WIDTH + 50)), 0.4, 1)
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
 	updateScale()

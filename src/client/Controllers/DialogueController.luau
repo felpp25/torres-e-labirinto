@@ -25,6 +25,7 @@ local Chronicles = require(Story:WaitForChild("Chronicles"))
 
 local ChatBlocker = require(script.Parent.Parent:WaitForChild("ChatBlocker"))
 local UiKit = require(script.Parent.Parent:WaitForChild("UiKit"))
+local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 
 local localPlayer = Players.LocalPlayer
 
@@ -36,11 +37,11 @@ local CHAT_OWNER = "Dialogue"
 
 local COLORS = {
 	panel = Color3.fromRGB(16, 16, 24),
-	stroke = Color3.fromRGB(90, 220, 255),
-	text = Color3.fromRGB(240, 240, 245),
-	dim = Color3.fromRGB(160, 160, 175),
-	button = Color3.fromRGB(45, 45, 60),
-	gold = Color3.fromRGB(255, 205, 70),
+	title = UiTheme.colors.metal,
+	text = UiTheme.colors.text,
+	dim = UiTheme.colors.dim,
+	button = Color3.fromRGB(45, 45, 60), -- cinza: o botão do kit sem tom
+	gold = UiTheme.colors.gold,
 }
 
 type Conversation = {
@@ -282,18 +283,11 @@ local function makeButton(parent: Instance, text: string, order: number): TextBu
 	button.LayoutOrder = order
 	button.BackgroundColor3 = COLORS.button
 	button.TextColor3 = COLORS.text
-	button.Font = Enum.Font.GothamBold
-	button.TextSize = 15
+	button.TextSize = 16
 	button.TextXAlignment = Enum.TextXAlignment.Left
 	button.Text = text
-	button.AutoButtonColor = true
 	button.Parent = parent
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 8)
-	corner.Parent = button
-	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 12)
-	padding.Parent = button
+	UiKit.skinButton(button) -- botão do kit (a ponta com a gema já afasta o texto da borda)
 	return button
 end
 
@@ -327,8 +321,11 @@ function openMenu()
 	end
 	local close = makeButton(view.menuList, "Fechar", 1000)
 	close.Name = "Close"
-	close.TextXAlignment = Enum.TextXAlignment.Center
-	close.BackgroundColor3 = Color3.fromRGB(70, 45, 45)
+	local closeLabel = close:FindFirstChild("Label")
+	if closeLabel and closeLabel:IsA("TextLabel") then
+		closeLabel.TextXAlignment = Enum.TextXAlignment.Center
+	end
+	close.BackgroundColor3 = Color3.fromRGB(110, 45, 45)
 	close.Activated:Connect(closeAll)
 	view.menu.Visible = true
 	setFrozen(true)
@@ -381,8 +378,10 @@ local function makeText(parent: Instance, size: UDim2, position: UDim2, textSize
 	label.Position = position
 	label.BackgroundTransparency = 1
 	label.TextColor3 = COLORS.text
-	label.TextSize = textSize
-	label.Font = font
+	label.TextStrokeColor3 = UiTheme.colors.outline
+	label.TextStrokeTransparency = 0.5
+	label.TextSize = if font == Enum.Font.GothamBlack then textSize else math.floor(textSize * 1.12 + 0.5)
+	label.FontFace = if font == Enum.Font.GothamBlack then UiTheme.fontTitle else UiTheme.font
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.TextYAlignment = Enum.TextYAlignment.Top
 	label.Text = ""
@@ -403,24 +402,14 @@ local function build(): Ui
 	panel.Text = ""
 	panel.AutoButtonColor = false
 	panel.AnchorPoint = Vector2.new(0.5, 1)
-	panel.Position = UDim2.new(0.5, 0, 1, -16)
+	panel.Position = UDim2.new(0.5, 0, 1, -40) -- a moldura fica por fora: sobe para não sair da tela
 	panel.Size = UDim2.new(1, -32, 0, PANEL_HEIGHT)
-	panel.BackgroundColor3 = COLORS.panel
-	panel.BackgroundTransparency = 0 -- opaco: a barra de ações fica embaixo da caixa
 	panel.Visible = false
 	panel.Parent = gui
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(760, PANEL_HEIGHT)
 	limit.Parent = panel
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 12)
-	corner.Parent = panel
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = COLORS.stroke
-	stroke.Thickness = 1.5
-	stroke.Transparency = 0.4
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = panel
+	UiKit.skinPanel(panel, 0.4) -- moldura dourada e pedra (opaca: a barra de ações fica embaixo da caixa)
 
 	local name = makeText(panel, UDim2.new(1, -140, 0, 34), UDim2.fromOffset(18, 2), 34, Enum.Font.GothamBlack)
 	name.Name = "Speaker"
@@ -451,50 +440,52 @@ local function build(): Ui
 	skip.Size = UDim2.fromOffset(96, 30)
 	skip.BackgroundColor3 = COLORS.button
 	skip.TextColor3 = COLORS.text
-	skip.Font = Enum.Font.GothamBold
-	skip.TextSize = 14
+	skip.TextSize = 15
 	skip.Text = "Pular"
 	skip.Visible = false
 	skip.Parent = panel
-	local skipCorner = Instance.new("UICorner")
-	skipCorner.CornerRadius = UDim.new(0, 8)
-	skipCorner.Parent = skip
+	UiKit.skinButton(skip)
 
 	-- Menu das Crônicas
 	local menu = Instance.new("Frame")
 	menu.Name = "ChroniclesMenu"
 	menu.AnchorPoint = Vector2.new(0.5, 0.5)
 	menu.Position = UDim2.fromScale(0.5, 0.5)
-	menu.Size = UDim2.new(1, -32, 0, 0)
-	menu.AutomaticSize = Enum.AutomaticSize.Y
-	menu.BackgroundColor3 = COLORS.panel
-	menu.BackgroundTransparency = 0.06
+	menu.Size = UDim2.new(1, -32, 0, 0) -- a altura segue o conteúdo (abaixo)
 	menu.Visible = false
 	menu.Parent = gui
 	local menuLimit = Instance.new("UISizeConstraint")
 	menuLimit.MaxSize = Vector2.new(440, 640)
 	menuLimit.Parent = menu
-	local menuCorner = Instance.new("UICorner")
-	menuCorner.CornerRadius = UDim.new(0, 12)
-	menuCorner.Parent = menu
-	local menuStroke = stroke:Clone()
-	menuStroke.Parent = menu
+	UiKit.skinPanel(menu, 0.4)
+	-- o conteúdo vai num quadro de dentro (a lista e a margem empurrariam a moldura junto)
+	local content = Instance.new("Frame")
+	content.Name = "Content"
+	content.BackgroundTransparency = 1
+	content.Size = UDim2.fromScale(1, 0)
+	content.AutomaticSize = Enum.AutomaticSize.Y
+	content.Parent = menu
+	-- AutomaticSize no menu contaria a moldura (que fica por fora) como conteúdo e cresceria: a altura vem da lista
+	content:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		menu.Size = UDim2.new(1, -32, 0, content.AbsoluteSize.Y)
+	end)
 	local menuPadding = Instance.new("UIPadding")
 	menuPadding.PaddingTop = UDim.new(0, 14)
 	menuPadding.PaddingBottom = UDim.new(0, 14)
 	menuPadding.PaddingLeft = UDim.new(0, 14)
 	menuPadding.PaddingRight = UDim.new(0, 14)
-	menuPadding.Parent = menu
+	menuPadding.Parent = content
 	local menuLayout = Instance.new("UIListLayout")
 	menuLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	menuLayout.Padding = UDim.new(0, 8)
-	menuLayout.Parent = menu
-	local menuTitle = makeText(menu, UDim2.new(1, 0, 0, 24), UDim2.new(), 18, Enum.Font.GothamBlack)
+	menuLayout.Parent = content
+	local menuTitle = makeText(content, UDim2.new(1, 0, 0, 36), UDim2.new(), 34, Enum.Font.GothamBlack)
 	menuTitle.Name = "Title"
 	menuTitle.LayoutOrder = 0
-	menuTitle.TextColor3 = COLORS.stroke
+	UiKit.title(menuTitle)
+	menuTitle.TextColor3 = COLORS.title
 	menuTitle.Text = "Crônicas do Observador"
-	local menuHint = makeText(menu, UDim2.new(1, 0, 0, 16), UDim2.new(), 13, Enum.Font.GothamMedium)
+	local menuHint = makeText(content, UDim2.new(1, 0, 0, 16), UDim2.new(), 13, Enum.Font.GothamMedium)
 	menuHint.Name = "Hint"
 	menuHint.LayoutOrder = 1
 	menuHint.TextColor3 = COLORS.dim
@@ -505,7 +496,7 @@ local function build(): Ui
 	menuList.Size = UDim2.fromScale(1, 0)
 	menuList.AutomaticSize = Enum.AutomaticSize.Y
 	menuList.BackgroundTransparency = 1
-	menuList.Parent = menu
+	menuList.Parent = content
 	local listLayout = Instance.new("UIListLayout")
 	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	listLayout.Padding = UDim.new(0, 6)

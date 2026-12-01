@@ -668,4 +668,125 @@ function UiKit.thinBar(parent: Instance, size: Vector2, position: UDim2, color: 
 	return { frame = frame, fill = fill, label = label }
 end
 
+-- ------------------------------------------------------------------ peles para telas montadas à mão
+-- Loja, Forja e conversas foram montadas com Frames e TextButtons próprios. Estas funções trocam só o VISUAL de um
+-- elemento que já existe (o tamanho, a posição e a lógica ficam): fundo transparente, sem cantos arredondados, arte do
+-- kit por trás. Os filhos com ZIndex 0 ficam atrás do conteúdo (ZIndex 1).
+
+local function dropRounding(gui: Instance, strokes: boolean)
+	for _, child in gui:GetChildren() do
+		if child:IsA("UICorner") or (strokes and child:IsA("UIStroke")) then
+			child:Destroy()
+		end
+	end
+end
+
+local function sizeY(gui: GuiObject, fallback: number): number
+	return if gui.Size.Y.Scale == 0 and gui.Size.Y.Offset > 0 then gui.Size.Y.Offset else fallback
+end
+
+-- Painel grande: a moldura dourada e a pedra ficam POR FORA do frame (o conteúdo continua onde estava)
+function UiKit.skinPanel(frame: GuiObject, scale: number?)
+	local s = scale or 0.5
+	dropRounding(frame, true)
+	frame.BackgroundTransparency = 1
+	local inset = KIT.window.inset
+	local holder = Instance.new("Frame")
+	holder.Name = "Skin"
+	holder.BackgroundTransparency = 1
+	holder.Position = UDim2.fromOffset(-inset.Min.X * s, -inset.Min.Y * s)
+	holder.Size = UDim2.new(1, (inset.Min.X + inset.Max.X) * s, 1, (inset.Min.Y + inset.Max.Y) * s)
+	holder.ZIndex = 0
+	holder.Parent = frame
+	stoneBack(holder, s).ZIndex = 0
+	slice(holder, UiTheme.images.window, KIT.window.center, s).ZIndex = 0
+end
+
+-- Quadro por dentro do frame (linhas de lista, seções): a moldura do painel em escala pequena, com a pedra
+-- (`scale` fixa a espessura: seção alta com texto colado no topo e no rodapé pede moldura fina)
+function UiKit.skinPlate(frame: GuiObject, scale: number?)
+	dropRounding(frame, true)
+	frame.BackgroundTransparency = 1
+	local s = scale or math.clamp(sizeY(frame, 60) / 480, 0.1, 0.24) -- fina: o texto das linhas vai até a borda
+	stoneBack(frame, s).ZIndex = 0
+	slice(frame, UiTheme.images.window, KIT.window.center, s).ZIndex = 0
+end
+
+-- Botão do kit num TextButton. A cor de fundo que a lógica escolhe (comprar, bloqueado, perigo, aba ativa) vira o tom
+-- da arte e do texto: cinza = apagado; com cor = a arte puxa para aquela cor.
+function UiKit.skinButton(button: TextButton)
+	dropRounding(button, true)
+	local height = sizeY(button, 40)
+	local art = Instance.new("ImageLabel")
+	art.Name = "Art"
+	art.BackgroundTransparency = 1
+	art.Size = UDim2.fromScale(1, 1)
+	art.Image = UiTheme.images.button
+	art.ScaleType = Enum.ScaleType.Slice
+	art.SliceCenter = KIT.button.center
+	art.SliceScale = height / KIT.button.size.Y
+	art.ZIndex = 0
+	art.Parent = button
+	local cap = math.floor(KIT.button.capWidth * height / KIT.button.size.Y * 0.75)
+	local label = UiKit.text(button, button.Text, UDim2.new(1, -2 * cap, 1, 0), UDim2.fromOffset(cap, 0), 0)
+	label.Name = "Label"
+	label.TextXAlignment = button.TextXAlignment
+	-- encolhe em vez de vazar ("Confirmar?", "Resetar (1.000)"). Medido: TextWrapped = false depois do TextScaled
+	-- desliga o TextScaled (a letra caía para 1).
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = math.floor(button.TextSize * 1.15 + 0.5)
+	limit.MinTextSize = 8
+	limit.Parent = label
+	label.TextSize = limit.MaxTextSize
+	label.TextScaled = true
+	button.BackgroundTransparency = 1
+	button.TextTransparency = 1
+	button.AutoButtonColor = false
+	button:GetPropertyChangedSignal("Text"):Connect(function()
+		label.Text = button.Text
+	end)
+	local function paint()
+		local hue, saturation, _ = button.BackgroundColor3:ToHSV()
+		if saturation < 0.25 then
+			art.ImageColor3 = Color3.fromRGB(140, 134, 134)
+			label.TextColor3 = UiTheme.colors.dim
+		else
+			art.ImageColor3 = Color3.fromHSV(hue, saturation * 0.5, 1)
+			label.TextColor3 = Color3.fromHSV(hue, math.min(saturation * 0.45, 0.5), 1)
+		end
+	end
+	button:GetPropertyChangedSignal("BackgroundColor3"):Connect(paint)
+	paint()
+end
+
+-- Botão de fechar ("X") vira o 10_botao_fechar
+function UiKit.skinClose(button: TextButton)
+	dropRounding(button, true)
+	button.BackgroundTransparency = 1
+	button.TextTransparency = 1
+	button.AutoButtonColor = false
+	local art = Instance.new("ImageLabel")
+	art.Name = "Art"
+	art.BackgroundTransparency = 1
+	art.AnchorPoint = Vector2.new(0.5, 0.5)
+	art.Position = UDim2.fromScale(0.5, 0.5)
+	art.Size = UDim2.fromScale(1.4, 1.4)
+	art.Image = UiTheme.images.close
+	art.ScaleType = Enum.ScaleType.Fit
+	art.Parent = button
+end
+
+-- Célula de grade (peças e gemas da Forja): a mesma célula da mochila por trás; a borda (UIStroke) da raridade fica
+function UiKit.skinCell(cell: GuiObject)
+	dropRounding(cell, false)
+	cell.BackgroundTransparency = 1
+	local art = Instance.new("ImageLabel")
+	art.Name = "Art"
+	art.BackgroundTransparency = 1
+	art.Size = UDim2.fromScale(1, 1)
+	art.Image = UiTheme.images.gridCell
+	art.ZIndex = 0
+	art.Parent = cell
+end
+
 return UiKit

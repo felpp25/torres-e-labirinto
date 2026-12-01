@@ -59,15 +59,7 @@ local ALLOC_SIZE = Vector2.new(540, 112 + #AttributeInfo * ROW_HEIGHT + 90) -- a
 local WEAPON_SLOT: Types.EquipSlot = "Weapon"
 local LEFT_SLOTS: { Types.EquipSlot } = { "Helmet", "Armor", "Pants", "Boots" }
 local RIGHT_SLOTS: { Types.EquipSlot } = { "Weapon", "Bracelet", "Necklace" }
-local SLOT_ICONS: { [string]: string } = {
-	Weapon = "Arma",
-	Helmet = "Capacete",
-	Armor = "Armadura",
-	Pants = "Calcas",
-	Boots = "Botas",
-	Bracelet = "Pulseira",
-	Necklace = "Colar",
-}
+local SLOT_ICONS: { [string]: string } = UiTheme.slotIcons
 -- A faixa embaixo do avatar (3 × 2)
 type CombatStat = { key: string, name: string, icon: string }
 local COMBAT_STATS: { CombatStat } = {

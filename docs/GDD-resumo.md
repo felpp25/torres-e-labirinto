@@ -799,7 +799,8 @@ temas").
   `lobby1-claude-code/hud/kit-hud-dourado` e `kit-icones-hud`), aplicado ao HUD e à janela Personagem sem mudar layout
   nem lógica: painel de metal dourado com gemas roxas sobre pedra, aba do título com estrela, losango do nível, barras,
   botões, compartimentos e ícones novos (um ícone por tipo de peça; brilho da raridade atrás do ícone). Aguardando
-  aprovação.
+  aprovação. *Etapa C1 (30/11, aguardando aprovação):* Loja, Forja e conversas (fala e menu das Crônicas) no kit, sem
+  mudar layout nem lógica; a Forja mostra o ícone do tipo de peça e o ícone da gema no lugar das siglas.
 - **Interface anterior (layout provisório, inspirado na mochila do DDTank):** janela "Personagem" na tecla C com o
   personagem em 3D ao meio, o corpo à esquerda (Capacete, Armadura, Calças, Botas), arma e acessórios à direita
   (Arma, Pulseira, Colar), os atributos embaixo e a **mochila** (baú da conta) em grade ao lado. Clicar numa peça
