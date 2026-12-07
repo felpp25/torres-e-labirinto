@@ -159,8 +159,8 @@ local function slice(parent: Instance, image: string, center: Rect, scale: numbe
 end
 
 local KIT = UiTheme.kit
-local WINDOW_SCALE = 0.65 -- moldura da janela grande (o LEIA-ME sugere 0,75 para 1120 × 640)
-local TAB_SCALE = 0.66
+local WINDOW_SCALE = 0.75 -- moldura da janela grande (cantos de ~84 px, friso a ~32 px da borda)
+local TAB_SCALE = 0.72
 
 -- Fundo de pedra (12_textura_pedra) por trás de uma moldura vazada: ocupa a área de conteúdo + 4 px
 local function stoneBack(parent: Instance, scale: number): ImageLabel
@@ -188,7 +188,8 @@ function UiKit.plate(parent: Instance, size: UDim2, position: UDim2): Frame
 	frame.Size = size
 	frame.Position = position
 	frame.Parent = parent
-	local scale = math.clamp(size.Y.Offset / 330, 0.1, 0.24)
+	-- a mais grossa que couber: os dois cantos (112 px da imagem cada) somam menos que a altura
+	local scale = math.clamp(size.Y.Offset / 240, 0.12, 0.4)
 	stoneBack(frame, scale)
 	slice(frame, UiTheme.images.window, KIT.window.center, scale)
 	return frame
@@ -219,13 +220,14 @@ function UiKit.window(canvas: Frame, name: string, size: Vector2, title: string,
 	local art = slice(frame, UiTheme.images.window, KIT.window.center, WINDOW_SCALE)
 	art.ZIndex = 1
 
-	local function ornament(image: string, anchorY: number, y: UDim)
+	-- losangos do meio de cada lado (fora da moldura, que estica): a borda da imagem fica rente à da moldura
+	local function ornament(image: string, anchor: Vector2, position: UDim2, art: Vector2)
 		local label = Instance.new("ImageLabel")
 		label.Name = "Ornament"
 		label.BackgroundTransparency = 1
-		label.AnchorPoint = Vector2.new(0.5, anchorY)
-		label.Position = UDim2.new(UDim.new(0.5, 0), y)
-		label.Size = UDim2.fromOffset(KIT.ornament.X * WINDOW_SCALE, KIT.ornament.Y * WINDOW_SCALE)
+		label.AnchorPoint = anchor
+		label.Position = position
+		label.Size = UDim2.fromOffset(art.X * WINDOW_SCALE, art.Y * WINDOW_SCALE)
 		label.Image = image
 		label.ScaleType = Enum.ScaleType.Fit
 		label.ZIndex = 3
@@ -240,19 +242,21 @@ function UiKit.window(canvas: Frame, name: string, size: Vector2, title: string,
 	local textLeft = KIT.titleTab.textLeft * TAB_SCALE
 	local tabWidth = math.max(KIT.titleTab.size.X * TAB_SCALE, textLeft + (utf8.len(title) or #title) * 21 + 46)
 	tab.Size = UDim2.fromOffset(tabWidth, tabHeight)
-	tab.Position = UDim2.fromOffset(8, 26 - tabHeight / 2) -- o meio da aba em cima do friso de cima
+	tab.Position = UDim2.fromOffset(8, 32 - tabHeight / 2) -- o meio da aba em cima do friso de cima
 	tab.Image = UiTheme.images.titleTab
 	tab.ScaleType = Enum.ScaleType.Slice
 	tab.SliceCenter = KIT.titleTab.center
 	tab.SliceScale = TAB_SCALE
 	tab.ZIndex = 4
 	tab.Parent = frame
-	if 8 + tabWidth < size.X / 2 - KIT.ornament.X * WINDOW_SCALE / 2 - 8 then
-		ornament(UiTheme.images.windowTop, 0, UDim.new(0, 0)) -- o friso do ornamento coincide com o da moldura
+	if 8 + tabWidth < size.X / 2 - KIT.ornamentTop.X * WINDOW_SCALE / 2 - 8 then
+		ornament(UiTheme.images.windowTop, Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0), KIT.ornamentTop)
 	end
-	ornament(UiTheme.images.windowBottom, 1, UDim.new(1, 0))
+	ornament(UiTheme.images.windowBottom, Vector2.new(0.5, 1), UDim2.fromScale(0.5, 1), KIT.ornamentTop)
+	ornament(UiTheme.images.windowLeft, Vector2.new(0, 0.5), UDim2.fromScale(0, 0.5), KIT.ornamentSide)
+	ornament(UiTheme.images.windowRight, Vector2.new(1, 0.5), UDim2.fromScale(1, 0.5), KIT.ornamentSide)
 	local heading =
-		UiKit.text(tab, title, UDim2.new(1, -textLeft - 26, 0, 46), UDim2.fromOffset(textLeft, tabHeight / 2 - 18), 42)
+		UiKit.text(tab, title, UDim2.new(1, -textLeft - 26, 0, 46), UDim2.fromOffset(textLeft, tabHeight / 2 - 24), 42)
 	heading.TextColor3 = UiTheme.colors.metal
 	heading.ZIndex = 5
 	UiKit.title(heading)
@@ -260,7 +264,7 @@ function UiKit.window(canvas: Frame, name: string, size: Vector2, title: string,
 	local close = Instance.new("ImageButton")
 	close.Name = "Close"
 	close.AnchorPoint = Vector2.new(0.5, 0.5)
-	close.Position = UDim2.new(1, -24, 0, 26)
+	close.Position = UDim2.new(1, -30, 0, 32)
 	close.Size = UDim2.fromOffset(48, 48)
 	close.BackgroundTransparency = 1
 	close.Image = UiTheme.images.close
@@ -473,7 +477,7 @@ function UiKit.menuButton(parent: Instance, size: Vector2, position: UDim2, icon
 	return { button = button, label = label, icon = icon }
 end
 
--- Janela aberta = botão aceso (05_botao_menu_selecionado, já com o brilho na borda)
+-- Janela aberta = botão aceso (05_botao_aceso: as pontas brilham)
 function UiKit.setMenuActive(menu: MenuButton, active: boolean)
 	menu.button.Image = if active then UiTheme.images.buttonActive else UiTheme.images.button
 	menu.button.SliceCenter = if active then KIT.buttonActive.center else KIT.button.center
@@ -497,14 +501,14 @@ function UiKit.itemSlot(
 	button.BorderSizePixel = 0
 	button.Size = UDim2.fromOffset(size, size)
 	button.Position = position
-	-- equipamento (grande) no 03_slot_inventario; detalhes pequenos no 09_slot_hotbar; mochila sem moldura
+	-- equipamento e detalhes no 03_compartimento; mochila sem moldura (a célula de ferro)
 	local big = size >= 70
 	button.Image = if plain
 		then UiTheme.images.gridCell
 		elseif big then UiTheme.images.slot
 		else UiTheme.images.slotSmall
 	button.Parent = parent
-	local iconScale = if plain then 0.72 elseif big then 0.68 else 0.66
+	local iconScale = if plain then 0.72 else 0.6 -- o miolo do compartimento tem ~67% (losangos em cima e embaixo)
 	local border = Instance.new("ImageLabel") -- brilho de raridade atrás do ícone (LEIA-ME dos ícones)
 	border.Name = "Border"
 	border.BackgroundTransparency = 1

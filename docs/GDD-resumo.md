@@ -801,6 +801,9 @@ temas").
   botões, compartimentos e ícones novos (um ícone por tipo de peça; brilho da raridade atrás do ícone). Aguardando
   aprovação. *Etapa C1 (30/11, aguardando aprovação):* Loja, Forja e conversas (fala e menu das Crônicas) no kit, sem
   mudar layout nem lógica; a Forja mostra o ícone do tipo de peça e o ícone da gema no lugar das siglas.
+  *Troca de kit (05/12):* o designer não gostou dos assets dourados; comparou 6 folhas de molduras em prévias e
+  escolheu **"Dark Metal Minimalist"** (metal escuro fino, pontos de brilho cobre, pedra escura no fundo das janelas).
+  Aplicado no lugar do kit dourado no jogo inteiro, sem mudar layout nem lógica; os ícones continuam os do kit anterior.
   *Etapa C2 (30/11, aprovada):* abas da mochila **Todos, Armas, Equipamentos e Materiais** (gemas
   e Removedores). Só filtram a tela: a ordem, o espaço do baú (o contador continua x/50) e as regras não mudam. Em
   "Todos" a grade mostra os 50 espaços; numa categoria, só os itens dela e as linhas completadas.

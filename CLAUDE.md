@@ -499,7 +499,15 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
   do compartimento e brilho: `scripts/hud-efeitos.py`. O círculo e o pedestal do avatar saem do `hud.py`. Dentro do
   canvas, `TextScaled`/`UITextSizeConstraint` contam px de VERDADE (no celular a janela grande fica a ~0,41): por isso o
   `TextFit` reduz o mínimo. O dano mostrado (faixa do combo, sem crítico) bate com o `"DamagePreview"`.
-  **Kit dourado do designer (30/11; vale mais que a arte do Blender):** `lobby1-claude-code/hud/kit-hud-dourado` (molduras,
+  **Kit "Dark Metal Minimalist" (05/12, escolha do designer entre 6 prévias; substitui o kit dourado):**
+  `scripts/hud-dark-metal.py` recorta da folha `lobby1-claude-code/ideias de Interface/dark metal minimalist.png` para
+  `lobby1-claude-code/hud/kit-dark-metal/` (fundo quase preto -> transparente pelo brilho; miolo das peças pequenas fica
+  opaco; moldura da janela VAZADA e sem os losangos do meio dos lados, que viram 4 ornamentos). Ids e medidas em
+  `UiTheme.images`/`UiTheme.kit`. Ficaram do kit dourado: atlas de ícones, célula da mochila, brilho e reflexo das barras.
+  Teste de "miolo" de peça recortada: ponto com metal à esquerda, à direita, em cima e embaixo, depois de FECHAR as
+  frestas da borda (dilatar ~11 px), senão uma fresta vira faixa transparente atravessando a peça. As prévias das 6
+  folhas candidatas ficam em `ideias de Interface/previas`.
+  Kit dourado anterior (30/11): `lobby1-claude-code/hud/kit-hud-dourado` (molduras,
   com SliceCenter e escalas no LEIA-ME) e `kit-icones-hud` (ícones). Ids e medidas em `UiTheme.images`/`UiTheme.kit`; o
   atlas de ícones sai do `scripts/hud-kit.py` (mapa nome do jogo -> arquivo do kit, na ordem do `ICON_NAMES`). A moldura
   do painel é VAZADA: a pedra (`12_textura_pedra`, Crop) vai por trás; os quadros (`UiKit.plate`) usam a mesma moldura em

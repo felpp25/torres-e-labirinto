@@ -118,8 +118,8 @@ local function buildPlayerPanel(root: Frame)
 	medallion.Name = "Level"
 	medallion.BackgroundTransparency = 1
 	medallion.Image = UiTheme.images.medallion
-	medallion.Size = UDim2.fromOffset(124, 140) -- 07_losango_nivel (310 × 349)
-	medallion.Position = UDim2.fromOffset(-2, -10)
+	medallion.Size = UDim2.fromOffset(128, 131) -- 07_circulo_nivel (176 × 180)
+	medallion.Position = UDim2.fromOffset(-4, -6)
 	medallion.ZIndex = 5
 	medallion.Parent = panel
 	local level = makeText(medallion, "1", UDim2.fromScale(1, 0.38), UDim2.fromScale(0, 0.22), 50)

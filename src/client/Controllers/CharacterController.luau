@@ -61,7 +61,7 @@ local CATEGORIES: { { id: Category, text: string } } = {
 	{ id = "Gear", text = "Equipamentos" },
 	{ id = "Materials", text = "Materiais" },
 }
-local CIRCLE_SPEED = 5 -- graus por segundo do círculo mágico
+local CIRCLE_SPEED = 0 -- graus por segundo do anel atrás do avatar (o de metal do kit Dark Metal fica parado)
 local VITALS_STEP = 0.2 -- s entre duas leituras da vida, stamina e mana com a janela aberta
 
 -- Janela "Distribuir pontos"
