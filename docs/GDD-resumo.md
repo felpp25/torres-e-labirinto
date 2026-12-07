@@ -801,6 +801,9 @@ temas").
   botões, compartimentos e ícones novos (um ícone por tipo de peça; brilho da raridade atrás do ícone). Aguardando
   aprovação. *Etapa C1 (30/11, aguardando aprovação):* Loja, Forja e conversas (fala e menu das Crônicas) no kit, sem
   mudar layout nem lógica; a Forja mostra o ícone do tipo de peça e o ícone da gema no lugar das siglas.
+  *Etapa C2 (30/11, aprovada):* abas da mochila **Todos, Armas, Equipamentos e Materiais** (gemas
+  e Removedores). Só filtram a tela: a ordem, o espaço do baú (o contador continua x/50) e as regras não mudam. Em
+  "Todos" a grade mostra os 50 espaços; numa categoria, só os itens dela e as linhas completadas.
 - **Interface anterior (layout provisório, inspirado na mochila do DDTank):** janela "Personagem" na tecla C com o
   personagem em 3D ao meio, o corpo à esquerda (Capacete, Armadura, Calças, Botas), arma e acessórios à direita
   (Arma, Pulseira, Colar), os atributos embaixo e a **mochila** (baú da conta) em grade ao lado. Clicar numa peça

@@ -49,6 +49,18 @@ local SLOT_SIZE = 76
 local SLOT_GAP = 8
 local CELL_SIZE = 62 -- célula da mochila (13_celula_mochila: as células encostam e as bordas viram a divisória)
 local CELL_COLUMNS = 7
+local TAB_HEIGHT = 30 -- abas das categorias da mochila
+local GRID_TOP = 38 + TAB_HEIGHT + 6
+
+-- Categorias da mochila (designer, 30/11: Todos, Armas, Equipamentos e Materiais; sem Consumíveis, que ficam na barra
+-- de ações). Só filtram a tela: a ordem, o espaço do baú e as regras não mudam.
+type Category = "All" | "Weapons" | "Gear" | "Materials"
+local CATEGORIES: { { id: Category, text: string } } = {
+	{ id = "All", text = "Todos" },
+	{ id = "Weapons", text = "Armas" },
+	{ id = "Gear", text = "Equipamentos" },
+	{ id = "Materials", text = "Materiais" },
+}
 local CIRCLE_SPEED = 5 -- graus por segundo do círculo mágico
 local VITALS_STEP = 0.2 -- s entre duas leituras da vida, stamina e mana com a janela aberta
 
@@ -99,6 +111,9 @@ local combatLabels: { [string]: TextLabel } = {}
 local distributeButton: UiKit.Button? = nil
 local chestGrid: ScrollingFrame? = nil
 local chestHeader: TextLabel? = nil
+local category: Category = "All"
+local categoryButtons: { [string]: UiKit.Button } = {}
+local emptyNote: TextLabel? = nil -- "Nada nesta categoria." (fora da grade: o UIGridLayout trataria como célula)
 local goldLabel: TextLabel? = nil
 local cells: { [number]: UiKit.ItemSlot } = {}
 local stackViews: { [string]: StackView } = {}
@@ -702,10 +717,26 @@ local function rebuildChest()
 		end)
 	end
 
+	for id, view in categoryButtons do
+		-- aba aberta = o botão aceso do kit (05_botao_menu_selecionado, com brilho), como o menu lateral
+		local active = id == category
+		view.button.Image = if active then UiTheme.images.buttonActive else UiTheme.images.button
+		view.button.SliceCenter = if active then UiTheme.kit.buttonActive.center else UiTheme.kit.button.center
+		UiKit.styleButton(view, "normal")
+		view.label.TextColor3 = if active then COLORS.gold else COLORS.dim
+	end
+	local showWeapons = category == "All" or category == "Weapons"
+	local showGear = category == "All" or category == "Gear"
+	local showMaterials = category == "All" or category == "Materials"
+
 	local index = 0
 	for _, entry in chest do
-		index += 1
 		local def = Gear.byId[entry.defId]
+		local isWeapon = def.slot == WEAPON_SLOT
+		if (isWeapon and not showWeapons) or (not isWeapon and not showGear) then
+			continue
+		end
+		index += 1
 		local rarity: Types.Rarity = entry.rarity
 		local slot = makeCell(`Item_{entry.id}`, index, SLOT_ICONS[def.slot])
 		slot.badge.Text = GearInfo.enhanceLabel(entry.enhance)
@@ -741,7 +772,8 @@ local function rebuildChest()
 			startPress(item, input)
 		end)
 	end
-	for _, stack in snapshot.gems do
+	local gemStacks: { Types.GemStack } = if showMaterials then snapshot.gems else {}
+	for _, stack in gemStacks do
 		index += 1
 		local attribute: Types.GemAttribute = stack.attribute
 		local level = stack.level
@@ -757,7 +789,8 @@ local function rebuildChest()
 			end,
 		})
 	end
-	for _, stack in snapshot.removers do
+	local removerStacks: { Types.RemoverStack } = if showMaterials then snapshot.removers else {}
+	for _, stack in removerStacks do
 		index += 1
 		local level = stack.level
 		makeStack(removerStackKey(level), index, level, stack.count, {
@@ -772,8 +805,16 @@ local function rebuildChest()
 			end,
 		})
 	end
-	for empty = index + 1, math.max(Gear.chestCapacity, index) do
+	-- Todos: os espaços vazios até a capacidade do baú. Categoria: só completa as linhas (no mínimo 5), para a grade
+	-- não parecer outra mochila com 50 espaços próprios.
+	local total = if category == "All"
+		then math.max(Gear.chestCapacity, index)
+		else math.max(5 * CELL_COLUMNS, math.ceil(index / CELL_COLUMNS) * CELL_COLUMNS)
+	for empty = index + 1, total do
 		makeCell(`Empty_{empty}`, empty, nil)
+	end
+	if emptyNote then
+		emptyNote.Visible = index == 0 and category ~= "All"
 	end
 end
 
@@ -997,21 +1038,49 @@ local function buildInventorySide(body: Frame)
 	goldLabel = gold
 
 	local detailHeight = 148
+	local gridWidth = CELL_COLUMNS * CELL_SIZE
+	local tabs = Instance.new("Frame")
+	tabs.Name = "Tabs"
+	tabs.BackgroundTransparency = 1
+	tabs.Position = UDim2.fromOffset(0, 38)
+	tabs.Size = UDim2.fromOffset(gridWidth, TAB_HEIGHT)
+	tabs.Parent = side
+	local gap = 6
+	local tabWidth = (gridWidth - gap * (#CATEGORIES - 1)) / #CATEGORIES
+	for order, info in CATEGORIES do
+		local id: Category = info.id
+		local view = UiKit.button(
+			tabs,
+			`Tab_{id}`,
+			info.text,
+			Vector2.new(tabWidth, TAB_HEIGHT),
+			UDim2.fromOffset((order - 1) * (tabWidth + gap), 0)
+		)
+		view.label.TextSize = 17
+		TextFit.shrinkToFit(view.label, 12) -- "Equipamentos" encolhe em vez de cortar
+		view.button.Activated:Connect(function()
+			if category ~= id then
+				category = id
+				rebuildChest()
+			end
+		end)
+		categoryButtons[id] = view
+	end
+
 	local grid = Instance.new("ScrollingFrame")
 	-- fundo da grade (aparece só onde não há célula, depois do último espaço da mochila)
-	local gridWidth = CELL_COLUMNS * CELL_SIZE
 	local back = Instance.new("Frame")
 	back.Name = "GridBack"
 	back.BackgroundColor3 = Color3.fromRGB(14, 12, 12)
 	back.BackgroundTransparency = 0.1
 	back.BorderSizePixel = 0
-	back.Position = UDim2.fromOffset(0, 38)
-	back.Size = UDim2.new(0, gridWidth, 1, -(38 + detailHeight + 10))
+	back.Position = UDim2.fromOffset(0, GRID_TOP)
+	back.Size = UDim2.new(0, gridWidth, 1, -(GRID_TOP + detailHeight + 10))
 	back.Parent = side
 
 	grid.Name = "Grid"
-	grid.Position = UDim2.fromOffset(0, 38)
-	grid.Size = UDim2.new(0, gridWidth + 10, 1, -(38 + detailHeight + 10)) -- a barra de rolagem fica fora do fundo
+	grid.Position = UDim2.fromOffset(0, GRID_TOP)
+	grid.Size = UDim2.new(0, gridWidth + 10, 1, -(GRID_TOP + detailHeight + 10)) -- a barra de rolagem fica fora do fundo
 	grid.BackgroundTransparency = 1
 	grid.BorderSizePixel = 0
 	grid.ScrollBarThickness = 6
@@ -1020,6 +1089,19 @@ local function buildInventorySide(body: Frame)
 	grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	grid.ScrollingDirection = Enum.ScrollingDirection.Y
 	grid.Parent = side
+	local note = makeText(
+		side,
+		"Nada nesta categoria.",
+		UDim2.fromOffset(gridWidth, CELL_SIZE),
+		UDim2.fromOffset(0, GRID_TOP),
+		17
+	)
+	note.Name = "EmptyNote"
+	note.TextXAlignment = Enum.TextXAlignment.Center
+	note.TextColor3 = COLORS.dim
+	note.ZIndex = 3
+	note.Visible = false
+	emptyNote = note
 	local layout = Instance.new("UIGridLayout")
 	layout.CellSize = UDim2.fromOffset(CELL_SIZE, CELL_SIZE)
 	layout.CellPadding = UDim2.new()
