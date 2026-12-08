@@ -807,6 +807,18 @@ temas").
   *Etapa C2 (30/11, aprovada):* abas da mochila **Todos, Armas, Equipamentos e Materiais** (gemas
   e Removedores). Só filtram a tela: a ordem, o espaço do baú (o contador continua x/50) e as regras não mudam. Em
   "Todos" a grade mostra os 50 espaços; numa categoria, só os itens dela e as linhas completadas.
+- **Direção "Stylized Fantasy" (designer, 07/12/2026; substitui a "Modern Dark Fantasy" acima):** o documento oficial é a
+  ART BIBLE em `lobby1-claude-code/art-direction/` (com a biblioteca de referências). Identidade Stylized Fantasy +
+  Colorful Low Poly + Roblox; nada de dark fantasy, gótico ou metal realista. **Interface "Cartoon Fantasy RPG"**
+  (referência: Fantasy RPG UI da dobo_ui), com as peças desenhadas por código: contorno escuro grosso, cor chapada com
+  brilho em cima e beiço mais escuro embaixo, faixas de título com pontas dobradas. Ordem: 1) prévia do HUD e da janela
+  Personagem; 2) aplicar no jogo; 3) ícones das peças (armas a partir do KayKit Fantasy Weapons Bits, CC0); depois
+  lobby, NPCs e chefões, cada um com prévia. *Etapa 1 (07/12, aprovada):* entre as prévias roxa, pergaminho e três
+  variações pastel, o designer escolheu **pergaminho com rosa, azul e menta**: janelas e quadros do HUD em pergaminho
+  (marfim com estrelas), faixas de título em rosa pastel, círculos, fichas, abas e cartões em azul pastel, o que está
+  selecionado (botão do menu, aba ativa) em verde-menta, texto escuro cor de tinta. Ficam: barras de Vida, Stamina e
+  Mana em carmim, dourado e azul; cores das raridades (cinza, verde, azul, roxo, dourado). Letras: Luckiest Guy nos
+  títulos (maiúsculas) e Fredoka One no resto, as duas nativas do Roblox. Prévias em `art-direction/previas/`.
 - **Interface anterior (layout provisório, inspirado na mochila do DDTank):** janela "Personagem" na tecla C com o
   personagem em 3D ao meio, o corpo à esquerda (Capacete, Armadura, Calças, Botas), arma e acessórios à direita
   (Arma, Pulseira, Colar), os atributos embaixo e a **mochila** (baú da conta) em grade ao lado. Clicar numa peça

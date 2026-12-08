@@ -43,11 +43,11 @@ local localPlayer = Players.LocalPlayer
 local ACTION_NAME = "ToggleCharacter"
 
 -- Janela principal (px da tela virtual: UiKit.canvas)
-local WINDOW_SIZE = Vector2.new(1080, 660)
+local WINDOW_SIZE = Vector2.new(1080, 630)
 local LEFT_WIDTH = 520 -- lado do personagem
 local SLOT_SIZE = 76
 local SLOT_GAP = 8
-local CELL_SIZE = 62 -- célula da mochila (13_celula_mochila: as células encostam e as bordas viram a divisória)
+local CELL_SIZE = 62 -- célula da mochila (as células encostam; o bloco de cada uma fica 2 px para dentro)
 local CELL_COLUMNS = 7
 local TAB_HEIGHT = 30 -- abas das categorias da mochila
 local GRID_TOP = 38 + TAB_HEIGHT + 6
@@ -61,12 +61,12 @@ local CATEGORIES: { { id: Category, text: string } } = {
 	{ id = "Gear", text = "Equipamentos" },
 	{ id = "Materials", text = "Materiais" },
 }
-local CIRCLE_SPEED = 0 -- graus por segundo do anel atrás do avatar (o de metal do kit Dark Metal fica parado)
+local CIRCLE_SPEED = 0 -- graus por segundo do anel atrás do avatar (o anel cartoon fica parado)
 local VITALS_STEP = 0.2 -- s entre duas leituras da vida, stamina e mana com a janela aberta
 
 -- Janela "Distribuir pontos"
 local ROW_HEIGHT = 56
-local ALLOC_SIZE = Vector2.new(540, 112 + #AttributeInfo * ROW_HEIGHT + 90) -- a dica de baixo longe do friso
+local ALLOC_SIZE = Vector2.new(540, 112 + #AttributeInfo * ROW_HEIGHT + 48)
 
 local WEAPON_SLOT: Types.EquipSlot = "Weapon"
 local LEFT_SLOTS: { Types.EquipSlot } = { "Helmet", "Armor", "Pants", "Boots" }
@@ -84,8 +84,9 @@ local COMBAT_STATS: { CombatStat } = {
 }
 
 local COLORS = UiTheme.colors
-local EMPTY_ICON = Color3.fromRGB(78, 76, 86) -- silhueta do slot vazio (ícone apagado, LEIA-ME dos ícones)
+local EMPTY_ICON = UiTheme.colors.silhouette -- silhueta do slot vazio (ícone apagado)
 local WHITE = Color3.new(1, 1, 1)
+local BONUS_INK = Color3.fromRGB(46, 154, 85) -- pontos do equipamento em texto sobre fundo claro
 
 type Row = { value: TextLabel, preview: TextLabel, plus: UiKit.Button }
 -- Compartimento de uma pilha da mochila e a cor da borda fora da seleção.
@@ -476,7 +477,7 @@ local function refreshStats()
 		if label then
 			local extra = bonus[info.key]
 			local value = if extra > 0
-				then `{distributed[info.key]}<font color="{hexColor(COLORS.bonus)}">+{fmt(extra)}</font>`
+				then `{distributed[info.key]}<font color="{hexColor(BONUS_INK)}">+{fmt(extra)}</font>`
 				else tostring(distributed[info.key])
 			label.Text = `<font color="{hexColor(COLORS.dim)}">{info.short}</font> {value}`
 		end
@@ -706,7 +707,7 @@ local function rebuildChest()
 		local slot = makeCell(`Stack_{key}`, index, item.icon)
 		slot.icon.ImageColor3 = item.iconColor
 		slot.badge.Text = `Nv{level}`
-		slot.badge.TextColor3 = COLORS.text
+		slot.badge.TextColor3 = COLORS.light
 		slot.count.Text = `×{count}`
 		stackViews[key] = { slot = slot, color = item.color }
 		slot.button.Activated:Connect(function()
@@ -718,12 +719,10 @@ local function rebuildChest()
 	end
 
 	for id, view in categoryButtons do
-		-- aba aberta = o botão aceso do kit (05_botao_menu_selecionado, com brilho), como o menu lateral
+		-- aba aberta em verde-menta com o texto branco; as outras em azul com o texto em tinta (sem contorno)
 		local active = id == category
-		view.button.Image = if active then UiTheme.images.buttonActive else UiTheme.images.button
-		view.button.SliceCenter = if active then UiTheme.kit.buttonActive.center else UiTheme.kit.button.center
-		UiKit.styleButton(view, "normal")
-		view.label.TextColor3 = if active then COLORS.gold else COLORS.dim
+		view.button.ImageColor3 = if active then COLORS.mint else COLORS.blue
+		view.label.TextColor3 = if active then COLORS.light else COLORS.ink
 	end
 	local showWeapons = category == "All" or category == "Weapons"
 	local showGear = category == "All" or category == "Gear"
@@ -845,7 +844,7 @@ refresh = function()
 			if row then
 				local extra = bonus[info.key]
 				row.value.Text = if extra > 0
-					then `{distributed[info.key]} <font color="{hexColor(COLORS.bonus)}">+{fmt(extra)}</font>`
+					then `{distributed[info.key]} <font color="{hexColor(BONUS_INK)}">+{fmt(extra)}</font>`
 					else tostring(distributed[info.key])
 				row.preview.Text = preview(info.key, effective, classDef)
 				UiKit.styleButton(row.plus, if points > 0 then "primary" else "disabled")
@@ -925,13 +924,23 @@ local function buildAvatar(side: Frame, x: number, y: number, width: number, hei
 		return label
 	end
 	local middle = width / 2
-	local glow = image("Glow", UiTheme.images.glow, Vector2.one * 350, Vector2.new(middle, 150), 1)
+	-- anel azul com o miolo azul-claro (prévia aprovada), brilho branco atrás do personagem e a sombra dos pés
+	local ring = image("MagicCircle", UiTheme.images.circle, Vector2.one * 290, Vector2.new(middle, 158), 1)
+	ring.ImageColor3 = COLORS.ring
+	magicCircle = ring
+	-- miolo liso (com a arte do círculo, o brilho de cima fazia o fundo parecer uma bolha)
+	local inner = image("Inner", "", Vector2.one * 244, Vector2.new(middle, 160), 2)
+	inner.BackgroundTransparency = 0
+	inner.BackgroundColor3 = COLORS.card
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = inner
+	local glow = image("Glow", UiTheme.images.glow, Vector2.one * 230, Vector2.new(middle, 150), 3)
 	glow.ImageColor3 = COLORS.magic
-	glow.ImageTransparency = 0.45
-	local circle = image("MagicCircle", UiTheme.images.circle, Vector2.one * 300, Vector2.new(middle, 152), 2)
-	circle.ImageTransparency = 0
-	magicCircle = circle
-	image("Pedestal", UiTheme.images.pedestal, Vector2.new(250, 125), Vector2.new(middle, height - 34), 3)
+	glow.ImageTransparency = 0.5
+	local shadow = image("Shadow", UiTheme.images.glow, Vector2.new(170, 36), Vector2.new(middle, height - 30), 3)
+	shadow.ImageColor3 = COLORS.outline
+	shadow.ImageTransparency = 0.45
 
 	local viewport = Instance.new("ViewportFrame")
 	viewport.Name = "Preview"
@@ -975,7 +984,7 @@ local function buildCharacterSide(body: Frame)
 	buildSlotColumn(side, RIGHT_SLOTS, LEFT_WIDTH - SLOT_SIZE, top)
 
 	-- faixa dos 6 valores de combate, abaixo do avatar (decisão do designer: nunca numa coluna lateral)
-	local strip = UiKit.plate(side, UDim2.fromOffset(LEFT_WIDTH, 84), UDim2.fromOffset(0, top + height + 6))
+	local strip = UiKit.card(side, UDim2.fromOffset(LEFT_WIDTH, 84), UDim2.fromOffset(0, top + height + 6))
 	strip.Name = "Stats"
 	strip.ZIndex = 5
 	local cellWidth = (LEFT_WIDTH - 30) / 3
@@ -995,7 +1004,16 @@ local function buildCharacterSide(body: Frame)
 
 	-- os 7 atributos (distribuídos + equipamento em verde) e o botão de distribuir
 	local statsTop = top + height + 94
+	-- área afundada atrás do personagem, dos compartimentos, dos valores e dos atributos
+	UiKit.recess(side, UDim2.fromOffset(LEFT_WIDTH + 20, statsTop + 40), UDim2.fromOffset(-10, -10))
 	for index, info in AttributeInfo do
+		local chipWidth = LEFT_WIDTH / 7
+		UiKit.card(
+			side,
+			UDim2.fromOffset(chipWidth - 4, 28),
+			UDim2.fromOffset((index - 1) * chipWidth + 2, statsTop - 3),
+			COLORS.blue
+		)
 		local label = makeText(
 			side,
 			"",
@@ -1005,6 +1023,7 @@ local function buildCharacterSide(body: Frame)
 		)
 		label.RichText = true
 		label.TextXAlignment = Enum.TextXAlignment.Center
+		label.ZIndex = 2
 		TextFit.shrinkToFit(label, 11)
 		statLabels[info.key] = label
 	end
@@ -1068,15 +1087,13 @@ local function buildInventorySide(body: Frame)
 	end
 
 	local grid = Instance.new("ScrollingFrame")
-	-- fundo da grade (aparece só onde não há célula, depois do último espaço da mochila)
-	local back = Instance.new("Frame")
-	back.Name = "GridBack"
-	back.BackgroundColor3 = Color3.fromRGB(14, 12, 12)
-	back.BackgroundTransparency = 0.1
-	back.BorderSizePixel = 0
-	back.Position = UDim2.fromOffset(0, GRID_TOP)
-	back.Size = UDim2.new(0, gridWidth, 1, -(GRID_TOP + detailHeight + 10))
-	back.Parent = side
+	-- área afundada atrás da grade
+	UiKit.recess(
+		side,
+		UDim2.new(0, gridWidth + 12, 1, -(GRID_TOP + detailHeight + 10) + 12),
+		UDim2.fromOffset(-6, GRID_TOP - 6)
+	).Name =
+		"GridBack"
 
 	grid.Name = "Grid"
 	grid.Position = UDim2.fromOffset(0, GRID_TOP)
@@ -1110,7 +1127,7 @@ local function buildInventorySide(body: Frame)
 	chestGrid = grid
 
 	-- Detalhes da peça escolhida + ação.
-	local detail = UiKit.plate(side, UDim2.new(1, 0, 0, detailHeight), UDim2.new(0, 0, 1, -detailHeight))
+	local detail = UiKit.card(side, UDim2.new(1, 0, 0, detailHeight), UDim2.new(0, 0, 1, -detailHeight))
 	detail.Name = "Detail"
 	local slot = UiKit.itemSlot(detail, "DetailIcon", 72, UDim2.fromOffset(14, 14))
 	slot.button.Active = false
@@ -1146,7 +1163,7 @@ local function buildAllocWindow(root: Frame)
 	local classDef = Classes.byId[Classes.defaultClassId]
 	for index, info in AttributeInfo do
 		local row =
-			UiKit.plate(view.body, UDim2.new(1, 0, 0, ROW_HEIGHT - 4), UDim2.fromOffset(0, (index - 1) * ROW_HEIGHT))
+			UiKit.card(view.body, UDim2.new(1, 0, 0, ROW_HEIGHT - 4), UDim2.fromOffset(0, (index - 1) * ROW_HEIGHT))
 		row.Name = `Row_{info.key}`
 		local isScaling = Formulas.isScaling(classDef, info.key)
 		local name = makeText(row, info.long, UDim2.fromOffset(190, 24), UDim2.fromOffset(16, 4), 21)

@@ -38,6 +38,7 @@ local function build()
 	gui.Name = "PotionGui"
 	gui.ResetOnSpawn = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = 1 -- por cima do quadro da barra de ações (HUD)
 	gui.Parent = localPlayer:WaitForChild("PlayerGui")
 	local root = UiKit.canvas(gui)
 	for index, itemId in Shop.order do
@@ -46,6 +47,7 @@ local function build()
 		local position = ActionBar.position(ActionBar.potionSlot(index)) -- depois da esquiva e das habilidades
 		local view = UiKit.slot(root, ActionBar.iconSize, position, ICONS[itemId] or "PocaoVida", key)
 		view.frame.Name = `Potion_{itemId}`
+		view.art.ImageColor3 = UiTheme.colors.tan -- poções em bege, habilidades em azul
 		icons[itemId] = view
 	end
 end

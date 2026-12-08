@@ -45,7 +45,7 @@ function SideMenu.add(name: string, order: number, iconName: string, text: strin
 	return {
 		setText = function(value: string, highlight: boolean)
 			menu.label.Text = value
-			menu.label.TextColor3 = if highlight then UiTheme.colors.gold else UiTheme.colors.title
+			menu.label.TextColor3 = if highlight then UiTheme.colors.gold else UiTheme.colors.light
 		end,
 		setActive = function(active: boolean)
 			UiKit.setMenuActive(menu, active)

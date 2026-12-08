@@ -25,6 +25,7 @@ local Gear = require(Balance:WaitForChild("Gear"))
 local Gems = require(Balance:WaitForChild("Gems"))
 
 local ChatBlocker = require(script.Parent.Parent:WaitForChild("ChatBlocker"))
+local TextFit = require(script.Parent.Parent:WaitForChild("TextFit"))
 local UiKit = require(script.Parent.Parent:WaitForChild("UiKit"))
 local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 
@@ -53,8 +54,8 @@ local COLORS = {
 	danger = Color3.fromRGB(190, 70, 60),
 	ok = Color3.fromRGB(120, 255, 140),
 	fail = Color3.fromRGB(255, 110, 110),
-	tabActive = Color3.fromRGB(226, 168, 60), -- aba aberta: botão do kit em ouro claro
-	tabIdle = Color3.fromRGB(50, 50, 62), -- cinza: botão apagado
+	tabActive = UiTheme.colors.tabActive, -- aba aberta: botão menta
+	tabIdle = UiTheme.colors.tabIdle, -- outras abas: botão azul
 }
 
 type Tab = "Buy" | "Sell" | "Gems"
@@ -94,10 +95,7 @@ local function makeText(parent: Instance, text: string, size: UDim2, position: U
 	label.Position = position
 	label.Text = text
 	label.TextColor3 = COLORS.text
-	label.TextStrokeColor3 = UiTheme.colors.outline
-	label.TextStrokeTransparency = 0.5
-	label.TextSize = math.floor(textSize * 1.12 + 0.5) -- a Garamond sai menor que a Gotham de antes
-	label.FontFace = UiTheme.font
+	UiKit.skinText(label, textSize)
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.Parent = parent
 	return label
@@ -205,11 +203,13 @@ local function rebuildSellRows()
 		row.Size = UDim2.new(1, -8, 0, SELL_ROW_HEIGHT - 4)
 		row.Parent = list
 		UiKit.skinPlate(row)
-		local titleLabel = makeText(row, title, UDim2.new(1, -120, 0, 24), UDim2.fromOffset(10, -1), 23)
+		local titleLabel = makeText(row, title, UDim2.new(1, -120, 0, 22), UDim2.fromOffset(10, 3), 19)
 		UiKit.title(titleLabel)
+		-- branco com contorno: o nome vem na cor da raridade (RichText) e o resto em tinta ficava borrado sob o contorno
+		titleLabel.TextColor3 = UiTheme.colors.light
 		titleLabel.RichText = true
 		titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
-		local detailLabel = makeText(row, detail, UDim2.new(1, -120, 0, 14), UDim2.fromOffset(10, 22), 11)
+		local detailLabel = makeText(row, detail, UDim2.new(1, -120, 0, 14), UDim2.fromOffset(10, 25), 11)
 		detailLabel.TextColor3 = COLORS.dim
 		detailLabel.TextTruncate = Enum.TextTruncate.AtEnd
 		local sell = makeButton(row, "Vender", UDim2.fromOffset(100, 30), UDim2.new(1, -106, 0, 6), COLORS.buy)
@@ -327,9 +327,10 @@ local function buildBuyPage(page: Frame)
 		row.Size = UDim2.new(1, -20, 0, ROW_HEIGHT - 8)
 		row.Parent = page
 		UiKit.skinPlate(row)
-		UiKit.title(makeText(row, name, UDim2.fromOffset(260, 24), UDim2.fromOffset(10, 1), 23))
-		local desc = makeText(row, description, UDim2.fromOffset(240, 14), UDim2.fromOffset(10, 24), 12)
+		UiKit.title(makeText(row, name, UDim2.new(1, -130, 0, 22), UDim2.fromOffset(10, 2), 19))
+		local desc = makeText(row, description, UDim2.new(1, -130, 0, 13), UDim2.fromOffset(10, 23), 12)
 		desc.TextColor3 = COLORS.dim
+		TextFit.shrinkToFit(desc, 8) -- a Fredoka é mais larga: a descrição longa encolhe em vez de passar sob o botão
 		return row
 	end
 
@@ -337,7 +338,7 @@ local function buildBuyPage(page: Frame)
 		local def = Shop.items[itemId]
 		local row = makeRow(index, `{def.displayName}  ·  {def.price} Gold`, def.description)
 		row.Name = `Row_{itemId}`
-		local owned = makeText(row, "", UDim2.fromOffset(160, 14), UDim2.fromOffset(10, 39), 11)
+		local owned = makeText(row, "", UDim2.fromOffset(160, 13), UDim2.fromOffset(10, 36), 11)
 		owned.TextColor3 = COLORS.dim
 		local buy = makeButton(row, "Comprar", UDim2.fromOffset(100, 34), UDim2.new(1, -110, 0, 11), COLORS.buy)
 		buy.Name = "Buy"
@@ -351,7 +352,7 @@ local function buildBuyPage(page: Frame)
 		local def = Shop.tools[toolId]
 		local row = makeRow(#Shop.order + index, `{def.displayName}  ·  {def.price} Gold`, def.description)
 		row.Name = `Row_{toolId}`
-		local owned = makeText(row, "", UDim2.fromOffset(220, 14), UDim2.fromOffset(10, 39), 11)
+		local owned = makeText(row, "", UDim2.fromOffset(220, 13), UDim2.fromOffset(10, 36), 11)
 		owned.TextColor3 = COLORS.dim
 		local buy = makeButton(row, "Comprar", UDim2.fromOffset(100, 34), UDim2.new(1, -110, 0, 11), COLORS.buy)
 		buy.Name = "Buy"
@@ -445,10 +446,10 @@ local function buildGemsPage(page: Frame)
 		row.Size = UDim2.new(1, -8, 0, GEM_ROW_HEIGHT - 4)
 		row.Parent = list
 		UiKit.skinPlate(row)
-		local titleLabel = makeText(row, title, UDim2.new(1, -230, 0, 24), UDim2.fromOffset(10, -1), 23)
+		local titleLabel = makeText(row, title, UDim2.new(1, -230, 0, 22), UDim2.fromOffset(10, 3), 19)
 		UiKit.title(titleLabel)
 		titleLabel.TextColor3 = titleColor
-		local detailLabel = makeText(row, detail, UDim2.new(1, -230, 0, 14), UDim2.fromOffset(10, 22), 11)
+		local detailLabel = makeText(row, detail, UDim2.new(1, -230, 0, 14), UDim2.fromOffset(10, 25), 11)
 		detailLabel.TextColor3 = COLORS.dim
 		detailLabel.TextTruncate = Enum.TextTruncate.AtEnd
 		local owned = makeText(row, "", UDim2.fromOffset(96, 14), UDim2.new(1, -212, 0, 14), 11)

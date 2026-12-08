@@ -66,8 +66,8 @@ local COLORS = {
 	disabled = Color3.fromRGB(70, 70, 80),
 	ok = Color3.fromRGB(110, 220, 120),
 	fail = Color3.fromRGB(240, 110, 110),
-	tabActive = Color3.fromRGB(226, 168, 60), -- aba aberta: botão do kit em ouro claro
-	tabIdle = Color3.fromRGB(50, 50, 62), -- cinza: botão apagado
+	tabActive = UiTheme.colors.tabActive, -- aba aberta: botão menta
+	tabIdle = UiTheme.colors.tabIdle, -- outras abas: botão azul
 	gemText = Color3.fromRGB(20, 20, 28),
 }
 
@@ -172,10 +172,7 @@ local function makeText(parent: Instance, text: string, size: UDim2, position: U
 	label.Position = position
 	label.Text = text
 	label.TextColor3 = COLORS.text
-	label.TextStrokeColor3 = UiTheme.colors.outline
-	label.TextStrokeTransparency = 0.5
-	label.TextSize = math.floor(textSize * 1.12 + 0.5) -- a Garamond sai menor que a Gotham de antes
-	label.FontFace = UiTheme.font
+	UiKit.skinText(label, textSize)
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.Parent = parent
 	return label
@@ -1312,9 +1309,10 @@ local function build()
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale)
 	updateScale()
 
-	local title = makeText(frame, "Forja", UDim2.fromOffset(90, 36), UDim2.fromOffset(14, 6), 34)
+	local title = makeText(frame, "Forja", UDim2.fromOffset(72, 36), UDim2.fromOffset(12, 6), 30)
 	UiKit.title(title)
 	title.TextColor3 = COLORS.forge
+	TextFit.shrinkToFit(title, 16) -- a Luckiest Guy é larga: "FORJA" encostava na primeira aba
 	local tabs: { { tab: Tab, name: string, text: string } } = {
 		{ tab = "Enhance", name = "EnhanceTab", text = "Fortalecer" },
 		{ tab = "Transfer", name = "TransferTab", text = "Transferir" },

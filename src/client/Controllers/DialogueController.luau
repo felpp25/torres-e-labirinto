@@ -40,7 +40,7 @@ local COLORS = {
 	title = UiTheme.colors.metal,
 	text = UiTheme.colors.text,
 	dim = UiTheme.colors.dim,
-	button = Color3.fromRGB(45, 45, 60), -- cinza: o botão do kit sem tom
+	button = UiTheme.colors.tabIdle, -- botão azul
 	gold = UiTheme.colors.gold,
 }
 
@@ -378,10 +378,12 @@ local function makeText(parent: Instance, size: UDim2, position: UDim2, textSize
 	label.Position = position
 	label.BackgroundTransparency = 1
 	label.TextColor3 = COLORS.text
-	label.TextStrokeColor3 = UiTheme.colors.outline
-	label.TextStrokeTransparency = 0.5
-	label.TextSize = if font == Enum.Font.GothamBlack then textSize else math.floor(textSize * 1.12 + 0.5)
-	label.FontFace = if font == Enum.Font.GothamBlack then UiTheme.fontTitle else UiTheme.font
+	label.TextSize = textSize
+	if font == Enum.Font.GothamBlack then
+		UiKit.title(label)
+	else
+		UiKit.skinText(label, textSize)
+	end
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.TextYAlignment = Enum.TextYAlignment.Top
 	label.Text = ""

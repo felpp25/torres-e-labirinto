@@ -172,7 +172,7 @@ local function build()
 	text.Position = UDim2.new(0.5, 0, 0, HEIGHT + 2)
 	text.Size = UDim2.fromOffset(240, 18)
 	text.TextSize = 13
-	text.TextColor3 = COLORS.text
+	text.TextColor3 = UiTheme.colors.light -- embaixo da faixa, sobre o mundo
 	text.TextStrokeTransparency = 0.3
 	text.FontFace = UiTheme.font
 	text.Text = ""

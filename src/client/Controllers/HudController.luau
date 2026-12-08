@@ -30,6 +30,7 @@ local Classes = require(Balance:WaitForChild("Classes"))
 local Run = require(Balance:WaitForChild("Run"))
 local Towers = require(Balance:WaitForChild("Towers"))
 local Caverns = require(Balance:WaitForChild("Caverns"))
+local Shop = require(Balance:WaitForChild("Shop"))
 local Trophies = require(Balance:WaitForChild("Trophies"))
 local Story = Shared:WaitForChild("Story")
 local Dialogues = require(Story:WaitForChild("Dialogues"))
@@ -103,54 +104,69 @@ local function buildPlayerPanel(root: Frame)
 	panel.Size = UDim2.fromOffset(390, 186)
 	panel.Parent = root
 
-	bars.health = UiKit.bar(panel, Vector2.new(270, 32), UDim2.fromOffset(112, 8), COLORS.health)
-	bars.stamina = UiKit.bar(panel, Vector2.new(256, 28), UDim2.fromOffset(116, 41), COLORS.stamina)
-	bars.mana = UiKit.bar(panel, Vector2.new(242, 28), UDim2.fromOffset(116, 70), COLORS.mana)
-	bars.xp = UiKit.thinBar(panel, Vector2.new(214, 7), UDim2.fromOffset(122, 102), COLORS.xp)
+	-- quadro de pergaminho atrás das barras, do EXP e do Gold
+	local back = UiKit.plate(panel, UDim2.fromOffset(318, 138), UDim2.fromOffset(70, 0))
+	back.Name = "Back"
+	back.ZIndex = 0
+
+	bars.health = UiKit.bar(panel, Vector2.new(262, 30), UDim2.fromOffset(112, 10), COLORS.health)
+	bars.stamina = UiKit.bar(panel, Vector2.new(248, 26), UDim2.fromOffset(116, 42), COLORS.stamina)
+	bars.mana = UiKit.bar(panel, Vector2.new(234, 26), UDim2.fromOffset(116, 70), COLORS.mana)
+	bars.xp = UiKit.thinBar(panel, Vector2.new(214, 10), UDim2.fromOffset(122, 100), COLORS.xp)
 	local spots: { [string]: Vector2 } =
-		{ Vida = Vector2.new(118, 6), Stamina = Vector2.new(119, 38), Mana = Vector2.new(119, 67) }
+		{ Vida = Vector2.new(116, 8), Stamina = Vector2.new(119, 38), Mana = Vector2.new(119, 66) }
 	for name, spot in spots do
-		local icon = UiKit.icon(panel, name, 34, UDim2.fromOffset(spot.X, spot.Y))
+		local icon = UiKit.icon(panel, name, 32, UDim2.fromOffset(spot.X - 14, spot.Y))
 		icon.ZIndex = 4
 	end
 
-	local medallion = Instance.new("ImageLabel")
+	-- nível: círculo dourado com o miolo rosa e a faixinha "NÍVEL" embaixo
+	local medallion = UiKit.circle(panel, 112, UDim2.fromOffset(-4, -2), COLORS.gold)
 	medallion.Name = "Level"
-	medallion.BackgroundTransparency = 1
-	medallion.Image = UiTheme.images.medallion
-	medallion.Size = UDim2.fromOffset(128, 131) -- 07_circulo_nivel (176 × 180)
-	medallion.Position = UDim2.fromOffset(-4, -6)
 	medallion.ZIndex = 5
-	medallion.Parent = panel
-	local level = makeText(medallion, "1", UDim2.fromScale(1, 0.38), UDim2.fromScale(0, 0.22), 50)
-	UiKit.title(level)
+	local inner = UiKit.circle(medallion, 78, UDim2.fromScale(0.5, 0.47), COLORS.accent)
+	inner.AnchorPoint = Vector2.new(0.5, 0.5)
+	inner.ZIndex = 6
+	local level = makeText(inner, "1", UDim2.fromScale(1, 0.9), UDim2.new(), 0)
+	level.TextSize = 40
 	level.TextXAlignment = Enum.TextXAlignment.Center
-	level.ZIndex = 6
+	level.TextColor3 = COLORS.light
+	level.ZIndex = 7
+	UiKit.title(level)
+	level.TextSize = 40
 	levelLabel = level
-	local caption = makeText(medallion, "Nível", UDim2.fromScale(1, 0.12), UDim2.fromScale(0, 0.57), 17)
-	caption.TextXAlignment = Enum.TextXAlignment.Center
-	caption.TextColor3 = COLORS.title
-	caption.ZIndex = 6
+	local ribbon, caption = UiKit.ribbon(medallion, "Nível", 20, 74, UDim2.new(0.5, 0, 1, -24), COLORS.danger)
+	ribbon.ZIndex = 7
+	caption.ZIndex = 8
 
-	UiKit.icon(panel, "Gold", 26, UDim2.fromOffset(122, 113))
-	local gold = makeText(panel, "0", UDim2.fromOffset(110, 26), UDim2.fromOffset(154, 113), 22)
+	UiKit.icon(panel, "Gold", 26, UDim2.fromOffset(122, 112))
+	local gold = makeText(panel, "0", UDim2.fromOffset(110, 26), UDim2.fromOffset(152, 112), 24)
 	gold.TextColor3 = COLORS.gold
 	goldLabel = gold
-	local icon = UiKit.icon(panel, "Vidas", 28, UDim2.fromOffset(264, 112))
+	local icon = UiKit.icon(panel, "Vidas", 28, UDim2.fromOffset(264, 111))
 	icon.Visible = false
 	livesIcon = icon
-	livesLabel = makeText(panel, "", UDim2.fromOffset(80, 26), UDim2.fromOffset(298, 113), 22)
+	livesLabel = makeText(panel, "", UDim2.fromOffset(80, 26), UDim2.fromOffset(296, 112), 24)
 
-	local place = UiKit.plate(panel, UDim2.fromOffset(300, 40), UDim2.fromOffset(4, 142))
-	place.Name = "Place"
-	local floor = makeText(place, "", UDim2.new(1, -32, 1, -6), UDim2.fromOffset(16, 3), 29)
-	floor.TextColor3 = COLORS.metal
-	UiKit.title(floor)
+	-- nome do lugar (na torre: torre, andar e objetivo) numa faixa rosa
+	local _, floor = UiKit.ribbon(panel, "", 34, 300, UDim2.fromOffset(154, 144), COLORS.accent)
 	TextFit.shrinkToFit(floor, 11) -- na torre o texto é longo (torre, andar e objetivo)
 	floorLabel = floor
 end
 
 local function buildActions(root: Frame)
+	if not UserInputService.TouchEnabled then
+		local first = ActionBar.position(1)
+		local last = ActionBar.position(ActionBar.potionSlot(#Shop.order))
+		local width = last.X.Offset - first.X.Offset + ActionBar.iconSize + 28
+		local back = UiKit.plate(
+			root,
+			UDim2.fromOffset(width, ActionBar.iconSize + 26),
+			UDim2.new(0.5, first.X.Offset - 14, 1, first.Y.Offset - 12)
+		)
+		back.Name = "ActionBarBack"
+		back.ZIndex = 0
+	end
 	dodgeIcon = UiKit.slot(root, ActionBar.iconSize, ActionBar.position(1), "Esquiva", "Q")
 	local classDef = Classes.byId[Classes.defaultClassId]
 	for index, abilityId in classDef.abilities do
@@ -355,9 +371,9 @@ local function update()
 		local ready = charge >= ultimate.cost
 		UiKit.setCooldown(ultimateIcon, 1 - charge / ultimate.cost, if ready then "" else `{charge}%`)
 		-- cheia: a moldura dourada pulsa devagar
-		local white = Color3.new(1, 1, 1)
+		local base = COLORS.blue
 		local pulse = 0.5 + 0.5 * math.sin(os.clock() * 3)
-		ultimateIcon.art.ImageColor3 = if ready then white:Lerp(COLORS.gold, 0.45 + 0.55 * pulse) else white
+		ultimateIcon.art.ImageColor3 = if ready then base:Lerp(COLORS.gold, 0.45 + 0.55 * pulse) else base
 	end
 	if resonanceLabel then
 		local tower = localPlayer:GetAttribute(Keys.RunAttr.TowerId)
@@ -466,6 +482,7 @@ local function showToast(title: string, detailText: string, color: Color3, heigh
 	detail.TextXAlignment = Enum.TextXAlignment.Center
 	detail.TextYAlignment = Enum.TextYAlignment.Top
 	detail.TextWrapped = true
+	detail.TextColor3 = COLORS.light
 
 	task.delay(1.8, function()
 		-- Começou a sumir: o espaço já fica livre para o próximo aviso.
@@ -475,7 +492,7 @@ local function showToast(title: string, detailText: string, color: Color3, heigh
 		end
 		local info = TweenInfo.new(0.6)
 		TweenService:Create(toast, info, { TextTransparency = 1 }):Play()
-		local outline = toast:FindFirstChild("Outline")
+		local outline = toast:FindFirstChildOfClass("UIStroke")
 		if outline then
 			TweenService:Create(outline, info, { Transparency = 1 }):Play()
 		end
@@ -524,28 +541,7 @@ local function onGearNotice(payload: unknown)
 	end
 end
 
--- Maiúsculas com os acentos do português (o string.upper do Luau só troca as letras sem acento: "POçO")
-local ACCENTS: { [string]: string } = {
-	["á"] = "Á",
-	["à"] = "À",
-	["â"] = "Â",
-	["ã"] = "Ã",
-	["é"] = "É",
-	["ê"] = "Ê",
-	["í"] = "Í",
-	["ó"] = "Ó",
-	["ô"] = "Ô",
-	["õ"] = "Õ",
-	["ú"] = "Ú",
-	["ç"] = "Ç",
-}
-local function upper(text: string): string
-	local result = string.upper(text)
-	for small, big in ACCENTS do
-		result = string.gsub(result, small, big)
-	end
-	return result
-end
+local upper = UiKit.upper
 
 -- Segredo da caverna (SecretService): a Vereda Oculta abriu, o Baú do Poceiro, ou já pegou. A Tábua é mostrada pelo
 -- TabletController (a janela de leitura).
@@ -559,7 +555,7 @@ local function onSecretNotice(payload: unknown)
 	elseif data.kind == "Chest" and typeof(data.gold) == "number" then
 		showToast("BAÚ DO POCEIRO", `+{data.gold} Gold`, COLORS.gold, 0.32)
 	elseif data.kind == "Taken" then
-		showToast("JÁ PEGOU", "O que estava aqui já é seu.", COLORS.text, 0.32)
+		showToast("JÁ PEGOU", "O que estava aqui já é seu.", COLORS.light, 0.32)
 	elseif data.kind == "Trophy" and typeof(data.trophy) == "string" then
 		local def = Trophies.byId[data.trophy]
 		if def then
@@ -588,6 +584,7 @@ local function onNarration(payload: unknown)
 			label.TextXAlignment = Enum.TextXAlignment.Center
 			label.TextWrapped = true
 			label.RichText = true
+			label.TextColor3 = COLORS.light
 			local hex = npc.color:ToHex()
 			label.Text = `<font color="#{hex}">{npc.displayName}:</font> “{line}”`
 			label.TextStrokeTransparency = 0.2
@@ -694,7 +691,7 @@ local function onFloorChanged()
 				isCavern
 			then `{place}Derrote {math.round(Caverns.gateKillShare * 100)}% dos mobs do andar para abrir a passagem da Gruta do Portal`
 			else "Ative as placas na sala azul para abrir a saída"
-		showToast(`ANDAR {floorNumber}`, hint, if isBossFloor then COLORS.danger else COLORS.text, 0.32)
+		showToast(`ANDAR {floorNumber}`, hint, if isBossFloor then COLORS.danger else COLORS.light, 0.32)
 		if isBossFloor then
 			warnIfChestFull()
 		end

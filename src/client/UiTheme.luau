@@ -1,17 +1,12 @@
 --!strict
--- Tema da interface (docs/# Ascending Labyrinths RPG — HUD.md; desde 30/11 "Modern Dark Fantasy": metal negro e ouro vivo): cores, letra e imagens num
--- lugar só. As imagens são renderizadas no Blender (scripts/blender/hud.py; enchimentos e fundo em scripts/hud-*.py),
--- sobem como Decal e aqui entra o id da IMAGEM (InsertService:LoadAsset(decal) -> Decal.Texture). Duas letras (designer,
--- 30/11): a gótica dos nomes dos lugares (Shared/PlaceLabel) com acabamento de metal nos títulos, itens, missões, chefes e
--- NPCs (UiKit.title), e a FONT daqui no resto (descrições, objetivos, números).
+-- Tema da interface: cores, letras e imagens num lugar só. Direção "Cartoon Fantasy RPG" (ART BIBLE de 07/12, em
+-- lobby1-claude-code/art-direction; escolha do designer: pergaminho com rosa, azul e menta pastel). As peças são
+-- desenhadas por código em scripts/hud-cartoon.py (-> lobby1-claude-code/hud/kit-cartoon) e sobem como Decal; aqui entra
+-- o id da IMAGEM (InsertService:LoadAsset(decal) -> Decal.Texture). As coloridas vêm em tons de cinza e são TINGIDAS
+-- pelo ImageColor3 (o Roblox multiplica: o contorno continua escuro com qualquer cor).
+-- Duas letras nativas do Roblox: Luckiest Guy nos títulos (UiKit.title, sempre em maiúsculas) e Fredoka One no resto.
 
-local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local PlaceLabel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PlaceLabel"))
-
-local FONT = Enum.Font.Garamond
-
-local family = Font.fromEnum(FONT).Family
+local FONT = Enum.Font.FredokaOne
 
 -- Ícones do atlas (1024 × 1024, células de 128), na ordem de lobby1-claude-code/hud/Icones.json
 local ICON_NAMES: { string } = {
@@ -52,40 +47,29 @@ for index, name in ICON_NAMES do
 	ICONS[name] = Vector2.new((index - 1) % 8 * 128, math.floor((index - 1) / 8) * 128)
 end
 
+local INK = Color3.fromRGB(74, 60, 58) -- tinta sobre o pergaminho
+
 return table.freeze({
 	fontEnum = FONT,
-	font = Font.new(family, Enum.FontWeight.Bold),
-	fontTitle = PlaceLabel.TITLE_FACE,
+	font = Font.fromEnum(FONT),
+	fontTitle = Font.fromEnum(Enum.Font.LuckiestGuy),
+	-- A Fredoka One é mais larga que a Garamond de antes: os tamanhos das telas, medidos com a Garamond, encolhem
+	-- por este fator no UiKit.text (as telas montadas à mão, medidas com a Gotham, usam `legacyTextScale`).
+	textScale = 0.86,
+	legacyTextScale = 0.94,
 	iconCell = 128,
 	icons = table.freeze(ICONS),
-	-- Kit "Dark Metal Minimalist" (escolha do designer, 05/12): recortado da folha em lobby1-claude-code/ideias de
-	-- Interface por scripts/hud-dark-metal.py (-> lobby1-claude-code/hud/kit-dark-metal). Os ícones vêm do kit-icones-hud
-	-- (atlas do scripts/hud-kit.py); a célula da mochila, o brilho e o reflexo das barras são do kit dourado anterior; o
-	-- pedestal e a plaquinha da tecla, do scripts/blender/hud.py.
 	images = table.freeze({
-		icons = "rbxassetid://140580104853257",
-		window = "rbxassetid://134057839616150", -- 01_moldura_painel (vazada, sem os losangos do meio)
-		windowTop = "rbxassetid://123774538000991", -- 01b..01e: os losangos do meio de cada lado
-		windowBottom = "rbxassetid://135079231138622",
-		windowLeft = "rbxassetid://104862255598022",
-		windowRight = "rbxassetid://85300995855794",
-		titleTab = "rbxassetid://80110541550806", -- 02_aba_titulo
-		slot = "rbxassetid://101119410450525", -- 03_compartimento (equipamento, detalhes e barra de ações)
-		slotSmall = "rbxassetid://101119410450525",
-		button = "rbxassetid://123732993016951", -- 04_botao (também é a moldura das barras)
-		buttonActive = "rbxassetid://106865669101417", -- 05_botao_aceso (pontas brilhando)
-		bar = "rbxassetid://123732993016951",
-		medallion = "rbxassetid://74510951610655", -- 07_circulo_nivel
-		circle = "rbxassetid://84141706457373", -- 08_circulo_avatar (anel atrás do avatar)
-		close = "rbxassetid://93386183162138", -- 10_fechar
-		divider = "rbxassetid://90720820032900", -- 11_divisor
-		dividerGem = "rbxassetid://70572036556309", -- 11b_divisor_gema
-		background = "rbxassetid://79364547157459", -- 12_fundo_pedra (o miolo da moldura da folha)
-		gridCell = "rbxassetid://139717773340087", -- 13_celula_mochila (ferro escuro; kit-hud-dourado)
-		glow = "rbxassetid://80518924452066", -- 20_brilho_radial (branco: tinge)
-		barShine = "rbxassetid://75292462733787", -- 22_reflexo_barra (branco)
-		key = "rbxassetid://119321117697589",
-		pedestal = "rbxassetid://102511607109119",
+		icons = "rbxassetid://140580104853257", -- atlas do kit-icones-hud (a etapa 3 troca pelos ícones novos)
+		glow = "rbxassetid://80518924452066", -- brilho radial branco (tinge)
+		paper = "rbxassetid://132864355040957", -- 01_papel: janelas e quadros (marfim, sem tingir)
+		recess = "rbxassetid://82415701370521", -- 02_afundado: área afundada no pergaminho
+		block = "rbxassetid://131614699232988", -- 03_bloco: botões, compartimentos, fichas, abas (tingir)
+		blockFlat = "rbxassetid://128652437856702", -- 04_bloco_liso: cartões (tingir)
+		ribbon = "rbxassetid://133055532295447", -- 05_faixa: faixa de título com pontas dobradas (tingir)
+		circle = "rbxassetid://74580858501617", -- 06_circulo: nível, fechar, avisos, anel do avatar (tingir)
+		barTrack = "rbxassetid://82806885840348", -- 07_barra_fundo
+		barFill = "rbxassetid://83122531556175", -- 08_barra_cheia (tingir)
 	}),
 	-- Ícone de cada tipo de peça (painel Personagem e Forja)
 	slotIcons = table.freeze({
@@ -97,47 +81,58 @@ return table.freeze({
 		Bracelet = "Pulseira",
 		Necklace = "Colar",
 	}),
-	-- Medidas das peças do kit, em px da imagem (scripts/hud-dark-metal.py imprime os tamanhos)
+	-- Medidas das peças em px da imagem (scripts/hud-cartoon.py imprime e grava em kit-cartoon/medidas.json).
+	-- Desenhadas no dobro: SliceScale 0,5 = o tamanho da prévia aprovada.
 	kit = table.freeze({
-		window = {
-			size = Vector2.new(546, 554),
-			center = Rect.new(112, 112, 434, 442),
-			inset = Rect.new(60, 60, 60, 60),
-		},
-		titleTab = { size = Vector2.new(520, 78), center = Rect.new(64, 30, 456, 48), textLeft = 62 },
-		button = { size = Vector2.new(377, 76), center = Rect.new(56, 36, 321, 40), capWidth = 56 },
-		buttonActive = { size = Vector2.new(377, 75), center = Rect.new(56, 36, 321, 39) },
-		bar = { size = Vector2.new(377, 76), center = Rect.new(56, 36, 321, 40), inset = Rect.new(52, 19, 52, 20) },
-		divider = { size = Vector2.new(530, 76), center = Rect.new(64, 36, 466, 40) },
-		dividerGem = Vector2.new(70, 76),
-		ornamentTop = Vector2.new(120, 80), -- topo e base
-		ornamentSide = Vector2.new(80, 110), -- esquerda e direita
-		medallion = Vector2.new(176, 180),
+		paper = { size = Vector2.new(192, 192), center = Rect.new(60, 60, 132, 116), outline = 10 },
+		recess = { size = Vector2.new(192, 192), center = Rect.new(56, 56, 136, 132) },
+		block = { size = Vector2.new(160, 160), center = Rect.new(52, 52, 108, 100) },
+		ribbon = { size = Vector2.new(528, 138), center = Rect.new(200, 40, 328, 92), band = 112, tail = 84 },
+		barTrack = { size = Vector2.new(256, 64), center = Rect.new(34, 30, 222, 34), outline = 8 },
+		barFill = { size = Vector2.new(256, 48), center = Rect.new(26, 22, 230, 26) },
 	}),
 	colors = table.freeze({
-		panel = Color3.fromRGB(24, 23, 25), -- preto metálico
-		lead = Color3.fromRGB(52, 50, 54), -- cinza-chumbo (linhas e divisórias)
-		bronze = Color3.fromRGB(128, 122, 124), -- aço (linhas e divisórias)
-		title = Color3.fromRGB(216, 204, 188), -- rótulos (aço claro, puxando para o cobre do kit)
-		text = Color3.fromRGB(236, 230, 220),
-		dim = Color3.fromRGB(160, 152, 142),
-		outline = Color3.fromRGB(10, 8, 8),
-		gold = Color3.fromRGB(255, 196, 64),
-		metal = Color3.fromRGB(230, 200, 156), -- títulos em champanhe (o cobre dos brilhos do kit Dark Metal)
-		hover = Color3.fromRGB(255, 226, 180),
-		barBack = Color3.fromRGB(34, 31, 33),
-		health = Color3.fromRGB(176, 34, 34),
-		stamina = Color3.fromRGB(206, 152, 44),
-		mana = Color3.fromRGB(48, 92, 190),
-		xp = Color3.fromRGB(224, 158, 46), -- EXP em ouro (referência de 30/11)
+		-- texto
+		ink = INK,
+		text = INK, -- texto comum (sobre o pergaminho)
+		dim = Color3.fromRGB(150, 126, 104), -- texto secundário
+		title = INK, -- rótulos
+		light = Color3.fromRGB(255, 255, 255), -- texto sobre peça colorida ou sobre o mundo (com contorno)
+		metal = Color3.fromRGB(255, 255, 255), -- títulos (branco com contorno grosso)
+		outline = Color3.fromRGB(46, 38, 44), -- contorno de tudo
+		gold = Color3.fromRGB(245, 196, 81),
+		hover = Color3.fromRGB(255, 255, 255),
+		-- peças (tons para tingir as imagens; um pouco mais claros que a cor final, porque o corpo da arte é ~92%)
+		paper = Color3.fromRGB(255, 250, 238),
+		panel = Color3.fromRGB(255, 250, 238), -- fundo liso onde não há arte (bússola)
+		accent = Color3.fromRGB(255, 168, 200), -- rosa pastel: faixas de título
+		blue = Color3.fromRGB(190, 226, 252), -- azul pastel: fichas, abas, compartimentos da barra de ações
+		card = Color3.fromRGB(232, 245, 255), -- azul bem claro: cartões
+		ring = Color3.fromRGB(140, 204, 250), -- azul do anel do avatar e do minimapa
+		mint = Color3.fromRGB(146, 232, 196), -- verde-menta: o que está selecionado (menu, aba)
+		slotEmpty = Color3.fromRGB(226, 208, 172), -- compartimento vazio
+		silhouette = Color3.fromRGB(176, 152, 114), -- ícone apagado do compartimento vazio
+		tan = Color3.fromRGB(240, 226, 196), -- fichas neutras (Gold, contador da mochila, poções)
+		lead = Color3.fromRGB(214, 196, 160), -- linhas e divisórias
+		bronze = Color3.fromRGB(196, 172, 132), -- barras de rolagem
+		-- fundo dos botões das telas montadas à mão: o UiKit.skinButton clareia o tom (sai menta e azul pastel)
+		tabActive = Color3.fromHSV(0.43, 0.67, 0.8),
+		tabIdle = Color3.fromHSV(0.57, 0.45, 0.8),
+		-- barras
+		barBack = Color3.fromRGB(85, 72, 76),
+		health = Color3.fromRGB(255, 104, 124),
+		stamina = Color3.fromRGB(255, 208, 92),
+		mana = Color3.fromRGB(76, 182, 255),
+		xp = Color3.fromRGB(196, 168, 255),
+		-- estados
 		enhance = Color3.fromRGB(255, 176, 92), -- "+5" da peça fortalecida
-		bonus = Color3.fromRGB(140, 214, 130), -- pontos do equipamento
-		magic = Color3.fromRGB(150, 140, 170), -- brilho frio atrás do avatar
-		danger = Color3.fromRGB(232, 84, 76),
-		buff = Color3.fromRGB(160, 196, 240),
+		bonus = Color3.fromRGB(84, 200, 120), -- pontos do equipamento
+		magic = Color3.fromRGB(255, 255, 255), -- brilho atrás do avatar
+		danger = Color3.fromRGB(233, 92, 112),
+		buff = Color3.fromRGB(160, 214, 255),
 		resonance = Color3.fromRGB(200, 160, 255),
-		resonanceNone = Color3.fromRGB(170, 164, 176),
-		unavailable = Color3.fromRGB(120, 84, 84), -- ícone sem recurso para usar
-		empty = Color3.fromRGB(96, 92, 92), -- ícone sem nenhuma unidade
+		resonanceNone = Color3.fromRGB(220, 214, 226),
+		unavailable = Color3.fromRGB(150, 120, 120), -- ícone sem recurso para usar
+		empty = Color3.fromRGB(150, 140, 130), -- ícone sem nenhuma unidade
 	}),
 })
