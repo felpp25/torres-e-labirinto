@@ -824,7 +824,12 @@ temas").
   (barras, menu, missões, habilidades, poções, peças, gema, Removedor e atributos) modelados em 3D e renderizados em
   **low poly com sombra em 2 tons (cel shading facetado) e contorno escuro**, escolhido entre 3 acabamentos (suave,
   facetado sem contorno, facetado com contorno). A gema é branca facetada e o jogo tinge na cor do atributo. O
-  compartimento vazio mostra uma **silhueta** da peça (tingir o ícone colorido virava borrão).
+  compartimento vazio mostra uma **silhueta** da peça (tingir o ícone colorido virava borrão). *Etapa 4 (07/12,
+  aprovada):* o resto da interface no mesmo kit, sem mudar layout nem lógica: janelas da Tábua dos Poceiros,
+  do Quadro de Avisos (bilhetes em cartões de cores pastel) e da Parede dos Nomes em pergaminho com faixa rosa; tela de
+  troca de andar e aviso do espectador; e o **texto no mundo** (nomes dos lugares, placas dos portais e balcões, nomes
+  dos NPCs, o "!" da missão, números de dano, "+1 VIDA", placas do puzzle) em Luckiest Guy / Fredoka One com contorno
+  grosso, no lugar da letra gótica (que a ART BIBLE não permite). Os nomes riscados na Parede dos Nomes usam a Fredoka.
 - **Interface anterior (layout provisório, inspirado na mochila do DDTank):** janela "Personagem" na tecla C com o
   personagem em 3D ao meio, o corpo à esquerda (Capacete, Armadura, Calças, Botas), arma e acessórios à direita
   (Arma, Pulseira, Colar), os atributos embaixo e a **mochila** (baú da conta) em grade ao lado. Clicar numa peça

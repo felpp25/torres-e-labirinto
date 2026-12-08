@@ -1,7 +1,7 @@
 --!strict
 -- Os rótulos dos lugares do Lobby 1 que vivem no place (BillboardGui "Rotulo" do blockout: Mercado das Raízes, Avenida
--- das Colunas, Lago Espelhado...): aplica o estilo de Shared/PlaceLabel (menores, só de perto, fonte gótica). No
--- cliente porque o place guarda o rótulo cru (visível a 2.000 studs) e o estilo fica num lugar só, em src/.
+-- das Colunas, Lago Espelhado...): aplica o estilo de Shared/PlaceLabel (menores, só de perto, letra de título com
+-- contorno). No cliente porque o place guarda o rótulo cru (visível a 2.000 studs) e o estilo fica num lugar só, em src/.
 -- Streaming: o rótulo chega com a peça dele (DescendantAdded).
 
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")

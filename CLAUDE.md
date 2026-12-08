@@ -300,7 +300,9 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
   O joystick não aparece no simulador (o Studio também liga teclado e mouse). Medir desempenho: `SceneAnalysisService:
   GetTriangleCompositionAsync()` no datamodel `Client`, câmera presa nas 4 direções (sem contar `Shadows`).
 - `screen_capture`: uma por vez (duas em paralelo: uma deu timeout e a outra veio em branco). BillboardGui não aparece
-  na captura do modo Edit. O `execute_luau` não lê `Lighting.Technology` (falta de capability). Captura toda branca
+  na captura do modo Edit; no Play, a com `AlwaysOnTop = true` também não (números de dano, o "!" dos NPCs: medido
+  07/12). Para fotografar, desligue o `AlwaysOnTop` no cliente pelo `execute_luau` (os números nascem no `PlayerGui`:
+  `ChildAdded` guardado em `_G`) e desfaça depois. O `execute_luau` não lê `Lighting.Technology` (falta de capability). Captura toda branca
   (até o céu) com o eixo de orientação mexendo = o Studio parou de desenhar o 3D (aconteceu depois de reescrever o
   Terrain inteiro); um Play + Stop fez voltar. Depois do `WriteVoxels` do Túnel dos Ecos, nem dois Play + Stop
   resolveram (nem no Play): só reabrindo o Studio. Em 30/11 voltou depois de ligar e desligar o simulador de aparelho
@@ -506,6 +508,12 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
   jogo tinge (Gema) é branco; o compartimento vazio usa a silhueta `"<Peça>Vazio"` (branca, no fim do atlas): tingir o
   ícone colorido vira borrão. A posição no atlas é a ordem: `NAMES` e depois `SILHOUETTES` do script, e o `ICON_NAMES`
   do UiTheme repete essa mesma ordem (ícone novo no fim de `NAMES` empurra as silhuetas: mude os dois juntos).
+  **Texto no mundo** (nomes de lugar e de NPC, placas, "!", números de dano, "+1 VIDA"): `shared/PlaceLabel` (o servidor
+  também cria letreiros), Luckiest Guy (`FONT`) ou Fredoka One (`BODY_FONT`) com `PlaceLabel.outline(label, px)` (UIStroke
+  grosso; devolve o stroke para animar a transparência junto). Janelas de leitura sem canvas (Tábua, Quadro de Avisos,
+  Parede dos Nomes): `UiKit.skinPanel` + `UiKit.panelRibbon` (faixa rosa meio para fora; troca a anterior) +
+  `UiKit.popIn` (o tween antigo de `BackgroundTransparency` faria o fundo voltar) e `UiKit.noteCard` (cartão que cresce
+  com o conteúdo, a margem fica num quadro de dentro).
   Janela Personagem (etapa 3): `UiKit.itemSlot`/`setItemBorder`/`flashItem` (compartimento com borda da raridade, +N,
   gema e quantidade), `UiKit.button` + `styleButton` (normal, primary, danger, gold, disabled), `UiKit.thousands`. Borda
   do compartimento e brilho: `scripts/hud-efeitos.py`. O círculo e o pedestal do avatar saem do `hud.py`. Dentro do

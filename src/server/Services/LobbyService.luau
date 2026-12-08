@@ -60,8 +60,8 @@ local function makePart(name: string, size: Vector3, cframe: CFrame, color: Colo
 	return part
 end
 
--- Placa com o nome (portais, balcões): o estilo dos nomes de lugar (Shared/PlaceLabel: menor, só de perto, fonte
--- gótica), mantendo a cor de cada placa.
+-- Placa com o nome (portais, balcões): o estilo dos nomes de lugar (Shared/PlaceLabel: menor, só de perto, letra de
+-- título com contorno), mantendo a cor de cada placa.
 local function makeSign(part: BasePart, text: string, color: Color3, height: number)
 	local gui = Instance.new("BillboardGui")
 	gui.StudsOffset = Vector3.new(0, height, 0)

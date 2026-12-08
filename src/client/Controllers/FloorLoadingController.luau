@@ -2,6 +2,7 @@
 -- Tela de passagem entre andares: enquanto o servidor monta o andar novo aos poucos (Keys.RunAttr.FloorLoading), o
 -- jogador fica parado e a tela escurece com a fala da Dobra. Some quando o andar está pronto (o HUD mostra
 -- "ANDAR N" logo depois). Só visual: quem segura o personagem é o servidor.
+-- A fala usa a letra do kit (Fredoka One) com o contorno grosso (Shared/PlaceLabel), em lavanda.
 
 local Players: Players = game:GetService("Players")
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +10,9 @@ local TweenService: TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Keys = require(Shared:WaitForChild("Keys"))
+local PlaceLabel = require(Shared:WaitForChild("PlaceLabel"))
+
+local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
 
 local localPlayer = Players.LocalPlayer
 
@@ -23,6 +27,7 @@ local FloorLoadingController = {}
 
 local cover: Frame? = nil
 local caption: TextLabel? = nil
+local captionStroke: UIStroke? = nil
 local shown = false
 
 local function build()
@@ -49,18 +54,20 @@ local function build()
 	text.Position = UDim2.fromScale(0.5, 0.5)
 	text.Size = UDim2.fromOffset(600, 40)
 	text.BackgroundTransparency = 1
-	text.TextColor3 = Color3.fromRGB(193, 138, 255)
+	text.TextColor3 = PlaceLabel.COLOR
 	text.TextTransparency = 1
-	text.TextSize = 22
-	text.Font = Enum.Font.GothamBold
+	text.TextSize = 26
+	text.FontFace = UiTheme.font
 	text.Text = ""
 	text.Parent = frame
-	caption = text
+	local stroke = PlaceLabel.outline(text, 2.5)
+	stroke.Transparency = 1
+	caption, captionStroke = text, stroke
 end
 
 local function refresh()
-	local frame, text = cover, caption
-	if not frame or not text then
+	local frame, text, stroke = cover, caption, captionStroke
+	if not frame or not text or not stroke then
 		return
 	end
 	local loading = localPlayer:GetAttribute(Keys.RunAttr.FloorLoading) == true
@@ -73,8 +80,10 @@ local function refresh()
 		frame.Visible = true
 		TweenService:Create(frame, FADE, { BackgroundTransparency = 0 }):Play()
 		TweenService:Create(text, FADE, { TextTransparency = 0 }):Play()
+		TweenService:Create(stroke, FADE, { Transparency = 0 }):Play()
 	else
 		TweenService:Create(frame, FADE, { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(stroke, FADE, { Transparency = 1 }):Play()
 		local fadeText = TweenService:Create(text, FADE, { TextTransparency = 1 })
 		fadeText.Completed:Once(function()
 			if not shown then

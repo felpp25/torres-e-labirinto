@@ -2,6 +2,7 @@
 -- Modo espectador (GDD > Morte e checkpoint): enquanto o jogador está morto, a câmera segue um aliado vivo.
 -- Trocar de aliado: tecla F / R1 no controle / botão "Próximo" no celular.
 -- É só câmera: nada aqui afeta o jogo. Quando o personagem renasce, a câmera volta para ele.
+-- O aviso ("Espectando: ...") é um quadro de pergaminho do kit (UiKit) no topo, abaixo da barra do chefe.
 
 local ContextActionService: ContextActionService = game:GetService("ContextActionService")
 local Players: Players = game:GetService("Players")
@@ -9,11 +10,14 @@ local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage"
 
 local Keys = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Keys"))
 
+local UiKit = require(script.Parent.Parent:WaitForChild("UiKit"))
+
 local localPlayer = Players.LocalPlayer
 
 local ACTION_NAME = "SpectateNext"
 local CHECK_INTERVAL = 0.5 -- s entre verificações (o aliado espectado pode morrer ou sair)
 local TOUCH_POSITION = UDim2.new(1, -320, 1, -120) -- à esquerda dos botões de combate
+local LABEL_TOP = 104 -- px da tela virtual: logo abaixo da barra do chefe (HudController, 4 a 96)
 
 local SpectateController = {}
 
@@ -41,21 +45,23 @@ local function setLabel(text: string?)
 		local gui = Instance.new("ScreenGui")
 		gui.Name = "SpectateGui"
 		gui.ResetOnSpawn = false
-		local newLabel = Instance.new("TextLabel")
-		newLabel.AnchorPoint = Vector2.new(0.5, 0)
-		newLabel.Position = UDim2.new(0.5, 0, 0, 60)
-		newLabel.Size = UDim2.fromOffset(420, 36)
-		newLabel.BackgroundTransparency = 0.4
-		newLabel.BackgroundColor3 = Color3.new(0, 0, 0)
-		newLabel.TextColor3 = Color3.new(1, 1, 1)
-		newLabel.TextScaled = true
-		newLabel.Font = Enum.Font.GothamBold
-		newLabel.Parent = gui
+		gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		gui.Parent = localPlayer:WaitForChild("PlayerGui")
+		local plate = UiKit.plate(UiKit.canvas(gui), UDim2.fromOffset(440, 52), UDim2.new(0.5, 0, 0, LABEL_TOP))
+		plate.Name = "Plate"
+		plate.AnchorPoint = Vector2.new(0.5, 0)
+		local newLabel = UiKit.text(plate, "", UDim2.new(1, -36, 1, -14), UDim2.fromOffset(18, 5), 26)
+		newLabel.TextXAlignment = Enum.TextXAlignment.Center
+		local limit = Instance.new("UITextSizeConstraint")
+		limit.MaxTextSize = newLabel.TextSize
+		limit.MinTextSize = 10
+		limit.Parent = newLabel
+		newLabel.TextScaled = true -- nome comprido encolhe em vez de vazar
 		label = newLabel
 	end
 	local current = label :: TextLabel
-	current.Visible = text ~= nil
+	local plate = current.Parent :: GuiObject
+	plate.Visible = text ~= nil
 	current.Text = text or ""
 end
 

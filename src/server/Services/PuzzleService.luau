@@ -10,6 +10,7 @@ local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage"
 
 local Shared = ReplicatedStorage.Shared
 local Keys = require(Shared.Keys)
+local PlaceLabel = require(Shared.PlaceLabel)
 local Dungeon = require(Shared.Balance.Dungeon)
 
 local RunRegistry = require(script.Parent.Parent.Runs.RunRegistry)
@@ -71,9 +72,9 @@ local function makeLabel(part: Part, text: string): TextLabel
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0
 	label.TextScaled = true
-	label.Font = Enum.Font.GothamBold
+	label.Font = PlaceLabel.FONT
+	PlaceLabel.outline(label, 2.5)
 	label.Text = text
 	label.Parent = gui
 	return label

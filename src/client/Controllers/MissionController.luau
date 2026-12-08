@@ -17,6 +17,7 @@ local TweenService: TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Keys = require(Shared:WaitForChild("Keys"))
+local PlaceLabel = require(Shared:WaitForChild("PlaceLabel"))
 local Missions = require(Shared:WaitForChild("Balance"):WaitForChild("Missions"))
 local Npcs = require(Shared:WaitForChild("Story"):WaitForChild("Npcs"))
 
@@ -293,9 +294,9 @@ local function addMarker(model: Instance)
 	label.BackgroundTransparency = 1
 	label.Text = "!"
 	label.TextColor3 = COLORS.gold
-	label.TextStrokeTransparency = 0
 	label.TextScaled = true
-	label.Font = Enum.Font.GothamBlack
+	label.Font = PlaceLabel.FONT
+	PlaceLabel.outline(label, 3)
 	label.Parent = gui
 	markers[npcId] = gui
 end

@@ -421,13 +421,18 @@ function UiKit.window(canvas: Frame, name: string, size: Vector2, title: string,
 	return { frame = frame, body = body, title = heading, close = close }
 end
 
+-- Mostra um painel centralizado (AnchorPoint 0,5) subindo um pouco até o lugar
+function UiKit.popIn(frame: GuiObject)
+	frame.Visible = true
+	frame.Position = UDim2.new(0.5, 0, 0.5, 14)
+	TweenService:Create(frame, OPEN, { Position = UDim2.fromScale(0.5, 0.5) }):Play()
+end
+
 -- Abre ou fecha uma janela com um leve crescer
 function UiKit.showWindow(window: Window, open: boolean)
 	local frame = window.frame
 	if open and not frame.Visible then
-		frame.Visible = true
-		frame.Position = UDim2.new(0.5, 0, 0.5, 14)
-		TweenService:Create(frame, OPEN, { Position = UDim2.fromScale(0.5, 0.5) }):Play()
+		UiKit.popIn(frame)
 	elseif not open then
 		frame.Visible = false
 	end
@@ -836,6 +841,40 @@ function UiKit.skinPanel(frame: GuiObject, scale: number?)
 	holder.ZIndex = 0
 	holder.Parent = frame
 	slice(holder, IMAGES.paper, KIT.paper.center, scale or 0.5).ZIndex = 0
+end
+
+-- Faixa rosa de título de um painel com skinPanel: no meio do topo, meio para fora do pergaminho (como na janela
+-- grande). Troca a faixa anterior: o título pode mudar a cada abertura (Tábua N, nome da inscrição).
+function UiKit.panelRibbon(frame: GuiObject, text: string, band: number): TextLabel
+	local old = frame:FindFirstChild("Ribbon")
+	if old then
+		old:Destroy()
+	end
+	local position = UDim2.new(0.5, 0, 0, -PANEL_PAD - band * 0.45)
+	local ribbon, heading = UiKit.ribbon(frame, text, band, band * 5, position, COLORS.accent)
+	ribbon.ZIndex = 3
+	heading.ZIndex = 4
+	return heading
+end
+
+-- Cartão colorido que cresce com o conteúdo (bilhetes do Quadro de Avisos). O conteúdo vai em `content`, que tem a
+-- margem: com o UIPadding no cartão, a arte também encolheria.
+function UiKit.noteCard(parent: Instance, color: Color3, padding: number): (Frame, Frame)
+	local card = UiKit.card(parent, UDim2.fromScale(1, 0), UDim2.new(), color)
+	card.AutomaticSize = Enum.AutomaticSize.Y
+	local content = Instance.new("Frame")
+	content.Name = "Content"
+	content.BackgroundTransparency = 1
+	content.Size = UDim2.fromScale(1, 0)
+	content.AutomaticSize = Enum.AutomaticSize.Y
+	content.Parent = card
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, padding)
+	pad.PaddingBottom = UDim.new(0, padding + 2) -- o beiço de baixo do bloco
+	pad.PaddingLeft = UDim.new(0, padding + 4)
+	pad.PaddingRight = UDim.new(0, padding + 4)
+	pad.Parent = content
+	return card, content
 end
 
 -- Quadro por dentro do frame (linhas de lista, seções): cartão azul bem claro. (`_scale` vinha do kit antigo.)

@@ -80,19 +80,19 @@ local function nameTag(head: BasePart, def: Npcs.NpcDef)
 	name.BackgroundTransparency = 1
 	name.Text = def.displayName
 	name.TextColor3 = def.color
-	name.TextStrokeTransparency = 0.2
 	name.TextScaled = true
 	name.FontFace = PlaceLabel.TITLE_FACE
+	PlaceLabel.outline(name, 2.5)
 	name.Parent = gui
 	local title = Instance.new("TextLabel")
 	title.Size = UDim2.fromScale(1, 0.32)
 	title.Position = UDim2.fromScale(0, 0.68)
 	title.BackgroundTransparency = 1
 	title.Text = def.title
-	title.TextColor3 = Color3.fromRGB(220, 220, 230)
-	title.TextStrokeTransparency = 0.3
+	title.TextColor3 = Color3.fromRGB(240, 236, 228)
 	title.TextScaled = true
-	title.Font = Enum.Font.GothamMedium
+	title.Font = PlaceLabel.BODY_FONT
+	PlaceLabel.outline(title, 1.5)
 	title.Parent = gui
 end
 

@@ -4,12 +4,12 @@
 -- - escreve os nomes NA PEDRA (SurfaceGui na peça com a tag Keys.Tags.Inscription; com o streaming ela chega depois);
 -- - abre a janela de leitura quando o PRÓPRIO jogador aciona o prompt "Ler" (o RoleplayService marca o prompt com
 --   Keys.InscriptionAttr). Fecha com o botão, Enter, o botão B ou ao se afastar. Proporcional à tela (celular).
+--   Visual do kit da interface (UiKit): pergaminho, faixa rosa com o título e o botão azul.
 
 local CollectionService: CollectionService = game:GetService("CollectionService")
 local Players: Players = game:GetService("Players")
 local ProximityPromptService: ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService: TweenService = game:GetService("TweenService")
 local UserInputService: UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -17,18 +17,17 @@ local Keys = require(Shared:WaitForChild("Keys"))
 local PlaceLabel = require(Shared:WaitForChild("PlaceLabel"))
 local Inscriptions = require(Shared:WaitForChild("Story"):WaitForChild("Inscriptions"))
 
+local UiKit = require(script.Parent.Parent:WaitForChild("UiKit"))
+local UiTheme = require(script.Parent.Parent:WaitForChild("UiTheme"))
+
 local localPlayer = Players.LocalPlayer
 
 local WIDTH, HEIGHT = 560, 360
 local CLOSE_DISTANCE = 16 -- studs da pedra: longe disso a janela fecha
 local CARVED = Color3.fromRGB(38, 32, 48) -- o risco na pedra (escuro; a luz do lugar dá o resto)
-local COLORS = {
-	stone = Color3.fromRGB(46, 42, 61), -- #2E2A3D
-	edge = Color3.fromRGB(192, 140, 255), -- #C08CFF
-	text = Color3.fromRGB(226, 220, 236),
-	faded = Color3.fromRGB(168, 160, 186),
-	button = Color3.fromRGB(70, 62, 92),
-}
+local RIBBON_BAND = 36
+local CARVED_SIZE = 15 -- a Fredoka é mais larga que a gótica de antes: com 19 os nomes quebravam em duas linhas
+local COLORS = UiTheme.colors
 
 local InscriptionController = {}
 
@@ -46,6 +45,13 @@ local function label(parent: Instance, text: string, size: number, color: Color3
 	l.Font = font
 	l.TextWrapped = true
 	l.Parent = parent
+	return l
+end
+
+-- Texto da janela de leitura: a letra do kit, com o contorno automático (texto claro ou colorido)
+local function windowLabel(parent: Instance, text: string, size: number, color: Color3): TextLabel
+	local l = label(parent, text, size, color, UiTheme.fontEnum)
+	UiKit.skinText(l, size)
 	return l
 end
 
@@ -93,14 +99,14 @@ local function carve(part: Instance)
 		layout.Padding = UDim.new(0, 4)
 		layout.Parent = col
 		for i = column * half + 1, math.min(#names, (column + 1) * half) do
-			local l = label(col, names[i], 19, CARVED, PlaceLabel.FONT)
+			local l = label(col, names[i], CARVED_SIZE, CARVED, PlaceLabel.BODY_FONT)
 			l.TextXAlignment = Enum.TextXAlignment.Center
 			l.LayoutOrder = i
 			-- os mais antigos já quase sumiram; o último (o mais fundo na tabela) está nítido
 			l.TextTransparency = 0.45 * (1 - i / #names)
 		end
 	end
-	local closing = label(box, inscription.closing, 19, CARVED, PlaceLabel.FONT)
+	local closing = label(box, inscription.closing, CARVED_SIZE, CARVED, PlaceLabel.BODY_FONT)
 	closing.AnchorPoint = Vector2.new(0, 1)
 	closing.Position = UDim2.fromScale(0, 1)
 	closing.TextXAlignment = Enum.TextXAlignment.Center
@@ -130,19 +136,12 @@ local function build()
 	frame.Name = "Panel"
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.5)
-	frame.Size = UDim2.fromScale(0.85, 0.84)
-	frame.BackgroundColor3 = COLORS.stone
-	frame.BackgroundTransparency = 0.05
+	-- 0,8 da altura (era 0,84): a faixa do título sai um pouco para cima do pergaminho e não pode passar da tela
+	frame.Size = UDim2.fromScale(0.85, 0.8)
 	frame.Visible = false
+	frame.Active = true -- não deixa o clique passar para o jogo
 	frame.Parent = screen
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 6)
-	corner.Parent = frame
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = COLORS.edge
-	stroke.Thickness = 2
-	stroke.Transparency = 0.4
-	stroke.Parent = frame
+	UiKit.skinPanel(frame)
 	local sizeLimit = Instance.new("UISizeConstraint")
 	sizeLimit.MaxSize = Vector2.new(WIDTH, HEIGHT)
 	sizeLimit.Parent = frame
@@ -150,27 +149,17 @@ local function build()
 	ratio.AspectRatio = WIDTH / HEIGHT
 	ratio.Parent = frame
 
-	local head = Instance.new("TextLabel")
-	head.Name = "Title"
-	head.BackgroundTransparency = 1
-	head.Position = UDim2.fromOffset(20, 10)
-	head.Size = UDim2.new(1, -40, 0, 32)
-	head.Font = PlaceLabel.FONT
-	head.TextSize = 30
-	head.TextColor3 = COLORS.edge
-	head.TextXAlignment = Enum.TextXAlignment.Left
-	head.Parent = frame
-
+	-- o título é a faixa rosa do topo (UiKit.panelRibbon, posta a cada abertura)
 	local body = Instance.new("ScrollingFrame")
 	body.Name = "Body"
 	body.BackgroundTransparency = 1
 	body.BorderSizePixel = 0
-	body.Position = UDim2.fromOffset(16, 46)
-	body.Size = UDim2.new(1, -32, 1, -98)
+	body.Position = UDim2.fromOffset(16, 34)
+	body.Size = UDim2.new(1, -32, 1, -86)
 	body.CanvasSize = UDim2.new()
 	body.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	body.ScrollBarThickness = 6
-	body.ScrollBarImageColor3 = COLORS.edge
+	body.ScrollBarImageColor3 = COLORS.bronze
 	body.ScrollingDirection = Enum.ScrollingDirection.Y
 	body.Parent = frame
 	local layout = Instance.new("UIListLayout")
@@ -179,22 +168,19 @@ local function build()
 	layout.Parent = body
 	local pad = Instance.new("UIPadding")
 	pad.PaddingRight = UDim.new(0, 10)
+	pad.PaddingBottom = UDim.new(0, 6) -- a última linha não corta as letras que descem (g, p)
 	pad.Parent = body
 
 	local button = Instance.new("TextButton")
 	button.Name = "Close"
 	button.AnchorPoint = Vector2.new(1, 1)
 	button.Position = UDim2.new(1, -18, 1, -12)
-	button.Size = UDim2.fromOffset(110, 32)
-	button.BackgroundColor3 = COLORS.button
-	button.TextColor3 = COLORS.text
-	button.Font = Enum.Font.GothamMedium
-	button.TextSize = 15
+	button.Size = UDim2.fromOffset(110, 34)
+	button.BackgroundColor3 = COLORS.tabIdle
+	button.TextSize = 17
 	button.Text = "Fechar"
 	button.Parent = frame
-	local buttonCorner = Instance.new("UICorner")
-	buttonCorner.CornerRadius = UDim.new(0, 4)
-	buttonCorner.Parent = button
+	UiKit.skinButton(button)
 	button.Activated:Connect(close)
 
 	panel = frame
@@ -208,31 +194,28 @@ local function open(prompt: ProximityPrompt, id: string)
 	end
 	local parent = prompt.Parent
 	source = if parent and parent:IsA("BasePart") then parent else nil
-	local head = frame:FindFirstChild("Title") :: TextLabel
-	head.Text = inscription.title
+	UiKit.panelRibbon(frame, inscription.title, RIBBON_BAND)
 	local body = frame:FindFirstChild("Body") :: ScrollingFrame
 	for _, child in body:GetChildren() do
 		if child:IsA("TextLabel") then
 			child:Destroy()
 		end
 	end
-	local intro = label(body, inscription.intro, 16, COLORS.faded, Enum.Font.Merriweather)
+	local intro = windowLabel(body, inscription.intro, 16, COLORS.dim)
 	intro.TextXAlignment = Enum.TextXAlignment.Left
 	intro.LayoutOrder = 1
-	-- um rótulo por nome: com todos num texto só, a caixa automática ficava baixa para a fonte gótica (medido: 242 de
-	-- 286 px, a lista cortada embaixo)
+	-- um rótulo por nome: com todos num texto só, a caixa automática ficava baixa (medido com a letra gótica de antes:
+	-- 242 de 286 px, a lista cortada embaixo)
 	for i, name in inscription.names do
-		local line = label(body, name, 22, COLORS.text, PlaceLabel.FONT)
+		local line = windowLabel(body, name, 22, COLORS.text)
 		line.TextXAlignment = Enum.TextXAlignment.Center
 		line.LayoutOrder = 1 + i
 	end
-	local closing = label(body, `“{inscription.closing}”`, 17, COLORS.edge, Enum.Font.Merriweather)
+	local closing = windowLabel(body, `“{inscription.closing}”`, 17, COLORS.quote)
 	closing.TextXAlignment = Enum.TextXAlignment.Center
 	closing.LayoutOrder = 2 + #inscription.names
 	body.CanvasPosition = Vector2.zero
-	frame.Visible = true
-	frame.BackgroundTransparency = 1
-	TweenService:Create(frame, TweenInfo.new(0.3), { BackgroundTransparency = 0.05 }):Play()
+	UiKit.popIn(frame)
 end
 
 function InscriptionController.init() end

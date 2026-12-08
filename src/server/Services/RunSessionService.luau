@@ -23,6 +23,7 @@ local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage"
 local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
 local Keys = require(Shared.Keys)
+local PlaceLabel = require(Shared.PlaceLabel)
 local Formulas = require(Shared.Formulas)
 local Run = require(Shared.Balance.Run)
 local Progression = require(Shared.Balance.Progression)
@@ -450,9 +451,9 @@ local function spawnHeart(run: RunRegistry.Run, position: Vector3, parent: Insta
 	label.BackgroundTransparency = 1
 	label.Text = "+1 VIDA"
 	label.TextColor3 = HEART_COLOR
-	label.TextStrokeTransparency = 0
 	label.TextScaled = true
-	label.Font = Enum.Font.GothamBlack
+	label.Font = PlaceLabel.FONT
+	PlaceLabel.outline(label, 2.5)
 	label.Parent = gui
 
 	local list = hearts[run] or {}

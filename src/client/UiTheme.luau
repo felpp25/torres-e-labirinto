@@ -80,6 +80,13 @@ return table.freeze({
 		barTrack = "rbxassetid://82806885840348", -- 07_barra_fundo
 		barFill = "rbxassetid://83122531556175", -- 08_barra_cheia (tingir)
 	}),
+	-- Bilhetes do Quadro de Avisos: cartões claros, um tom por bilhete (azul, rosa, menta, amarelo)
+	noteColors = table.freeze({
+		Color3.fromRGB(232, 245, 255),
+		Color3.fromRGB(255, 228, 238),
+		Color3.fromRGB(222, 248, 234),
+		Color3.fromRGB(255, 244, 212),
+	}),
 	-- Ícone de cada tipo de peça (painel Personagem e Forja)
 	slotIcons = table.freeze({
 		Weapon = "Arma",
@@ -105,6 +112,7 @@ return table.freeze({
 		ink = INK,
 		text = INK, -- texto comum (sobre o pergaminho)
 		dim = Color3.fromRGB(150, 126, 104), -- texto secundário
+		quote = Color3.fromRGB(104, 70, 170), -- frase em destaque sobre o pergaminho (tinta roxa, sem contorno)
 		title = INK, -- rótulos
 		light = Color3.fromRGB(255, 255, 255), -- texto sobre peça colorida ou sobre o mundo (com contorno)
 		metal = Color3.fromRGB(255, 255, 255), -- títulos (branco com contorno grosso)

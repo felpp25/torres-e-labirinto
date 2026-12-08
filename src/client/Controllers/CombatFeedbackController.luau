@@ -12,6 +12,7 @@ local TweenService: TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local PlaceLabel = require(Shared:WaitForChild("PlaceLabel"))
 local Combat = require(Shared:WaitForChild("Balance"):WaitForChild("Combat"))
 
 local localPlayer = Players.LocalPlayer
@@ -111,7 +112,8 @@ function CombatFeedbackController.playDodge(character: Model, duration: number)
 	end)
 end
 
--- Texto que sobe e some acima de uma peça (números de dano, recompensas).
+-- Texto que sobe e some acima de uma peça (números de dano, recompensas): a letra de título da interface com o
+-- contorno grosso do kit (Shared/PlaceLabel).
 local function floatingText(adornee: BasePart, text: string, color: Color3, size: Vector2, duration: number)
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromOffset(size.X, size.Y)
@@ -124,15 +126,16 @@ local function floatingText(adornee: BasePart, text: string, color: Color3, size
 	label.BackgroundTransparency = 1
 	label.Text = text
 	label.TextColor3 = color
-	label.TextStrokeTransparency = 0
 	label.TextScaled = true
-	label.Font = Enum.Font.GothamBlack
+	label.Font = PlaceLabel.FONT
+	local stroke = PlaceLabel.outline(label, math.clamp(size.Y * 0.08, 2, 4))
 	label.Parent = gui
 	gui.Parent = localPlayer:WaitForChild("PlayerGui")
 
 	local info = TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	TweenService:Create(gui, info, { StudsOffset = gui.StudsOffset + Vector3.new(0, 2.5, 0) }):Play()
-	TweenService:Create(label, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	TweenService:Create(label, info, { TextTransparency = 1 }):Play()
+	TweenService:Create(stroke, info, { Transparency = 1 }):Play()
 	Debris:AddItem(gui, duration + 0.05)
 end
 
