@@ -492,8 +492,20 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
   (molduras de 9 partes e ícones modelados e renderizados no Cycles numa cena própria "HUD"; `H.render([...])`,
   `H.atlas()`), `scripts/hud-barras.py` e `scripts/hud-fundo.py` → PNGs em `lobby1-claude-code/hud/` → Decals pelo Open
   Cloud (imagem nova = Decal novo; trocar o id no UiTheme). `TextScaled = true` liga o `TextWrapped` sozinho.
-  Duas letras: `UiKit.title(label)` (Grenze Gotisch Bold com degradê de metal e contorno: títulos, itens, missões, chefes,
-  NPCs e avisos; use ~1,4× o tamanho, ela sai pequena no Roblox) e Garamond no resto.
+  Duas letras: `UiKit.title(label)` (títulos, itens, missões, chefes, NPCs e avisos) e a letra do corpo (hoje Luckiest Guy
+  e Fredoka One; ver o kit Cartoon abaixo).
+  **Kit Cartoon (07/12, direção "Stylized Fantasy" da ART BIBLE; substitui o Dark Metal):** `scripts/hud-cartoon.py`
+  desenha as peças em tons de cinza (`lobby1-claude-code/hud/kit-cartoon/`, medidas em `medidas.json`) e o Roblox TINGE
+  pelo `ImageColor3` (o contorno escuro continua escuro). Títulos em Luckiest Guy (maiúsculas; o contorno só aparece em
+  texto claro ou colorido: tinta com contorno fica borrada), resto em Fredoka One (`UiKit.skinText`/`autoStroke`). O
+  `skinButton` clareia o `BackgroundColor3` da lógica (`UiTheme.colors.tabActive` sai menta, `tabIdle` azul; saturação
+  < 0,25 = apagado). **Ícones** (atlas 1024, células de 128, ordem de `ICON_NAMES`): `scripts/blender/icones.py` modela
+  e renderiza sem abrir a janela do Blender (`"C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b
+  --factory-startup --python scripts/blender/icones.py -- lobby1-claude-code/hud/kit-icones-cartoon/render facetado
+  [nomes...]`, ~15 s os 31) e `scripts/hud-icones.py` põe o contorno e monta `kit-icones-cartoon/Icones.png`. Ícone que o
+  jogo tinge (Gema) é branco; o compartimento vazio usa a silhueta `"<Peça>Vazio"` (branca, no fim do atlas): tingir o
+  ícone colorido vira borrão. A posição no atlas é a ordem: `NAMES` e depois `SILHOUETTES` do script, e o `ICON_NAMES`
+  do UiTheme repete essa mesma ordem (ícone novo no fim de `NAMES` empurra as silhuetas: mude os dois juntos).
   Janela Personagem (etapa 3): `UiKit.itemSlot`/`setItemBorder`/`flashItem` (compartimento com borda da raridade, +N,
   gema e quantidade), `UiKit.button` + `styleButton` (normal, primary, danger, gold, disabled), `UiKit.thousands`. Borda
   do compartimento e brilho: `scripts/hud-efeitos.py`. O círculo e o pedestal do avatar saem do `hud.py`. Dentro do

@@ -8,7 +8,8 @@
 
 local FONT = Enum.Font.FredokaOne
 
--- Ícones do atlas (1024 × 1024, células de 128), na ordem de lobby1-claude-code/hud/Icones.json
+-- Ícones do atlas (1024 × 1024, células de 128), na ordem de scripts/hud-icones.py: modelados no Blender
+-- (scripts/blender/icones.py, cel shading facetado) e com o contorno escuro do kit
 local ICON_NAMES: { string } = {
 	"Vida",
 	"Stamina",
@@ -41,6 +42,14 @@ local ICON_NAMES: { string } = {
 	"Dano",
 	"Defesa",
 	"Critico",
+	-- silhuetas brancas das peças (compartimento vazio; o jogo tinge)
+	"ArmaVazio",
+	"CapaceteVazio",
+	"ArmaduraVazio",
+	"CalcasVazio",
+	"BotasVazio",
+	"PulseiraVazio",
+	"ColarVazio",
 }
 local ICONS: { [string]: Vector2 } = {}
 for index, name in ICON_NAMES do
@@ -60,7 +69,7 @@ return table.freeze({
 	iconCell = 128,
 	icons = table.freeze(ICONS),
 	images = table.freeze({
-		icons = "rbxassetid://140580104853257", -- atlas do kit-icones-hud (a etapa 3 troca pelos ícones novos)
+		icons = "rbxassetid://74910359450352", -- atlas do kit-icones-cartoon (Decal 112074303189368)
 		glow = "rbxassetid://80518924452066", -- brilho radial branco (tinge)
 		paper = "rbxassetid://132864355040957", -- 01_papel: janelas e quadros (marfim, sem tingir)
 		recess = "rbxassetid://82415701370521", -- 02_afundado: área afundada no pergaminho

@@ -819,6 +819,12 @@ temas").
   selecionado (botão do menu, aba ativa) em verde-menta, texto escuro cor de tinta. Ficam: barras de Vida, Stamina e
   Mana em carmim, dourado e azul; cores das raridades (cinza, verde, azul, roxo, dourado). Letras: Luckiest Guy nos
   títulos (maiúsculas) e Fredoka One no resto, as duas nativas do Roblox. Prévias em `art-direction/previas/`.
+  *Etapa 2 (07/12, aprovada):* kit aplicado no HUD, janela Personagem, Missões, Loja, Forja e conversas, sem mudar
+  layout nem lógica; aba aberta em menta, as outras em azul. *Etapa 3 (07/12, aprovada):* os 31 ícones do atlas
+  (barras, menu, missões, habilidades, poções, peças, gema, Removedor e atributos) modelados em 3D e renderizados em
+  **low poly com sombra em 2 tons (cel shading facetado) e contorno escuro**, escolhido entre 3 acabamentos (suave,
+  facetado sem contorno, facetado com contorno). A gema é branca facetada e o jogo tinge na cor do atributo. O
+  compartimento vazio mostra uma **silhueta** da peça (tingir o ícone colorido virava borrão).
 - **Interface anterior (layout provisório, inspirado na mochila do DDTank):** janela "Personagem" na tecla C com o
   personagem em 3D ao meio, o corpo à esquerda (Capacete, Armadura, Calças, Botas), arma e acessórios à direita
   (Arma, Pulseira, Colar), os atributos embaixo e a **mochila** (baú da conta) em grade ao lado. Clicar numa peça

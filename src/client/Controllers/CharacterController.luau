@@ -84,7 +84,7 @@ local COMBAT_STATS: { CombatStat } = {
 }
 
 local COLORS = UiTheme.colors
-local EMPTY_ICON = UiTheme.colors.silhouette -- silhueta do slot vazio (ícone apagado)
+local EMPTY_ICON = UiTheme.colors.silhouette -- tom da silhueta do slot vazio (ícone "<Nome>Vazio" do atlas)
 local WHITE = Color3.new(1, 1, 1)
 local BONUS_INK = Color3.fromRGB(46, 154, 85) -- pontos do equipamento em texto sobre fundo claro
 
@@ -380,7 +380,7 @@ local function refreshDetail()
 			setGemMark(big, entry.gem)
 			UiKit.setItemBorder(big, GearInfo.rarityColor(entry.rarity), false)
 		elseif emptySlot then
-			setIcon(big, SLOT_ICONS[emptySlot], EMPTY_ICON)
+			setIcon(big, SLOT_ICONS[emptySlot] .. "Vazio", EMPTY_ICON)
 			UiKit.setItemBorder(big, nil, false)
 		else
 			UiKit.setItemBorder(big, nil, false)
@@ -415,7 +415,11 @@ local function refreshSlots()
 		local view = slotViews[slot]
 		if view then
 			local entry = equippedEntry(slot)
-			setIcon(view, SLOT_ICONS[slot], if entry then WHITE else EMPTY_ICON)
+			if entry then
+				setIcon(view, SLOT_ICONS[slot], WHITE)
+			else
+				setIcon(view, SLOT_ICONS[slot] .. "Vazio", EMPTY_ICON)
+			end
 			view.badge.Text = if entry then GearInfo.enhanceLabel(entry.enhance) else ""
 			setGemMark(view, if entry then entry.gem else nil)
 			local color = if entry then GearInfo.rarityColor(entry.rarity) else nil
