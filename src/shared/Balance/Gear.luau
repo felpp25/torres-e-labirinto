@@ -172,6 +172,7 @@ local LEATHER_GLOVES: Types.GearDef = {
 	attributes = points({ Strength = 1, Dexterity = 2 }),
 	minLevel = 1,
 	tower = 1,
+	model = "Luvas",
 }
 local IRON_KNUCKLES: Types.GearDef = {
 	id = "IronKnuckles",
@@ -183,6 +184,7 @@ local IRON_KNUCKLES: Types.GearDef = {
 	attributes = points({ Strength = 1 }),
 	minLevel = 1,
 	tower = 1,
+	model = "Soco",
 }
 
 local TOWER_1: { Types.GearDef } = {
@@ -229,6 +231,7 @@ local function towerVersion(base: Types.GearDef, id: string): Types.GearDef
 		}),
 		minLevel = TOWER_2_MIN_LEVEL,
 		tower = 2,
+		model = base.model, -- mesma forma 3D; a torre muda as cores (shared/GearVisuals)
 	}
 end
 

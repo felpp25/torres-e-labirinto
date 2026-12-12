@@ -193,6 +193,12 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     `EnemyFactory.dress` (o mesmo dos chefões) veste a caixa e o `client/Controllers/MobVisualController` anima os
     ossos pelos Attributes `Visual`, aviso (`Keys.BossVisual.Telegraph`), `Investida` e `Tonto`. Ponto fraco nas
     costas: Attribute `CostasFrageis` (CombatService). Testar sem a torre: `"SpawnMob"(player, "LascaViva", 22)`.
+  - **Equipamentos no corpo** (08/12; GDD > "Aparência das peças"): `scripts/blender/equipamentos.py` modela as peças
+    (mesmas peças e acabamento dos ícones; sem argumentos = prévias PNG, `-- --glb` = uma malha por PAPEL de cada forma)
+    → asset `74872521249804` → `scripts/equipamentos-modelos.luau` → `ServerStorage.EquipamentosModelos` (v280).
+    `Balance/Gear` > `model` diz a forma; `shared/GearVisuals` tem as cores por torre e raridade (repete o THEMES do .py)
+    e o encaixe na mão; o `GearVisualService` solda a arma equipada nas mãos (a luva substitui a mão: a mão do avatar
+    fica invisível). Testar: `"GiveGear"` + `"Equip"` e contar `ArmaVisual` no personagem.
   - **Fornax (etapa 4):** o BossService escala o modelo vestido para `modelHeight` (Attribute `Escala` no modelo; o
     cliente escala a subida e descida das poses). Fases, ultimate, janela exposta e sono são dados do BossDef
     (`phases`, `ultimate`, `exposed`, `sleeps`, `comboFromPhase`); Attributes do modelo: `Dormindo`, `Exposto`,
@@ -324,6 +330,8 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
 - Antes de dar Play depois de mudar arquivos (inclusive depois do `stylua src`, que reescreve arquivos), confira
   que o Rojo já sincronizou: `execute_luau` no datamodel `Edit` procurando um trecho novo no `.Source` do script.
   Um Play iniciado antes da sincronização roda a versão antiga (aconteceu no M4: HUD "sumido").
+  Medido em 08/12: com várias edições seguidas no MESMO arquivo, o Rojo perdeu a última (as anteriores chegaram).
+  Regravar o arquivo com o mesmo conteúdo não resolve; mudar algo nele (um comentário) faz sincronizar.
 - No datamodel `Edit`, `require` fica em CACHE: depois de mudar um módulo já carregado num teste anterior, o
   `require` devolve a versão VELHA. Para testar a nova: `local c = mod:Clone(); c.Parent = mod.Parent;
   local M = require(c); c:Destroy()`.

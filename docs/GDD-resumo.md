@@ -727,6 +727,23 @@ temas").
   **Soco Inglês é a intermediária** (mid-game). *Protótipo:* enquanto a Torre 1 for a única torre, o Soco Inglês
   também cai nela (decisão do designer), para testar uma segunda arma.
 
+- **Aparência das peças (08/12, aprovada; ART BIBLE seção 7):** low poly gordinho, no mesmo acabamento dos ícones
+  (`scripts/blender/equipamentos.py`). Cada peça tem **uma forma só**; a torre e a raridade mudam as cores e os
+  detalhes. Torre 1 "de Osso": couro, osso marfim e obsidiana roxa (nós dos dedos em placas de osso). Torre 2 "de
+  Cristal": tecido azul, prata e lascas de cristal ciano. **Raro:** as pedras brilham e ficam um pouco maiores, e os
+  arremates (faixa do pulso, tiras do cabo) viram ouro; no jogo, com brilho de verdade (Neon e luz fraca). Armas do
+  Lutador no desenho "couro e osso" (luva de couro com placas nos nós; soco inglês com cabo enrolado). Descartados:
+  manopla robusta (punho fechado, carapaça e presas) e mágica (faixas, obsidiana que flutua). Prévias em
+  `lobby1-claude-code/art-direction/previas/`. **No corpo** (aprovado no jogo, 08/12): a luva substitui a mão do
+  avatar (polegar para a frente; nós, placa e pedra para fora do corpo); o soco inglês fica na lateral de fora do
+  punho, com os anéis à mostra e as pedras embaixo, viradas para o golpe (deitado na ponta dos dedos parecia uma
+  bandeja). Tamanho: o atual (luva ~30% maior que a mão; testados +15% e +30% nas duas armas, recusados).
+  **Depois, ainda em 08/12, o designer achou o desenho da luva e do soco inglês feio no jogo: os dois serão
+  redesenhados** (a regra de torres e raridade continua). E o encaixe tem de servir para qualquer avatar: medido numa
+  bancada com 7 pacotes de corpo, a mão R15 varia demais (Bloco 0,98 × 0,33 × 1,03; Chibi 0,24 × 1,91 × 0,18;
+  Pinguim é nadadeira) e até o GripAttachment vem girado em alguns. Encaixar pela caixa da mão (o jeito de hoje) deixa a
+  luva minúscula no Bloco e gigante no Chibi; o caminho em teste é prender pela junta do pulso e medir pelo antebraço.
+
 - Efeito num Lutador nível 10 (14 FOR, 13 VIT, 230 de vida sem nada): Combatente Comum + Soco Comum = **+29% de
   dano**, 270 de vida; Combatente Raro + Soco Raro = **+61% de dano**, 310 de vida; Guardião Raro + Luvas Raras =
   +15% de dano, 310 de vida e **−26% de dano recebido**.

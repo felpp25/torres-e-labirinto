@@ -246,6 +246,7 @@ export type GearDef = {
 	attributes: Attributes, -- pontos da peça Comum
 	minLevel: number, -- nível mínimo do personagem para equipar
 	tower: number, -- torre em que a peça cai: define a base do custo do fortalecimento (Balance/Forge)
+	model: string?, -- forma em 3D (ServerStorage.EquipamentosModelos, sem a marca: "Luvas"); nil = não aparece no corpo
 }
 
 -- Gemas (GDD > Equipamentos > Gemas; números em Balance/Gems). O atributo é um dos 7, menos a Sorte.

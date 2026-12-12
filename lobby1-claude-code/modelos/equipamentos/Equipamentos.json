@@ -1,0 +1,482 @@
+{
+ "Luvas_Cristal_D_Faixa": {
+  "center": [
+   0.0,
+   -0.56,
+   0.0
+  ],
+  "size": [
+   1.2,
+   0.16,
+   1.2
+  ]
+ },
+ "Luvas_Cristal_D_Luva": {
+  "center": [
+   -0.168,
+   0.285,
+   0.0
+  ],
+  "size": [
+   1.336,
+   1.47,
+   0.45
+  ]
+ },
+ "Luvas_Cristal_D_Nos": {
+  "center": [
+   0.0,
+   0.46,
+   0.31
+  ],
+  "size": [
+   0.918,
+   0.309,
+   0.233
+  ]
+ },
+ "Luvas_Cristal_D_Pedra": {
+  "center": [
+   0.0,
+   -0.56,
+   0.6
+  ],
+  "size": [
+   0.233,
+   0.312,
+   0.133
+  ]
+ },
+ "Luvas_Cristal_D_PedraRaro": {
+  "center": [
+   0.0,
+   -0.56,
+   0.6
+  ],
+  "size": [
+   0.302,
+   0.406,
+   0.173
+  ]
+ },
+ "Luvas_Cristal_D_Placa": {
+  "center": [
+   0.0,
+   0.1,
+   0.25
+  ],
+  "size": [
+   0.86,
+   0.3,
+   0.12
+  ]
+ },
+ "Luvas_Cristal_D_Punho": {
+  "center": [
+   0.0,
+   -0.72,
+   0.0
+  ],
+  "size": [
+   1.109,
+   0.55,
+   1.109
+  ]
+ },
+ "Luvas_Cristal_E_Faixa": {
+  "center": [
+   0.0,
+   -0.56,
+   0.0
+  ],
+  "size": [
+   1.2,
+   0.16,
+   1.2
+  ]
+ },
+ "Luvas_Cristal_E_Luva": {
+  "center": [
+   0.168,
+   0.285,
+   0.0
+  ],
+  "size": [
+   1.336,
+   1.47,
+   0.45
+  ]
+ },
+ "Luvas_Cristal_E_Nos": {
+  "center": [
+   0.0,
+   0.46,
+   0.31
+  ],
+  "size": [
+   0.918,
+   0.309,
+   0.233
+  ]
+ },
+ "Luvas_Cristal_E_Pedra": {
+  "center": [
+   0.0,
+   -0.56,
+   0.6
+  ],
+  "size": [
+   0.233,
+   0.312,
+   0.133
+  ]
+ },
+ "Luvas_Cristal_E_PedraRaro": {
+  "center": [
+   0.0,
+   -0.56,
+   0.6
+  ],
+  "size": [
+   0.302,
+   0.406,
+   0.173
+  ]
+ },
+ "Luvas_Cristal_E_Placa": {
+  "center": [
+   0.0,
+   0.1,
+   0.25
+  ],
+  "size": [
+   0.86,
+   0.3,
+   0.12
+  ]
+ },
+ "Luvas_Cristal_E_Punho": {
+  "center": [
+   0.0,
+   -0.72,
+   0.0
+  ],
+  "size": [
+   1.109,
+   0.55,
+   1.109
+  ]
+ },
+ "Luvas_Osso_D_Faixa": {
+  "center": [
+   0.0,
+   -0.56,
+   0.0
+  ],
+  "size": [
+   1.2,
+   0.16,
+   1.2
+  ]
+ },
+ "Luvas_Osso_D_Luva": {
+  "center": [
+   -0.168,
+   0.285,
+   0.0
+  ],
+  "size": [
+   1.336,
+   1.47,
+   0.45
+  ]
+ },
+ "Luvas_Osso_D_Nos": {
+  "center": [
+   0.0,
+   0.42,
+   0.27
+  ],
+  "size": [
+   0.94,
+   0.2,
+   0.14
+  ]
+ },
+ "Luvas_Osso_D_Pedra": {
+  "center": [
+   0.0,
+   -0.56,
+   0.6
+  ],
+  "size": [
+   0.233,
+   0.312,
+   0.133
+  ]
+ },
+ "Luvas_Osso_D_PedraRaro": {
+  "center": [
+   0.0,
+   -0.56,
+   0.6
+  ],
+  "size": [
+   0.302,
+   0.406,
+   0.173
+  ]
+ },
+ "Luvas_Osso_D_Placa": {
+  "center": [
+   0.0,
+   0.1,
+   0.25
+  ],
+  "size": [
+   0.86,
+   0.3,
+   0.12
+  ]
+ },
+ "Luvas_Osso_D_Punho": {
+  "center": [
+   0.0,
+   -0.72,
+   0.0
+  ],
+  "size": [
+   1.109,
+   0.55,
+   1.109
+  ]
+ },
+ "Luvas_Osso_E_Faixa": {
+  "center": [
+   0.0,
+   -0.56,
+   0.0
+  ],
+  "size": [
+   1.2,
+   0.16,
+   1.2
+  ]
+ },
+ "Luvas_Osso_E_Luva": {
+  "center": [
+   0.168,
+   0.285,
+   0.0
+  ],
+  "size": [
+   1.336,
+   1.47,
+   0.45
+  ]
+ },
+ "Luvas_Osso_E_Nos": {
+  "center": [
+   0.0,
+   0.42,
+   0.27
+  ],
+  "size": [
+   0.94,
+   0.2,
+   0.14
+  ]
+ },
+ "Luvas_Osso_E_Pedra": {
+  "center": [
+   0.0,
+   -0.56,
+   0.6
+  ],
+  "size": [
+   0.233,
+   0.312,
+   0.133
+  ]
+ },
+ "Luvas_Osso_E_PedraRaro": {
+  "center": [
+   0.0,
+   -0.56,
+   0.6
+  ],
+  "size": [
+   0.302,
+   0.406,
+   0.173
+  ]
+ },
+ "Luvas_Osso_E_Placa": {
+  "center": [
+   0.0,
+   0.1,
+   0.25
+  ],
+  "size": [
+   0.86,
+   0.3,
+   0.12
+  ]
+ },
+ "Luvas_Osso_E_Punho": {
+  "center": [
+   0.0,
+   -0.72,
+   0.0
+  ],
+  "size": [
+   1.109,
+   0.55,
+   1.109
+  ]
+ },
+ "Soco_Cristal_Cabo": {
+  "center": [
+   0.0,
+   -0.62,
+   0.0
+  ],
+  "size": [
+   1.5,
+   0.323,
+   0.321
+  ]
+ },
+ "Soco_Cristal_Hastes": {
+  "center": [
+   0.0,
+   -0.15,
+   -0.06
+  ],
+  "size": [
+   1.92,
+   1.0,
+   0.26
+  ]
+ },
+ "Soco_Cristal_Metal": {
+  "center": [
+   0.0,
+   0.059,
+   0.0
+  ],
+  "size": [
+   2.26,
+   0.801,
+   0.3
+  ]
+ },
+ "Soco_Cristal_Pedra": {
+  "center": [
+   0.0,
+   0.56,
+   0.04
+  ],
+  "size": [
+   1.758,
+   0.416,
+   0.166
+  ]
+ },
+ "Soco_Cristal_PedraRaro": {
+  "center": [
+   0.0,
+   0.56,
+   0.04
+  ],
+  "size": [
+   1.817,
+   0.541,
+   0.216
+  ]
+ },
+ "Soco_Cristal_Tiras": {
+  "center": [
+   0.0,
+   -0.62,
+   0.0
+  ],
+  "size": [
+   1.19,
+   0.361,
+   0.38
+  ]
+ },
+ "Soco_Osso_Cabo": {
+  "center": [
+   0.0,
+   -0.62,
+   0.0
+  ],
+  "size": [
+   1.5,
+   0.323,
+   0.321
+  ]
+ },
+ "Soco_Osso_Hastes": {
+  "center": [
+   0.0,
+   -0.15,
+   -0.06
+  ],
+  "size": [
+   1.92,
+   1.0,
+   0.26
+  ]
+ },
+ "Soco_Osso_Metal": {
+  "center": [
+   0.0,
+   0.059,
+   0.0
+  ],
+  "size": [
+   2.26,
+   0.801,
+   0.3
+  ]
+ },
+ "Soco_Osso_Pedra": {
+  "center": [
+   0.0,
+   0.42,
+   0.12
+  ],
+  "size": [
+   1.739,
+   0.2,
+   0.119
+  ]
+ },
+ "Soco_Osso_PedraRaro": {
+  "center": [
+   0.0,
+   0.42,
+   0.12
+  ],
+  "size": [
+   1.793,
+   0.26,
+   0.155
+  ]
+ },
+ "Soco_Osso_Tiras": {
+  "center": [
+   0.0,
+   -0.62,
+   0.0
+  ],
+  "size": [
+   1.19,
+   0.361,
+   0.38
+  ]
+ }
+}
