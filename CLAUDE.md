@@ -329,9 +329,10 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
   (até o céu) com o eixo de orientação mexendo = o Studio parou de desenhar o 3D (aconteceu depois de reescrever o
   Terrain inteiro); um Play + Stop fez voltar. Depois do `WriteVoxels` do Túnel dos Ecos, nem dois Play + Stop
   resolveram (nem no Play): só reabrindo o Studio. Em 30/11 voltou depois de ligar e desligar o simulador de aparelho
-  (muda o tamanho da tela): tente isso antes de pedir para reabrir. Em 12/12 (bancada de corpos, ~20 capturas no Play)
-  nem Play + Stop nem o simulador resolveram. As capturas ficam em disco (`tool-results` da sessão): reaproveite as
-  boas antes de pedir para reabrir.
+  (muda o tamanho da tela): tente isso antes de pedir para reabrir. Em 12/12 (bancada de corpos) apagou duas vezes logo
+  depois de levar a câmera presa para ~3 studs de um boneco (uma vez só reabrindo resolveu; na outra, Play + Stop).
+  Para fotos de perto, deixe a câmera a ~8 studs e aproxime pelo `FieldOfView` (16 a 22, no mesmo `RenderStepped`):
+  assim funcionou em todas. As capturas ficam em disco (`tool-results` da sessão): reaproveite as boas.
 - O jogo **ainda não é público**: vai a público quando o Lobby 2 estiver pronto com as duas torres (GDD > Visão geral).
 - O place está na nuvem com o nome antigo **"Torres e Labirinto"** (o título agora é "Ascending Labyrinths"; renomear
   no Creator Hub é AÇÃO MANUAL), placeId `91794479071367`, universeId `10776412975`
