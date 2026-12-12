@@ -11,23 +11,30 @@
 -- Os eixos do ponto de encaixe são SEMPRE os do personagem em repouso (X = direita, Y = cima, Z = trás), nas duas
 -- mãos: a peça de cada lado é modelada já vestida, como se vê no personagem parado.
 --
--- Nomes reservados para a Fase 5 (ainda sem forma; GDD > "Encaixe universal"): RPG_LeftFoot_Boot /
--- RPG_RightFoot_Boot (Botas), RPG_Head_Helmet (Capacete), RPG_UpperTorso_Armor + RPG_LeftShoulder_Armor /
--- RPG_RightShoulder_Armor (Armadura), RPG_UpperTorso_Cape (capa: sem slot).
+-- Nomes reservados para a Fase 5 (ainda sem forma; GDD > "Encaixe universal"): RPG_Head_Helmet (Capacete),
+-- RPG_UpperTorso_Armor + RPG_LeftShoulder_Armor / RPG_RightShoulder_Armor (Armadura), RPG_UpperTorso_Cape (capa: sem
+-- slot).
 
 local GearFit = {}
 
 export type Side = "E" | "D"
 
 -- Onde fica o ponto de encaixe, no espaço da peça do corpo:
---   Junta      = o ponto da junta dessa peça com a de cima (mão: o pulso)
---   FaceDeFora = o meio da face da caixa da peça virada para fora do corpo (direita: +X; esquerda: -X)
-export type Anchor = "Junta" | "FaceDeFora"
+--   Junta              = o ponto da junta dessa peça com a de cima (mão: o pulso; pé: o tornozelo)
+--   FaceDeFora         = o meio da face da caixa da peça virada para fora do corpo (direita: +X; esquerda: -X)
+--   EixoDaJuntaDeBaixo = o eixo vertical da caixa da peça (o meio dela em X e Z), na altura da junta com a peça de
+--                        baixo (`below`; canela: na altura do tornozelo)
+export type Anchor = "Junta" | "FaceDeFora" | "EixoDaJuntaDeBaixo"
 
 -- Medida do corpo que dá a escala da peça:
 --   GrossuraDoPai      = grossura da peça de cima (média da largura em X e em Z; mão: o antebraço)
 --   ProfundidadeDaPeca = largura da própria peça de frente para trás (Z)
-export type Measure = "GrossuraDoPai" | "ProfundidadeDaPeca"
+-- Medidas POR EIXO (a peça é esticada em cada eixo pela sua razão; Medida = Vector3):
+--   Pe     = X: largura da peça de cima (a bota acompanha a canela), Y: altura da junta acima do fundo da caixa (do
+--            tornozelo até a sola: a sola fica no chão em qualquer corpo), Z: comprimento da peça
+--   Canela = X: largura da peça, Y: grossura dela (a altura do cano acompanha a perna sem esticar os enfeites),
+--            Z: profundidade (perna funda ou achatada: o cano a cobre dos dois jeitos)
+export type Measure = "GrossuraDoPai" | "ProfundidadeDaPeca" | "Pe" | "Canela"
 
 -- Razão medida ÷ referência: dentro de [min, max] a peça acompanha o corpo; entre os limites e [hardMin, hardMax] ela
 -- fica presa no limite ("ajustado"); fora disso não aparece ("incompatível": o bônus continua valendo).
@@ -38,8 +45,12 @@ export type Category = {
 	attachment: { E: string, D: string },
 	anchor: Anchor,
 	measure: Measure,
-	limits: Limits,
+	limits: Limits, -- na medida por eixo, valem para cada eixo
 	hideBodyPart: boolean, -- true = a peça É essa parte do corpo (a do avatar some enquanto ela está no corpo)
+	below: { E: string, D: string }?, -- a peça do corpo de baixo (âncora EixoDaJuntaDeBaixo)
+	-- acessórios do avatar que somem junto com a peça do corpo escondida, além dos presos nela (sapato em camadas:
+	-- veste o corpo inteiro e não é preso no pé)
+	hideAccessoryType: { E: Enum.AccessoryType, D: Enum.AccessoryType }?,
 }
 
 export type PieceRef = { category: string, side: Side }
@@ -59,6 +70,8 @@ GearFit.MIN_EXTENT = 0.05
 -- 0,25 a peça não aparece: o Chibi (soco: 0,22) tem a caixa da mão com 1,95 de altura e o meio abaixo do chão, e o soco
 -- ficaria flutuando onde não há mão.
 local HAND_LIMITS: Limits = table.freeze({ min = 0.35, max = 1.6, hardMin = 0.25, hardMax = 2.2 })
+-- Botas (bota e cano): começam com os limites da mão; a bancada calibra.
+local FOOT_LIMITS: Limits = table.freeze({ min = 0.35, max = 1.6, hardMin = 0.25, hardMax = 2.2 })
 
 -- Locais anotados: sem o tipo, o verificador alarga "Junta" / "E" para string.
 local CATEGORIES: { [string]: Category } = {
@@ -80,20 +93,60 @@ local CATEGORIES: { [string]: Category } = {
 		limits = HAND_LIMITS,
 		hideBodyPart = false,
 	},
+	-- Bota: substitui o pé (presa no tornozelo; esticada por eixo para a sola ficar no chão).
+	Bota = {
+		bodyPart = { E = "LeftFoot", D = "RightFoot" },
+		attachment = { E = "RPG_LeftFoot_Boot", D = "RPG_RightFoot_Boot" },
+		anchor = "Junta",
+		measure = "Pe",
+		limits = FOOT_LIMITS,
+		hideBodyPart = true,
+		hideAccessoryType = { E = Enum.AccessoryType.LeftShoe, D = Enum.AccessoryType.RightShoe },
+	},
+	-- Cano da bota: em volta da canela (que continua no corpo), do tornozelo para cima.
+	Cano = {
+		bodyPart = { E = "LeftLowerLeg", D = "RightLowerLeg" },
+		attachment = { E = "RPG_LeftLowerLeg_Boot", D = "RPG_RightLowerLeg_Boot" },
+		anchor = "EixoDaJuntaDeBaixo",
+		measure = "Canela",
+		limits = FOOT_LIMITS,
+		hideBodyPart = false,
+		below = { E = "LeftFoot", D = "RightFoot" },
+	},
 }
 for _, category in CATEGORIES do
 	table.freeze(category.bodyPart)
 	table.freeze(category.attachment)
+	if category.below then
+		table.freeze(category.below)
+	end
+	if category.hideAccessoryType then
+		table.freeze(category.hideAccessoryType)
+	end
 	table.freeze(category)
 end
 GearFit.categories = table.freeze(CATEGORIES)
 
 -- Forma (Balance/Gear > model) -> peças que ela põe no corpo.
+local BOOT_PIECES: { PieceRef } = {
+	{ category = "Bota", side = "E" },
+	{ category = "Bota", side = "D" },
+	{ category = "Cano", side = "E" },
+	{ category = "Cano", side = "D" },
+}
 local SHAPES: { [string]: { PieceRef } } = {
 	Luvas = { { category = "Luva", side = "E" }, { category = "Luva", side = "D" } },
 	Soco = { { category = "Soco", side = "E" }, { category = "Soco", side = "D" } },
+	-- Botas: as variações A e B de cada uma ficam no cache até o designer escolher (scripts/blender/equipamentos.py)
+	BotasCombatenteA = BOOT_PIECES,
+	BotasCombatenteB = BOOT_PIECES,
+	BotasGuardiaoA = BOOT_PIECES,
+	BotasGuardiaoB = BOOT_PIECES,
 }
 for _, refs in SHAPES do
+	if table.isfrozen(refs) then
+		continue -- a mesma lista em várias formas
+	end
 	for _, ref in refs do
 		table.freeze(ref)
 	end
@@ -104,6 +157,11 @@ GearFit.shapes = table.freeze(SHAPES)
 -- "Luvas_Osso": pasta da forma com a marca da torre (GearVisuals.themes[torre].suffix).
 function GearFit.folderName(shape: string, suffix: string): string
 	return `{shape}_{suffix}`
+end
+
+-- A medida desta categoria é por eixo (Attribute Medida = Vector3)?
+function GearFit.perAxis(category: Category): boolean
+	return category.measure == "Pe" or category.measure == "Canela"
 end
 
 -- "Luva_D": a peça dentro da pasta.

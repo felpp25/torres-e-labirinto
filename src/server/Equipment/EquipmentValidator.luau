@@ -67,7 +67,11 @@ function EquipmentValidator.piece(piece: Instance, expected: GearFit.PieceRef?):
 	if side ~= "E" and side ~= "D" then
 		fail(`Attribute {GearFit.ATTR_SIDE} tem de ser "E" ou "D" ({tostring(side)})`)
 	end
-	if typeof(measure) ~= "number" or measure <= 0 then
+	if category and GearFit.perAxis(category) then
+		if typeof(measure) ~= "Vector3" or measure.X <= 0 or measure.Y <= 0 or measure.Z <= 0 then
+			fail(`Attribute {GearFit.ATTR_MEASURE} tem de ser um Vector3 > 0 (medida por eixo; {tostring(measure)})`)
+		end
+	elseif typeof(measure) ~= "number" or measure <= 0 then
 		fail(`Attribute {GearFit.ATTR_MEASURE} tem de ser um número > 0 ({tostring(measure)})`)
 	end
 	if typeof(categoryName) == "string" and (side == "E" or side == "D") then
@@ -135,8 +139,9 @@ function EquipmentValidator.piece(piece: Instance, expected: GearFit.PieceRef?):
 	return { errors = errors, warnings = warnings }
 end
 
--- Confere o cache inteiro contra o catálogo (toda forma de Balance/Gear, na marca da torre de cada peça). Devolve as
--- peças aprovadas e todos os problemas.
+-- Confere o cache inteiro: toda forma de Balance/Gear, na marca da torre de cada peça, tem de estar lá; as outras
+-- pastas de formas conhecidas (variações em teste na bancada) são conferidas se existirem. Devolve as peças aprovadas
+-- e todos os problemas.
 function EquipmentValidator.cache(folder: Instance?): ({ [Instance]: boolean }, Report)
 	local valid: { [Instance]: boolean } = {}
 	local report: Report = { errors = {}, warnings = {} }
@@ -147,43 +152,47 @@ function EquipmentValidator.cache(folder: Instance?): ({ [Instance]: boolean }, 
 		)
 		return valid, report
 	end
-	local wanted: { [string]: { GearFit.PieceRef } } = {}
+	local required: { [string]: boolean } = {}
 	for _, def in Gear.byId do
 		local shape = def.model
 		if not shape then
 			continue
 		end
-		local pieces = GearFit.shapes[shape]
 		local theme = GearVisuals.themes[def.tower]
-		if not pieces then
+		if not GearFit.shapes[shape] then
 			table.insert(report.errors, `{def.id}: forma "{shape}" sem peças em GearFit.shapes`)
 		elseif not theme then
 			table.insert(report.errors, `{def.id}: torre {def.tower} sem tema em GearVisuals`)
 		else
-			wanted[GearFit.folderName(shape, theme.suffix)] = pieces
+			required[GearFit.folderName(shape, theme.suffix)] = true
 		end
 	end
-	for folderName, pieces in wanted do
-		local shapeFolder = folder:FindFirstChild(folderName)
-		if not shapeFolder then
-			table.insert(report.errors, `falta a pasta {folderName} no cache`)
-			continue
-		end
-		for _, ref in pieces do
-			local piece = shapeFolder:FindFirstChild(GearFit.pieceName(ref.category, ref.side))
-			if not piece then
-				table.insert(report.errors, `falta {folderName}/{GearFit.pieceName(ref.category, ref.side)}`)
+	for shape, pieces in GearFit.shapes do
+		for _, theme in GearVisuals.themes do
+			local folderName = GearFit.folderName(shape, theme.suffix)
+			local shapeFolder = folder:FindFirstChild(folderName)
+			if not shapeFolder then
+				if required[folderName] then
+					table.insert(report.errors, `falta a pasta {folderName} no cache`)
+				end
 				continue
 			end
-			local result = EquipmentValidator.piece(piece, ref)
-			for _, message in result.errors do
-				table.insert(report.errors, message)
-			end
-			for _, message in result.warnings do
-				table.insert(report.warnings, message)
-			end
-			if #result.errors == 0 then
-				valid[piece] = true
+			for _, ref in pieces do
+				local piece = shapeFolder:FindFirstChild(GearFit.pieceName(ref.category, ref.side))
+				if not piece then
+					table.insert(report.errors, `falta {folderName}/{GearFit.pieceName(ref.category, ref.side)}`)
+					continue
+				end
+				local result = EquipmentValidator.piece(piece, ref)
+				for _, message in result.errors do
+					table.insert(report.errors, message)
+				end
+				for _, message in result.warnings do
+					table.insert(report.warnings, message)
+				end
+				if #result.errors == 0 then
+					valid[piece] = true
+				end
 			end
 		end
 	end

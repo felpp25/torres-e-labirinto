@@ -57,9 +57,10 @@
 --   Destruir (o que o arrastar para fora da mochila pede): "DestroyGear"(player, id), "DestroyGems"(player,
 --   atributo, nível) e "DestroyRemovers"(player, nível) (pilha inteira).
 --   Encaixe universal (bancada de corpos à frente do jogador, em workspace.DevBench): "GearBench"(player, defId?,
---   raridade?) (monta e veste; padrão Luvas de Osso; devolve o relatório JSON), "GearBenchDress"(defId? | "none",
---   raridade?), "GearBenchPlay"("idle" | "walk" | "run" | "wave" | "dance" | ... | "stop", velocidade?),
---   "GearBenchReport"() e "GearBenchClear"().
+--   raridade?, forma?) (monta e veste; padrão Luvas de Osso; `forma` troca o modelo da peça por outra forma do
+--   GearFit, para comparar variações; devolve o relatório JSON), "GearBenchDress"(defId? | "none", raridade?, forma?),
+--   "GearBenchPlay"("idle" | "walk" | "run" | "wave" | "dance" | ... | "stop", velocidade?), "GearBenchReport"() e
+--   "GearBenchClear"().
 
 local DataStoreService: DataStoreService = game:GetService("DataStoreService")
 local HttpService: HttpService = game:GetService("HttpService")
@@ -579,11 +580,11 @@ local COMMANDS: { [string]: Command } = {
 	end,
 
 	-- Bancada de corpos do encaixe universal (server/Equipment/GearBench).
-	GearBench = function(player: Player, defId: string?, rarity: string?): string
-		return GearBench.build(player, defId, rarity)
+	GearBench = function(player: Player, defId: string?, rarity: string?, shape: string?): string
+		return GearBench.build(player, defId, rarity, shape)
 	end,
-	GearBenchDress = function(defId: string?, rarity: string?): string
-		return GearBench.dress(defId, rarity)
+	GearBenchDress = function(defId: string?, rarity: string?, shape: string?): string
+		return GearBench.dress(defId, rarity, shape)
 	end,
 	GearBenchPlay = function(animation: string, speed: number?): string
 		return GearBench.play(animation, speed)

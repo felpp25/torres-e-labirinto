@@ -1,4 +1,1636 @@
 {
+ "BotasCombatenteA_Cristal_Bota_D_Couro": {
+  "center": [
+   0.005,
+   -0.078,
+   -0.256
+  ],
+  "size": [
+   0.9,
+   0.397,
+   1.343
+  ]
+ },
+ "BotasCombatenteA_Cristal_Bota_D_Sola": {
+  "center": [
+   0.005,
+   -0.297,
+   -0.266
+  ],
+  "size": [
+   0.98,
+   0.1,
+   1.423
+  ]
+ },
+ "BotasCombatenteA_Cristal_Bota_E_Couro": {
+  "center": [
+   -0.005,
+   -0.078,
+   -0.256
+  ],
+  "size": [
+   0.9,
+   0.397,
+   1.343
+  ]
+ },
+ "BotasCombatenteA_Cristal_Bota_E_Sola": {
+  "center": [
+   -0.005,
+   -0.297,
+   -0.266
+  ],
+  "size": [
+   0.98,
+   0.1,
+   1.423
+  ]
+ },
+ "BotasCombatenteA_Cristal_Cano_D_Couro": {
+  "center": [
+   0.0,
+   0.09,
+   0.0
+  ],
+  "size": [
+   0.973,
+   0.66,
+   1.036
+  ]
+ },
+ "BotasCombatenteA_Cristal_Cano_D_Dobra": {
+  "center": [
+   0.0,
+   0.48,
+   0.0
+  ],
+  "size": [
+   1.166,
+   0.24,
+   1.23
+  ]
+ },
+ "BotasCombatenteA_Cristal_Cano_D_Faixa": {
+  "center": [
+   0.0,
+   0.08,
+   0.0
+  ],
+  "size": [
+   1.03,
+   0.12,
+   1.09
+  ]
+ },
+ "BotasCombatenteA_Cristal_Cano_D_Pedra": {
+  "center": [
+   0.0,
+   0.08,
+   -0.56
+  ],
+  "size": [
+   0.197,
+   0.275,
+   0.112
+  ]
+ },
+ "BotasCombatenteA_Cristal_Cano_D_PedraRaro": {
+  "center": [
+   0.0,
+   0.08,
+   -0.56
+  ],
+  "size": [
+   0.256,
+   0.358,
+   0.146
+  ]
+ },
+ "BotasCombatenteA_Cristal_Cano_E_Couro": {
+  "center": [
+   0.0,
+   0.09,
+   0.0
+  ],
+  "size": [
+   0.973,
+   0.66,
+   1.036
+  ]
+ },
+ "BotasCombatenteA_Cristal_Cano_E_Dobra": {
+  "center": [
+   0.0,
+   0.48,
+   0.0
+  ],
+  "size": [
+   1.166,
+   0.24,
+   1.23
+  ]
+ },
+ "BotasCombatenteA_Cristal_Cano_E_Faixa": {
+  "center": [
+   0.0,
+   0.08,
+   0.0
+  ],
+  "size": [
+   1.03,
+   0.12,
+   1.09
+  ]
+ },
+ "BotasCombatenteA_Cristal_Cano_E_Pedra": {
+  "center": [
+   -0.0,
+   0.08,
+   -0.56
+  ],
+  "size": [
+   0.197,
+   0.275,
+   0.112
+  ]
+ },
+ "BotasCombatenteA_Cristal_Cano_E_PedraRaro": {
+  "center": [
+   0.0,
+   0.08,
+   -0.56
+  ],
+  "size": [
+   0.256,
+   0.358,
+   0.146
+  ]
+ },
+ "BotasCombatenteA_Osso_Bota_D_Couro": {
+  "center": [
+   0.005,
+   -0.078,
+   -0.256
+  ],
+  "size": [
+   0.9,
+   0.397,
+   1.343
+  ]
+ },
+ "BotasCombatenteA_Osso_Bota_D_Sola": {
+  "center": [
+   0.005,
+   -0.297,
+   -0.266
+  ],
+  "size": [
+   0.98,
+   0.1,
+   1.423
+  ]
+ },
+ "BotasCombatenteA_Osso_Bota_E_Couro": {
+  "center": [
+   -0.005,
+   -0.078,
+   -0.256
+  ],
+  "size": [
+   0.9,
+   0.397,
+   1.343
+  ]
+ },
+ "BotasCombatenteA_Osso_Bota_E_Sola": {
+  "center": [
+   -0.005,
+   -0.297,
+   -0.266
+  ],
+  "size": [
+   0.98,
+   0.1,
+   1.423
+  ]
+ },
+ "BotasCombatenteA_Osso_Cano_D_Couro": {
+  "center": [
+   0.0,
+   0.09,
+   0.0
+  ],
+  "size": [
+   0.973,
+   0.66,
+   1.036
+  ]
+ },
+ "BotasCombatenteA_Osso_Cano_D_Dobra": {
+  "center": [
+   0.0,
+   0.48,
+   0.0
+  ],
+  "size": [
+   1.166,
+   0.24,
+   1.23
+  ]
+ },
+ "BotasCombatenteA_Osso_Cano_D_Faixa": {
+  "center": [
+   0.0,
+   0.08,
+   0.0
+  ],
+  "size": [
+   1.03,
+   0.12,
+   1.09
+  ]
+ },
+ "BotasCombatenteA_Osso_Cano_D_Pedra": {
+  "center": [
+   0.0,
+   0.08,
+   -0.56
+  ],
+  "size": [
+   0.197,
+   0.275,
+   0.112
+  ]
+ },
+ "BotasCombatenteA_Osso_Cano_D_PedraRaro": {
+  "center": [
+   0.0,
+   0.08,
+   -0.56
+  ],
+  "size": [
+   0.256,
+   0.358,
+   0.146
+  ]
+ },
+ "BotasCombatenteA_Osso_Cano_E_Couro": {
+  "center": [
+   0.0,
+   0.09,
+   0.0
+  ],
+  "size": [
+   0.973,
+   0.66,
+   1.036
+  ]
+ },
+ "BotasCombatenteA_Osso_Cano_E_Dobra": {
+  "center": [
+   0.0,
+   0.48,
+   0.0
+  ],
+  "size": [
+   1.166,
+   0.24,
+   1.23
+  ]
+ },
+ "BotasCombatenteA_Osso_Cano_E_Faixa": {
+  "center": [
+   0.0,
+   0.08,
+   0.0
+  ],
+  "size": [
+   1.03,
+   0.12,
+   1.09
+  ]
+ },
+ "BotasCombatenteA_Osso_Cano_E_Pedra": {
+  "center": [
+   -0.0,
+   0.08,
+   -0.56
+  ],
+  "size": [
+   0.197,
+   0.275,
+   0.112
+  ]
+ },
+ "BotasCombatenteA_Osso_Cano_E_PedraRaro": {
+  "center": [
+   0.0,
+   0.08,
+   -0.56
+  ],
+  "size": [
+   0.256,
+   0.358,
+   0.146
+  ]
+ },
+ "BotasCombatenteB_Cristal_Bota_D_Couro": {
+  "center": [
+   0.005,
+   -0.078,
+   -0.256
+  ],
+  "size": [
+   0.9,
+   0.397,
+   1.343
+  ]
+ },
+ "BotasCombatenteB_Cristal_Bota_D_Sola": {
+  "center": [
+   0.005,
+   -0.297,
+   -0.266
+  ],
+  "size": [
+   0.98,
+   0.1,
+   1.423
+  ]
+ },
+ "BotasCombatenteB_Cristal_Bota_D_Tiras": {
+  "center": [
+   0.005,
+   -0.066,
+   -0.43
+  ],
+  "size": [
+   0.772,
+   0.098,
+   0.545
+  ]
+ },
+ "BotasCombatenteB_Cristal_Bota_E_Couro": {
+  "center": [
+   -0.005,
+   -0.078,
+   -0.256
+  ],
+  "size": [
+   0.9,
+   0.397,
+   1.343
+  ]
+ },
+ "BotasCombatenteB_Cristal_Bota_E_Sola": {
+  "center": [
+   -0.005,
+   -0.297,
+   -0.266
+  ],
+  "size": [
+   0.98,
+   0.1,
+   1.423
+  ]
+ },
+ "BotasCombatenteB_Cristal_Bota_E_Tiras": {
+  "center": [
+   -0.005,
+   -0.066,
+   -0.43
+  ],
+  "size": [
+   0.772,
+   0.098,
+   0.545
+  ]
+ },
+ "BotasCombatenteB_Cristal_Cano_D_Couro": {
+  "center": [
+   0.0,
+   0.07,
+   0.0
+  ],
+  "size": [
+   0.955,
+   0.62,
+   1.017
+  ]
+ },
+ "BotasCombatenteB_Cristal_Cano_D_Faixa": {
+  "center": [
+   0.0,
+   0.4,
+   0.0
+  ],
+  "size": [
+   1.02,
+   0.08,
+   1.081
+  ]
+ },
+ "BotasCombatenteB_Cristal_Cano_D_Pedra": {
+  "center": [
+   0.0,
+   0.2,
+   -0.63
+  ],
+  "size": [
+   0.197,
+   0.275,
+   0.112
+  ]
+ },
+ "BotasCombatenteB_Cristal_Cano_D_PedraRaro": {
+  "center": [
+   0.0,
+   0.2,
+   -0.63
+  ],
+  "size": [
+   0.256,
+   0.358,
+   0.146
+  ]
+ },
+ "BotasCombatenteB_Cristal_Cano_D_Placa": {
+  "center": [
+   0.0,
+   0.12,
+   -0.55
+  ],
+  "size": [
+   0.42,
+   0.557,
+   0.165
+  ]
+ },
+ "BotasCombatenteB_Cristal_Cano_D_Tiras": {
+  "center": [
+   0.0,
+   0.11,
+   0.001
+  ],
+  "size": [
+   0.98,
+   0.554,
+   1.042
+  ]
+ },
+ "BotasCombatenteB_Cristal_Cano_E_Couro": {
+  "center": [
+   0.0,
+   0.07,
+   0.0
+  ],
+  "size": [
+   0.955,
+   0.62,
+   1.017
+  ]
+ },
+ "BotasCombatenteB_Cristal_Cano_E_Faixa": {
+  "center": [
+   0.0,
+   0.4,
+   0.0
+  ],
+  "size": [
+   1.02,
+   0.08,
+   1.081
+  ]
+ },
+ "BotasCombatenteB_Cristal_Cano_E_Pedra": {
+  "center": [
+   -0.0,
+   0.2,
+   -0.63
+  ],
+  "size": [
+   0.197,
+   0.275,
+   0.112
+  ]
+ },
+ "BotasCombatenteB_Cristal_Cano_E_PedraRaro": {
+  "center": [
+   0.0,
+   0.2,
+   -0.63
+  ],
+  "size": [
+   0.256,
+   0.358,
+   0.146
+  ]
+ },
+ "BotasCombatenteB_Cristal_Cano_E_Placa": {
+  "center": [
+   0.0,
+   0.12,
+   -0.55
+  ],
+  "size": [
+   0.42,
+   0.557,
+   0.165
+  ]
+ },
+ "BotasCombatenteB_Cristal_Cano_E_Tiras": {
+  "center": [
+   0.0,
+   0.11,
+   0.001
+  ],
+  "size": [
+   0.98,
+   0.554,
+   1.042
+  ]
+ },
+ "BotasCombatenteB_Osso_Bota_D_Couro": {
+  "center": [
+   0.005,
+   -0.078,
+   -0.256
+  ],
+  "size": [
+   0.9,
+   0.397,
+   1.343
+  ]
+ },
+ "BotasCombatenteB_Osso_Bota_D_Sola": {
+  "center": [
+   0.005,
+   -0.297,
+   -0.266
+  ],
+  "size": [
+   0.98,
+   0.1,
+   1.423
+  ]
+ },
+ "BotasCombatenteB_Osso_Bota_D_Tiras": {
+  "center": [
+   0.005,
+   -0.066,
+   -0.43
+  ],
+  "size": [
+   0.772,
+   0.098,
+   0.545
+  ]
+ },
+ "BotasCombatenteB_Osso_Bota_E_Couro": {
+  "center": [
+   -0.005,
+   -0.078,
+   -0.256
+  ],
+  "size": [
+   0.9,
+   0.397,
+   1.343
+  ]
+ },
+ "BotasCombatenteB_Osso_Bota_E_Sola": {
+  "center": [
+   -0.005,
+   -0.297,
+   -0.266
+  ],
+  "size": [
+   0.98,
+   0.1,
+   1.423
+  ]
+ },
+ "BotasCombatenteB_Osso_Bota_E_Tiras": {
+  "center": [
+   -0.005,
+   -0.066,
+   -0.43
+  ],
+  "size": [
+   0.772,
+   0.098,
+   0.545
+  ]
+ },
+ "BotasCombatenteB_Osso_Cano_D_Couro": {
+  "center": [
+   0.0,
+   0.07,
+   0.0
+  ],
+  "size": [
+   0.955,
+   0.62,
+   1.017
+  ]
+ },
+ "BotasCombatenteB_Osso_Cano_D_Faixa": {
+  "center": [
+   0.0,
+   0.4,
+   0.0
+  ],
+  "size": [
+   1.02,
+   0.08,
+   1.081
+  ]
+ },
+ "BotasCombatenteB_Osso_Cano_D_Pedra": {
+  "center": [
+   0.0,
+   0.2,
+   -0.63
+  ],
+  "size": [
+   0.197,
+   0.275,
+   0.112
+  ]
+ },
+ "BotasCombatenteB_Osso_Cano_D_PedraRaro": {
+  "center": [
+   0.0,
+   0.2,
+   -0.63
+  ],
+  "size": [
+   0.256,
+   0.358,
+   0.146
+  ]
+ },
+ "BotasCombatenteB_Osso_Cano_D_Placa": {
+  "center": [
+   0.0,
+   0.12,
+   -0.55
+  ],
+  "size": [
+   0.42,
+   0.557,
+   0.165
+  ]
+ },
+ "BotasCombatenteB_Osso_Cano_D_Tiras": {
+  "center": [
+   0.0,
+   0.11,
+   0.001
+  ],
+  "size": [
+   0.98,
+   0.554,
+   1.042
+  ]
+ },
+ "BotasCombatenteB_Osso_Cano_E_Couro": {
+  "center": [
+   0.0,
+   0.07,
+   0.0
+  ],
+  "size": [
+   0.955,
+   0.62,
+   1.017
+  ]
+ },
+ "BotasCombatenteB_Osso_Cano_E_Faixa": {
+  "center": [
+   0.0,
+   0.4,
+   0.0
+  ],
+  "size": [
+   1.02,
+   0.08,
+   1.081
+  ]
+ },
+ "BotasCombatenteB_Osso_Cano_E_Pedra": {
+  "center": [
+   -0.0,
+   0.2,
+   -0.63
+  ],
+  "size": [
+   0.197,
+   0.275,
+   0.112
+  ]
+ },
+ "BotasCombatenteB_Osso_Cano_E_PedraRaro": {
+  "center": [
+   0.0,
+   0.2,
+   -0.63
+  ],
+  "size": [
+   0.256,
+   0.358,
+   0.146
+  ]
+ },
+ "BotasCombatenteB_Osso_Cano_E_Placa": {
+  "center": [
+   0.0,
+   0.12,
+   -0.55
+  ],
+  "size": [
+   0.42,
+   0.557,
+   0.165
+  ]
+ },
+ "BotasCombatenteB_Osso_Cano_E_Tiras": {
+  "center": [
+   0.0,
+   0.11,
+   0.001
+  ],
+  "size": [
+   0.98,
+   0.554,
+   1.042
+  ]
+ },
+ "BotasGuardiaoA_Cristal_Bota_D_Couro": {
+  "center": [
+   0.005,
+   -0.068,
+   -0.256
+  ],
+  "size": [
+   0.9,
+   0.376,
+   1.343
+  ]
+ },
+ "BotasGuardiaoA_Cristal_Bota_D_Placa": {
+  "center": [
+   0.005,
+   -0.107,
+   -0.787
+  ],
+  "size": [
+   0.96,
+   0.26,
+   0.36
+  ]
+ },
+ "BotasGuardiaoA_Cristal_Bota_D_Sola": {
+  "center": [
+   0.005,
+   -0.282,
+   -0.266
+  ],
+  "size": [
+   0.98,
+   0.13,
+   1.423
+  ]
+ },
+ "BotasGuardiaoA_Cristal_Bota_E_Couro": {
+  "center": [
+   -0.005,
+   -0.068,
+   -0.256
+  ],
+  "size": [
+   0.9,
+   0.376,
+   1.343
+  ]
+ },
+ "BotasGuardiaoA_Cristal_Bota_E_Placa": {
+  "center": [
+   -0.005,
+   -0.107,
+   -0.787
+  ],
+  "size": [
+   0.96,
+   0.26,
+   0.36
+  ]
+ },
+ "BotasGuardiaoA_Cristal_Bota_E_Sola": {
+  "center": [
+   -0.005,
+   -0.282,
+   -0.266
+  ],
+  "size": [
+   0.98,
+   0.13,
+   1.423
+  ]
+ },
+ "BotasGuardiaoA_Cristal_Cano_D_Couro": {
+  "center": [
+   0.0,
+   0.13,
+   0.0
+  ],
+  "size": [
+   0.964,
+   0.74,
+   1.027
+  ]
+ },
+ "BotasGuardiaoA_Cristal_Cano_D_Faixa": {
+  "center": [
+   0.0,
+   0.51,
+   0.0
+  ],
+  "size": [
+   1.04,
+   0.1,
+   1.102
+  ]
+ },
+ "BotasGuardiaoA_Cristal_Cano_D_Nos": {
+  "center": [
+   -0.0,
+   0.14,
+   -0.663
+  ],
+  "size": [
+   0.693,
+   0.637,
+   0.272
+  ]
+ },
+ "BotasGuardiaoA_Cristal_Cano_D_Pedra": {
+  "center": [
+   0.0,
+   0.22,
+   -0.66
+  ],
+  "size": [
+   0.233,
+   0.325,
+   0.133
+  ]
+ },
+ "BotasGuardiaoA_Cristal_Cano_D_PedraRaro": {
+  "center": [
+   0.0,
+   0.22,
+   -0.66
+  ],
+  "size": [
+   0.302,
+   0.423,
+   0.173
+  ]
+ },
+ "BotasGuardiaoA_Cristal_Cano_D_Placa": {
+  "center": [
+   0.0,
+   0.216,
+   -0.59
+  ],
+  "size": [
+   0.794,
+   0.833,
+   0.185
+  ]
+ },
+ "BotasGuardiaoA_Cristal_Cano_E_Couro": {
+  "center": [
+   0.0,
+   0.13,
+   0.0
+  ],
+  "size": [
+   0.964,
+   0.74,
+   1.027
+  ]
+ },
+ "BotasGuardiaoA_Cristal_Cano_E_Faixa": {
+  "center": [
+   0.0,
+   0.51,
+   0.0
+  ],
+  "size": [
+   1.04,
+   0.1,
+   1.102
+  ]
+ },
+ "BotasGuardiaoA_Cristal_Cano_E_Nos": {
+  "center": [
+   0.0,
+   0.14,
+   -0.663
+  ],
+  "size": [
+   0.693,
+   0.637,
+   0.272
+  ]
+ },
+ "BotasGuardiaoA_Cristal_Cano_E_Pedra": {
+  "center": [
+   -0.0,
+   0.22,
+   -0.66
+  ],
+  "size": [
+   0.233,
+   0.325,
+   0.133
+  ]
+ },
+ "BotasGuardiaoA_Cristal_Cano_E_PedraRaro": {
+  "center": [
+   0.0,
+   0.22,
+   -0.66
+  ],
+  "size": [
+   0.302,
+   0.423,
+   0.173
+  ]
+ },
+ "BotasGuardiaoA_Cristal_Cano_E_Placa": {
+  "center": [
+   0.0,
+   0.216,
+   -0.59
+  ],
+  "size": [
+   0.794,
+   0.833,
+   0.185
+  ]
+ },
+ "BotasGuardiaoA_Osso_Bota_D_Couro": {
+  "center": [
+   0.005,
+   -0.068,
+   -0.256
+  ],
+  "size": [
+   0.9,
+   0.376,
+   1.343
+  ]
+ },
+ "BotasGuardiaoA_Osso_Bota_D_Placa": {
+  "center": [
+   0.005,
+   -0.107,
+   -0.787
+  ],
+  "size": [
+   0.96,
+   0.26,
+   0.36
+  ]
+ },
+ "BotasGuardiaoA_Osso_Bota_D_Sola": {
+  "center": [
+   0.005,
+   -0.282,
+   -0.266
+  ],
+  "size": [
+   0.98,
+   0.13,
+   1.423
+  ]
+ },
+ "BotasGuardiaoA_Osso_Bota_E_Couro": {
+  "center": [
+   -0.005,
+   -0.068,
+   -0.256
+  ],
+  "size": [
+   0.9,
+   0.376,
+   1.343
+  ]
+ },
+ "BotasGuardiaoA_Osso_Bota_E_Placa": {
+  "center": [
+   -0.005,
+   -0.107,
+   -0.787
+  ],
+  "size": [
+   0.96,
+   0.26,
+   0.36
+  ]
+ },
+ "BotasGuardiaoA_Osso_Bota_E_Sola": {
+  "center": [
+   -0.005,
+   -0.282,
+   -0.266
+  ],
+  "size": [
+   0.98,
+   0.13,
+   1.423
+  ]
+ },
+ "BotasGuardiaoA_Osso_Cano_D_Couro": {
+  "center": [
+   0.0,
+   0.13,
+   0.0
+  ],
+  "size": [
+   0.964,
+   0.74,
+   1.027
+  ]
+ },
+ "BotasGuardiaoA_Osso_Cano_D_Faixa": {
+  "center": [
+   0.0,
+   0.51,
+   0.0
+  ],
+  "size": [
+   1.04,
+   0.1,
+   1.102
+  ]
+ },
+ "BotasGuardiaoA_Osso_Cano_D_Nos": {
+  "center": [
+   0.0,
+   0.14,
+   -0.663
+  ],
+  "size": [
+   0.655,
+   0.59,
+   0.202
+  ]
+ },
+ "BotasGuardiaoA_Osso_Cano_D_Pedra": {
+  "center": [
+   0.0,
+   0.22,
+   -0.66
+  ],
+  "size": [
+   0.233,
+   0.325,
+   0.133
+  ]
+ },
+ "BotasGuardiaoA_Osso_Cano_D_PedraRaro": {
+  "center": [
+   0.0,
+   0.22,
+   -0.66
+  ],
+  "size": [
+   0.302,
+   0.423,
+   0.173
+  ]
+ },
+ "BotasGuardiaoA_Osso_Cano_D_Placa": {
+  "center": [
+   0.0,
+   0.216,
+   -0.59
+  ],
+  "size": [
+   0.794,
+   0.833,
+   0.185
+  ]
+ },
+ "BotasGuardiaoA_Osso_Cano_E_Couro": {
+  "center": [
+   0.0,
+   0.13,
+   0.0
+  ],
+  "size": [
+   0.964,
+   0.74,
+   1.027
+  ]
+ },
+ "BotasGuardiaoA_Osso_Cano_E_Faixa": {
+  "center": [
+   0.0,
+   0.51,
+   0.0
+  ],
+  "size": [
+   1.04,
+   0.1,
+   1.102
+  ]
+ },
+ "BotasGuardiaoA_Osso_Cano_E_Nos": {
+  "center": [
+   0.0,
+   0.14,
+   -0.663
+  ],
+  "size": [
+   0.655,
+   0.59,
+   0.202
+  ]
+ },
+ "BotasGuardiaoA_Osso_Cano_E_Pedra": {
+  "center": [
+   -0.0,
+   0.22,
+   -0.66
+  ],
+  "size": [
+   0.233,
+   0.325,
+   0.133
+  ]
+ },
+ "BotasGuardiaoA_Osso_Cano_E_PedraRaro": {
+  "center": [
+   0.0,
+   0.22,
+   -0.66
+  ],
+  "size": [
+   0.302,
+   0.423,
+   0.173
+  ]
+ },
+ "BotasGuardiaoA_Osso_Cano_E_Placa": {
+  "center": [
+   0.0,
+   0.216,
+   -0.59
+  ],
+  "size": [
+   0.794,
+   0.833,
+   0.185
+  ]
+ },
+ "BotasGuardiaoB_Cristal_Bota_D_Couro": {
+  "center": [
+   0.005,
+   -0.068,
+   -0.256
+  ],
+  "size": [
+   0.9,
+   0.376,
+   1.343
+  ]
+ },
+ "BotasGuardiaoB_Cristal_Bota_D_Placa": {
+  "center": [
+   0.005,
+   -0.087,
+   -0.215
+  ],
+  "size": [
+   0.92,
+   0.34,
+   1.483
+  ]
+ },
+ "BotasGuardiaoB_Cristal_Bota_D_Sola": {
+  "center": [
+   0.005,
+   -0.282,
+   -0.266
+  ],
+  "size": [
+   0.98,
+   0.13,
+   1.423
+  ]
+ },
+ "BotasGuardiaoB_Cristal_Bota_E_Couro": {
+  "center": [
+   -0.005,
+   -0.068,
+   -0.256
+  ],
+  "size": [
+   0.9,
+   0.376,
+   1.343
+  ]
+ },
+ "BotasGuardiaoB_Cristal_Bota_E_Placa": {
+  "center": [
+   -0.005,
+   -0.087,
+   -0.215
+  ],
+  "size": [
+   0.92,
+   0.34,
+   1.483
+  ]
+ },
+ "BotasGuardiaoB_Cristal_Bota_E_Sola": {
+  "center": [
+   -0.005,
+   -0.282,
+   -0.266
+  ],
+  "size": [
+   0.98,
+   0.13,
+   1.423
+  ]
+ },
+ "BotasGuardiaoB_Cristal_Cano_D_Couro": {
+  "center": [
+   0.0,
+   0.11,
+   -0.0
+  ],
+  "size": [
+   0.92,
+   0.7,
+   0.98
+  ]
+ },
+ "BotasGuardiaoB_Cristal_Cano_D_Metal": {
+  "center": [
+   0.0,
+   0.48,
+   0.0
+  ],
+  "size": [
+   1.18,
+   0.1,
+   1.24
+  ]
+ },
+ "BotasGuardiaoB_Cristal_Cano_D_Nos": {
+  "center": [
+   0.555,
+   0.13,
+   0.0
+  ],
+  "size": [
+   0.282,
+   0.597,
+   0.119
+  ]
+ },
+ "BotasGuardiaoB_Cristal_Cano_D_Pedra": {
+  "center": [
+   0.0,
+   0.14,
+   -0.59
+  ],
+  "size": [
+   0.215,
+   0.3,
+   0.122
+  ]
+ },
+ "BotasGuardiaoB_Cristal_Cano_D_PedraRaro": {
+  "center": [
+   0.0,
+   0.14,
+   -0.59
+  ],
+  "size": [
+   0.279,
+   0.39,
+   0.159
+  ]
+ },
+ "BotasGuardiaoB_Cristal_Cano_D_Placa": {
+  "center": [
+   0.0,
+   0.125,
+   -0.0
+  ],
+  "size": [
+   1.168,
+   0.57,
+   1.23
+  ]
+ },
+ "BotasGuardiaoB_Cristal_Cano_E_Couro": {
+  "center": [
+   0.0,
+   0.11,
+   -0.0
+  ],
+  "size": [
+   0.92,
+   0.7,
+   0.98
+  ]
+ },
+ "BotasGuardiaoB_Cristal_Cano_E_Metal": {
+  "center": [
+   0.0,
+   0.48,
+   0.0
+  ],
+  "size": [
+   1.18,
+   0.1,
+   1.24
+  ]
+ },
+ "BotasGuardiaoB_Cristal_Cano_E_Nos": {
+  "center": [
+   -0.555,
+   0.13,
+   0.0
+  ],
+  "size": [
+   0.282,
+   0.597,
+   0.119
+  ]
+ },
+ "BotasGuardiaoB_Cristal_Cano_E_Pedra": {
+  "center": [
+   -0.0,
+   0.14,
+   -0.59
+  ],
+  "size": [
+   0.215,
+   0.3,
+   0.122
+  ]
+ },
+ "BotasGuardiaoB_Cristal_Cano_E_PedraRaro": {
+  "center": [
+   0.0,
+   0.14,
+   -0.59
+  ],
+  "size": [
+   0.279,
+   0.39,
+   0.159
+  ]
+ },
+ "BotasGuardiaoB_Cristal_Cano_E_Placa": {
+  "center": [
+   0.0,
+   0.125,
+   -0.0
+  ],
+  "size": [
+   1.168,
+   0.57,
+   1.23
+  ]
+ },
+ "BotasGuardiaoB_Osso_Bota_D_Couro": {
+  "center": [
+   0.005,
+   -0.068,
+   -0.256
+  ],
+  "size": [
+   0.9,
+   0.376,
+   1.343
+  ]
+ },
+ "BotasGuardiaoB_Osso_Bota_D_Placa": {
+  "center": [
+   0.005,
+   -0.087,
+   -0.215
+  ],
+  "size": [
+   0.92,
+   0.34,
+   1.483
+  ]
+ },
+ "BotasGuardiaoB_Osso_Bota_D_Sola": {
+  "center": [
+   0.005,
+   -0.282,
+   -0.266
+  ],
+  "size": [
+   0.98,
+   0.13,
+   1.423
+  ]
+ },
+ "BotasGuardiaoB_Osso_Bota_E_Couro": {
+  "center": [
+   -0.005,
+   -0.068,
+   -0.256
+  ],
+  "size": [
+   0.9,
+   0.376,
+   1.343
+  ]
+ },
+ "BotasGuardiaoB_Osso_Bota_E_Placa": {
+  "center": [
+   -0.005,
+   -0.087,
+   -0.215
+  ],
+  "size": [
+   0.92,
+   0.34,
+   1.483
+  ]
+ },
+ "BotasGuardiaoB_Osso_Bota_E_Sola": {
+  "center": [
+   -0.005,
+   -0.282,
+   -0.266
+  ],
+  "size": [
+   0.98,
+   0.13,
+   1.423
+  ]
+ },
+ "BotasGuardiaoB_Osso_Cano_D_Couro": {
+  "center": [
+   0.0,
+   0.11,
+   -0.0
+  ],
+  "size": [
+   0.92,
+   0.7,
+   0.98
+  ]
+ },
+ "BotasGuardiaoB_Osso_Cano_D_Metal": {
+  "center": [
+   0.0,
+   0.48,
+   0.0
+  ],
+  "size": [
+   1.18,
+   0.1,
+   1.24
+  ]
+ },
+ "BotasGuardiaoB_Osso_Cano_D_Nos": {
+  "center": [
+   0.555,
+   0.13,
+   0.0
+  ],
+  "size": [
+   0.22,
+   0.55,
+   0.14
+  ]
+ },
+ "BotasGuardiaoB_Osso_Cano_D_Pedra": {
+  "center": [
+   0.0,
+   0.14,
+   -0.59
+  ],
+  "size": [
+   0.215,
+   0.3,
+   0.122
+  ]
+ },
+ "BotasGuardiaoB_Osso_Cano_D_PedraRaro": {
+  "center": [
+   0.0,
+   0.14,
+   -0.59
+  ],
+  "size": [
+   0.279,
+   0.39,
+   0.159
+  ]
+ },
+ "BotasGuardiaoB_Osso_Cano_D_Placa": {
+  "center": [
+   0.0,
+   0.125,
+   -0.0
+  ],
+  "size": [
+   1.168,
+   0.57,
+   1.23
+  ]
+ },
+ "BotasGuardiaoB_Osso_Cano_E_Couro": {
+  "center": [
+   0.0,
+   0.11,
+   -0.0
+  ],
+  "size": [
+   0.92,
+   0.7,
+   0.98
+  ]
+ },
+ "BotasGuardiaoB_Osso_Cano_E_Metal": {
+  "center": [
+   0.0,
+   0.48,
+   0.0
+  ],
+  "size": [
+   1.18,
+   0.1,
+   1.24
+  ]
+ },
+ "BotasGuardiaoB_Osso_Cano_E_Nos": {
+  "center": [
+   -0.555,
+   0.13,
+   0.0
+  ],
+  "size": [
+   0.22,
+   0.55,
+   0.14
+  ]
+ },
+ "BotasGuardiaoB_Osso_Cano_E_Pedra": {
+  "center": [
+   -0.0,
+   0.14,
+   -0.59
+  ],
+  "size": [
+   0.215,
+   0.3,
+   0.122
+  ]
+ },
+ "BotasGuardiaoB_Osso_Cano_E_PedraRaro": {
+  "center": [
+   0.0,
+   0.14,
+   -0.59
+  ],
+  "size": [
+   0.279,
+   0.39,
+   0.159
+  ]
+ },
+ "BotasGuardiaoB_Osso_Cano_E_Placa": {
+  "center": [
+   0.0,
+   0.125,
+   -0.0
+  ],
+  "size": [
+   1.168,
+   0.57,
+   1.23
+  ]
+ },
  "Luvas_Cristal_D_Faixa": {
   "center": [
    0.0,

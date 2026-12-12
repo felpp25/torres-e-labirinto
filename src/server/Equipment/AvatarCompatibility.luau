@@ -25,12 +25,17 @@ export type Fit = {
 	anchor: CFrame?, -- ponto de encaixe no espaço da peça do corpo (eixos do personagem em repouso)
 	measure: number?, -- a medida do corpo (studs)
 	ratio: number?, -- medida ÷ referência
-	scale: number?, -- escala que a peça recebe (a razão presa nos limites)
+	scale: number?, -- escala que a peça recebe (a razão presa nos limites; por eixo: a média geométrica dos três)
+	-- só na medida por eixo (GearFit.perAxis): a medida, a razão e a escala de cada eixo
+	measureAxes: Vector3?,
+	ratioAxes: Vector3?,
+	scaleAxes: Vector3?,
 }
 
 type Joint = {
 	parent: BasePart,
 	point: Vector3, -- o ponto da junta no espaço da peça filha
+	parentPoint: Vector3, -- o mesmo ponto, no espaço da peça pai
 	rest: CFrame, -- peça filha no espaço da peça pai, em repouso
 }
 
@@ -62,12 +67,22 @@ local function readJoints(character: Model): { [BasePart]: Joint }
 			local parent = if a0 then asPart(a0.Parent) else nil
 			local child = if a1 then asPart(a1.Parent) else nil
 			if a0 and a1 and parent and child then
-				joints[child] = { parent = parent, point = a1.Position, rest = a0.CFrame * a1.CFrame:Inverse() }
+				joints[child] = {
+					parent = parent,
+					point = a1.Position,
+					parentPoint = a0.Position,
+					rest = a0.CFrame * a1.CFrame:Inverse(),
+				}
 			end
 		elseif d:IsA("Motor6D") then
 			local parent, child = d.Part0, d.Part1
 			if parent and child then
-				legacy[child] = { parent = parent, point = d.C1.Position, rest = d.C0 * d.C1:Inverse() }
+				legacy[child] = {
+					parent = parent,
+					point = d.C1.Position,
+					parentPoint = d.C0.Position,
+					rest = d.C0 * d.C1:Inverse(),
+				}
 			end
 		end
 	end
@@ -132,8 +147,19 @@ local function incompatible(reason: string, bodyPart: BasePart?): Fit
 	return { verdict = "incompativel", reason = reason, bodyPart = bodyPart }
 end
 
--- Onde e em que escala uma peça da categoria encaixa neste corpo. `reference` = Attribute Medida da peça no cache.
-function AvatarCompatibility.fit(body: Body, categoryName: string, side: GearFit.Side, reference: number): Fit
+-- Razão presa nos limites: a escala, ou nil se passa dos limites duros.
+local function limited(ratio: number, limits: GearFit.Limits): number?
+	if ratio < limits.hardMin or ratio > limits.hardMax then
+		return nil
+	end
+	return math.clamp(ratio, limits.min, limits.max)
+end
+
+local AXIS_NAMES = { "X", "Y", "Z" }
+
+-- Onde e em que escala uma peça da categoria encaixa neste corpo. `reference` = Attribute Medida da peça no cache
+-- (Vector3 na medida por eixo).
+function AvatarCompatibility.fit(body: Body, categoryName: string, side: GearFit.Side, reference: number | Vector3): Fit
 	local category = GearFit.categories[categoryName]
 	if not category then
 		return incompatible(`categoria desconhecida: {categoryName}`)
@@ -151,41 +177,119 @@ function AvatarCompatibility.fit(body: Body, categoryName: string, side: GearFit
 	if not axes or not joint then
 		return incompatible(`{partName} não está ligada ao corpo por juntas`, part)
 	end
+	local up = axes.YVector
 
 	local point: Vector3
 	if category.anchor == "Junta" then
 		point = joint.point
-	else -- FaceDeFora
+	elseif category.anchor == "FaceDeFora" then
 		local out = if side == "D" then axes.XVector else -axes.XVector
 		point = out * span(part.Size, out) / 2
+	else -- EixoDaJuntaDeBaixo
+		local belowName = if category.below then category.below[side] else "a peça de baixo"
+		local below = asPart(body.character:FindFirstChild(belowName))
+		local belowJoint = if below then body.joints[below] else nil
+		if not belowJoint or belowJoint.parent ~= part then
+			return incompatible(`{partName} não tem junta com {belowName}`, part)
+		end
+		point = up * belowJoint.parentPoint:Dot(up)
 	end
+	local anchor = CFrame.new(point) * axes
 
-	local measure: number
-	local measured: string -- o que foi medido, para o motivo
-	if category.measure == "GrossuraDoPai" then
+	-- medida do corpo (número, ou Vector3 na medida por eixo) e o nome de cada uma, para o motivo
+	local measure: number | Vector3
+	local measured: { string }
+	if category.measure == "GrossuraDoPai" or category.measure == "Pe" then
 		local parentAxes = characterAxes(body, joint.parent)
 		if not parentAxes then
 			return incompatible(`{joint.parent.Name} não está ligada ao corpo por juntas`, part)
 		end
-		measure = thickness(joint.parent.Size, parentAxes)
-		measured = `grossura de {joint.parent.Name}`
+		if category.measure == "Pe" then
+			measure = Vector3.new(
+				span(joint.parent.Size, parentAxes.XVector),
+				joint.point:Dot(up) + span(part.Size, up) / 2,
+				span(part.Size, axes.ZVector)
+			)
+			measured = {
+				`largura de {joint.parent.Name}`,
+				`altura da junta de {partName} acima da sola`,
+				`comprimento de {partName}`,
+			}
+		else
+			measure = thickness(joint.parent.Size, parentAxes)
+			measured = { `grossura de {joint.parent.Name}` }
+		end
+	elseif category.measure == "Canela" then
+		measure = Vector3.new(span(part.Size, axes.XVector), thickness(part.Size, axes), span(part.Size, axes.ZVector))
+		measured = { `largura de {partName}`, `grossura de {partName}`, `profundidade de {partName}` }
 	else -- ProfundidadeDaPeca
 		measure = span(part.Size, axes.ZVector)
-		measured = `profundidade de {partName}`
+		measured = { `profundidade de {partName}` }
+	end
+
+	local limits = category.limits
+	if typeof(measure) == "Vector3" then
+		if typeof(reference) ~= "Vector3" then
+			return incompatible("a peça não tem a medida por eixo (Medida tem de ser Vector3)", part)
+		end
+		local measures = { measure.X, measure.Y, measure.Z }
+		local references = { reference.X, reference.Y, reference.Z }
+		local ratios: { number } = {}
+		local scales: { number } = {}
+		local problem: string? = nil
+		local clamped: { string } = {}
+		for i = 1, 3 do
+			if not (references[i] > 0) or not (measures[i] > 0) then
+				return incompatible(`medida inválida ({measured[i]})`, part)
+			end
+			local ratio = measures[i] / references[i]
+			ratios[i] = ratio
+			local s = limited(ratio, limits)
+			if not s then
+				problem = problem
+					or string.format(
+						"corpo %s demais para a peça (%s = %.2f× a referência)",
+						if ratio < limits.hardMin then "pequeno" else "grande",
+						measured[i],
+						ratio
+					)
+				scales[i] = ratio
+			else
+				if s ~= ratio then
+					table.insert(clamped, string.format("%s %.2f× → %.2f×", AXIS_NAMES[i], ratio, s))
+				end
+				scales[i] = s
+			end
+		end
+		local fit: Fit = {
+			verdict = if problem then "incompativel" elseif #clamped > 0 then "ajustado" else "ok",
+			reason = problem or if #clamped > 0 then `escala presa no limite ({table.concat(clamped, ", ")})` else nil,
+			bodyPart = part,
+			anchor = anchor,
+			measureAxes = measure,
+			ratioAxes = Vector3.new(ratios[1], ratios[2], ratios[3]),
+		}
+		if not problem then
+			fit.scaleAxes = Vector3.new(scales[1], scales[2], scales[3])
+			fit.scale = (scales[1] * scales[2] * scales[3]) ^ (1 / 3)
+		end
+		return fit
+	end
+
+	if typeof(reference) ~= "number" then
+		return incompatible("a peça tem medida por eixo numa categoria de medida única", part)
 	end
 	if not (reference > 0) or not (measure > 0) then
 		return incompatible("medida inválida", part)
 	end
-
 	local ratio = measure / reference
-	local limits = category.limits
-	local anchor = CFrame.new(point) * axes
-	if ratio < limits.hardMin or ratio > limits.hardMax then
+	local scale = limited(ratio, limits)
+	if not scale then
 		local fit = incompatible(
 			string.format(
 				"corpo %s demais para a peça (%s = %.2f× a referência)",
 				if ratio < limits.hardMin then "pequeno" else "grande",
-				measured,
+				measured[1],
 				ratio
 			),
 			part
@@ -193,7 +297,6 @@ function AvatarCompatibility.fit(body: Body, categoryName: string, side: GearFit
 		fit.measure, fit.ratio, fit.anchor = measure, ratio, anchor
 		return fit
 	end
-	local scale = math.clamp(ratio, limits.min, limits.max)
 	return {
 		verdict = if scale == ratio then "ok" else "ajustado",
 		reason = if scale == ratio
@@ -263,6 +366,17 @@ function AvatarCompatibility.accessoriesOn(character: Model, part: BasePart): { 
 				table.insert(found, accessory)
 				break
 			end
+		end
+	end
+	return found
+end
+
+-- Acessórios do avatar deste tipo (ex.: o sapato em camadas do pé esquerdo), presos onde for.
+function AvatarCompatibility.accessoriesOfType(character: Model, accessoryType: Enum.AccessoryType): { Accessory }
+	local found: { Accessory } = {}
+	for _, accessory in character:GetChildren() do
+		if accessory:IsA("Accessory") and accessory.AccessoryType == accessoryType then
+			table.insert(found, accessory)
 		end
 	end
 	return found

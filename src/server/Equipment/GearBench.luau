@@ -21,7 +21,15 @@ local GearBench = {}
 local FOLDER_NAME = "DevBench"
 local SPACING = 5 -- studs entre os bonecos
 local DISTANCE = 14 -- da fila até o jogador
-local ORIGINAL_ATTR = "BancadaMaoOriginal" -- transparência da mão quando o boneco nasceu
+local ORIGINAL_ATTR = "BancadaMaoOriginal" -- transparência da mão (e do pé) quando o boneco nasceu
+local EXTREMITIES = { "LeftHand", "RightHand", "LeftFoot", "RightFoot" }
+-- junta do rig onde a peça de âncora "Junta" prende, por peça do corpo
+local JOINT_ATTACHMENT: { [string]: string } = {
+	LeftHand = "LeftWristRigAttachment",
+	RightHand = "RightWristRigAttachment",
+	LeftFoot = "LeftAnkleRigAttachment",
+	RightFoot = "RightAnkleRigAttachment",
+}
 
 type Scales = {
 	height: number,
@@ -123,18 +131,25 @@ local function describe(spec: BodySpec, base: HumanoidDescription): HumanoidDesc
 	return description
 end
 
-local function wearing(defId: string?, rarity: string?): { GearVisualService.Wearing }
+-- `shape` troca a forma da peça (variações em teste, GearFit.shapes) sem mexer no catálogo.
+local function wearing(defId: string?, rarity: string?, shape: string?): { GearVisualService.Wearing }
 	if defId == "none" then
 		return {}
 	end
 	local def = Gear.byId[defId or "LeatherGloves"]
 	assert(def, `peça desconhecida: {defId}`)
+	if shape then
+		assert(GearFit.shapes[shape], `forma desconhecida: {shape}`)
+		local copy = table.clone(def)
+		copy.model = shape
+		def = copy
+	end
 	local chosen: Types.Rarity = if rarity == "Rare" then "Rare" else "Common"
 	return { { def = def, rarity = chosen, slot = def.slot } }
 end
 
 -- Monta a fila à frente do jogador e veste com `defId` (padrão: as Luvas de Osso). Devolve o relatório (JSON).
-function GearBench.build(player: Player, defId: string?, rarity: string?): string
+function GearBench.build(player: Player, defId: string?, rarity: string?, shape: string?): string
 	local character = player.Character
 	assert(character, "jogador sem personagem")
 	local root = character:FindFirstChild("HumanoidRootPart")
@@ -175,7 +190,7 @@ function GearBench.build(player: Player, defId: string?, rarity: string?): strin
 		end
 		dummyHumanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 		for _, part in model:GetDescendants() do
-			if part:IsA("BasePart") and (part.Name == "LeftHand" or part.Name == "RightHand") then
+			if part:IsA("BasePart") and table.find(EXTREMITIES, part.Name) then
 				part:SetAttribute(ORIGINAL_ATTR, part.Transparency)
 			end
 		end
@@ -189,7 +204,7 @@ function GearBench.build(player: Player, defId: string?, rarity: string?): strin
 		local position = Vector3.new(spot.X, ground + height, spot.Z)
 		model:PivotTo(CFrame.lookAt(position, position - forward))
 		model.Parent = bench
-		GearVisualService.dress(model, wearing(defId, rarity))
+		GearVisualService.dress(model, wearing(defId, rarity, shape))
 	end
 	local report = GearBench.report()
 	if #failures > 0 then
@@ -199,9 +214,9 @@ function GearBench.build(player: Player, defId: string?, rarity: string?): strin
 end
 
 -- Veste de novo todos os bonecos ("none" = tira tudo).
-function GearBench.dress(defId: string?, rarity: string?): string
+function GearBench.dress(defId: string?, rarity: string?, shape: string?): string
 	for _, model in dummies() do
-		GearVisualService.dress(model, wearing(defId, rarity))
+		GearVisualService.dress(model, wearing(defId, rarity, shape))
 	end
 	return GearBench.report()
 end
@@ -281,6 +296,7 @@ function GearBench.report(): string
 		local results = model:GetAttribute("EncaixeVeredito")
 		local pieceRows = {}
 		local maxPointError, maxJointError, maxAngle = 0, 0, 0
+		local soleGaps: { [string]: number } = {}
 		for _, piece in model:GetChildren() do
 			if piece.Name ~= "EquipamentoVisual" or not piece:IsA("Model") then
 				continue
@@ -299,14 +315,21 @@ function GearBench.report(): string
 			local bodyPoint = if bodyPart then bodyPart:FindFirstChild(attachmentName) else nil
 			if gearPoint and gearPoint:IsA("Attachment") and bodyPoint and bodyPoint:IsA("Attachment") then
 				maxPointError = math.max(maxPointError, (gearPoint.WorldPosition - bodyPoint.WorldPosition).Magnitude)
-				if category.anchor == "Junta" and bodyPart then
-					-- a luva prende no pulso: o ponto RPG_* tem de estar em cima da junta do rig
-					local wristName = (if sideName == "E" then "Left" else "Right") .. "WristRigAttachment"
-					local wrist = bodyPart:FindFirstChild(wristName)
-					if wrist and wrist:IsA("Attachment") then
-						local distance = (wrist.WorldPosition - bodyPoint.WorldPosition).Magnitude
+				local jointName = if bodyPart then JOINT_ATTACHMENT[bodyPart.Name] else nil
+				if category.anchor == "Junta" and bodyPart and jointName then
+					-- luva e bota prendem na junta (pulso, tornozelo): o ponto RPG_* tem de estar em cima dela
+					local rigPoint = bodyPart:FindFirstChild(jointName)
+					if rigPoint and rigPoint:IsA("Attachment") then
+						local distance = (rigPoint.WorldPosition - bodyPoint.WorldPosition).Magnitude
 						maxJointError = math.max(maxJointError, distance)
 					end
+				end
+				if categoryName == "Bota" and bodyPart and bodyPart:IsA("BasePart") then
+					-- a sola tem de ficar no fundo da caixa do pé (o chão do personagem parado)
+					local box, extents = piece:GetBoundingBox() -- eixos do Handle: os do personagem parado
+					local bottom = box.Position.Y - extents.Y / 2
+					local footBottom = (bodyPart.CFrame * Vector3.new(0, -bodyPart.Size.Y / 2, 0)).Y
+					soleGaps[`{categoryName}_{side}`] = round(bottom - footBottom, 3)
 				end
 				if root then
 					local relative = root.CFrame.Rotation:ToObjectSpace(gearPoint.WorldCFrame.Rotation)
@@ -314,10 +337,14 @@ function GearBench.report(): string
 					maxAngle = math.max(maxAngle, math.deg(angle))
 				end
 			end
-			table.insert(pieceRows, `{categoryName}_{side} x{round(piece:GetAttribute("Escala") :: number? or 0, 3)}`)
+			local axes = piece:GetAttribute("EscalaEixos")
+			local scaleText = if typeof(axes) == "Vector3"
+				then string.format("x(%.2f, %.2f, %.2f)", axes.X, axes.Y, axes.Z)
+				else `x{round(piece:GetAttribute("Escala") :: number? or 0, 3)}`
+			table.insert(pieceRows, `{categoryName}_{side} {scaleText}`)
 		end
 		local hands = {}
-		for _, handName in { "LeftHand", "RightHand" } do
+		for _, handName in EXTREMITIES do
 			local hand = model:FindFirstChild(handName)
 			if hand and hand:IsA("BasePart") then
 				table.insert(hands, `{handName}={round(hand.Transparency, 2)}/{hand:GetAttribute(ORIGINAL_ATTR)}`)
@@ -344,10 +371,13 @@ function GearBench.report(): string
 			juntas = jointKind(model),
 			mao = sizeText(model:FindFirstChild("RightHand")),
 			antebraco = sizeText(model:FindFirstChild("RightLowerArm")),
+			pe = sizeText(model:FindFirstChild("RightFoot")),
+			canela = sizeText(model:FindFirstChild("RightLowerLeg")),
+			solaAcimaDoPe = soleGaps,
 			pecas = pieceRows,
 			veredito = if typeof(results) == "string" then HttpService:JSONDecode(results) else nil,
 			erroPontoPeca = round(maxPointError, 5),
-			erroPontoPulso = round(maxJointError, 5),
+			erroPontoJunta = round(maxJointError, 5),
 			giroGraus = round(maxAngle, 2),
 			maos = hands,
 			acessorios = accessories,

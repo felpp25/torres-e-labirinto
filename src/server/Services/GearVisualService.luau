@@ -8,7 +8,7 @@
 -- EquipmentValidator quando o servidor sobe), escala e solda. A peça que não cabe no avatar não aparece (o bônus
 -- continua valendo): o jogador recebe o Attribute Keys.gearOutOfBodyAttr(slot) com o motivo (o painel mostra). Uma peça de
 -- várias partes (as duas luvas) aparece inteira ou nada.
--- A luva substitui a mão; acessórios do avatar presos na mão somem junto. Tudo volta quando a peça sai (a
+-- A luva substitui a mão e a bota substitui o pé; acessórios do avatar presos neles (e o sapato em camadas) somem junto. Tudo volta quando a peça sai (a
 -- transparência original fica no Attribute EquipEscondido de cada parte escondida). Nada do avatar é apagado.
 -- Refaz quando o equipamento muda (GearService.addChangedListener), quando o personagem nasce, quando a aparência do
 -- avatar chega (troca as peças do corpo e as escalas) e quando uma peça do corpo muda de tamanho.
@@ -49,6 +49,10 @@ export type PieceResult = {
 	measure: number?,
 	ratio: number?,
 	scale: number?,
+	-- medida por eixo (bota): { x, y, z } (o JSON não leva Vector3)
+	measureAxes: { number }?,
+	ratioAxes: { number }?,
+	scaleAxes: { number }?,
 }
 
 local GearVisualService = {}
@@ -80,6 +84,16 @@ local function keyOf(wearing: { Wearing }): string
 		table.insert(parts, `{w.slot}:{w.def.model}|{w.def.tower}|{w.rarity}`)
 	end
 	return table.concat(parts, ",")
+end
+
+local function axesOf(v: Vector3?): { number }?
+	if not v then
+		return nil
+	end
+	local function r(n: number): number
+		return math.round(n * 1000) / 1000
+	end
+	return { r(v.X), r(v.Y), r(v.Z) }
 end
 
 local function hide(part: BasePart)
@@ -144,7 +158,12 @@ function GearVisualService.dress(character: Model, wearing: { Wearing }): { Piec
 			table.insert(results, result)
 			local category = GearFit.categories[ref.category]
 			local reference = if source then source:GetAttribute(GearFit.ATTR_MEASURE) else nil
-			if not source or not source:IsA("Model") or not validPieces[source] or typeof(reference) ~= "number" then
+			if
+				not source
+				or not source:IsA("Model")
+				or not validPieces[source]
+				or (typeof(reference) ~= "number" and typeof(reference) ~= "Vector3")
+			then
 				result.reason = "peça fora do cache ou reprovada pelo validador (ver o console)"
 				blocked = true
 				continue
@@ -152,6 +171,8 @@ function GearVisualService.dress(character: Model, wearing: { Wearing }): { Piec
 			local fit = AvatarCompatibility.fit(body, ref.category, ref.side, reference)
 			result.verdict, result.reason = fit.verdict, fit.reason
 			result.measure, result.ratio, result.scale = fit.measure, fit.ratio, fit.scale
+			result.measureAxes, result.ratioAxes = axesOf(fit.measureAxes), axesOf(fit.ratioAxes)
+			result.scaleAxes = axesOf(fit.scaleAxes)
 			if fit.verdict == "incompativel" then
 				blocked = true
 			else
@@ -166,8 +187,9 @@ function GearVisualService.dress(character: Model, wearing: { Wearing }): { Piec
 			local attachmentName = plan.category.attachment[plan.ref.side]
 			local attachment = AvatarCompatibility.attachmentFor(plan.fit, attachmentName)
 			local bodyPart = plan.fit.bodyPart
-			local model = if attachment and plan.fit.scale
-				then EquipmentFitting.mount(plan.source, attachmentName, attachment, plan.fit.scale, theme, rare)
+			local scale: (number | Vector3)? = plan.fit.scaleAxes or plan.fit.scale
+			local model = if attachment and scale
+				then EquipmentFitting.mount(plan.source, attachmentName, attachment, scale, theme, rare)
 				else nil
 			if not model or not bodyPart then
 				plan.result.verdict, plan.result.reason = "incompativel", "falha ao montar a peça"
@@ -178,11 +200,19 @@ function GearVisualService.dress(character: Model, wearing: { Wearing }): { Piec
 			model:SetAttribute(GearFit.ATTR_SIDE, plan.ref.side)
 			model:SetAttribute("Slot", w.slot)
 			model:SetAttribute("Escala", plan.fit.scale)
+			model:SetAttribute("EscalaEixos", plan.fit.scaleAxes)
 			model:SetAttribute("Veredito", plan.fit.verdict)
 			model.Parent = character
 			if plan.category.hideBodyPart then
 				hide(bodyPart)
-				for _, accessory in AvatarCompatibility.accessoriesOn(character, bodyPart) do
+				local accessories = AvatarCompatibility.accessoriesOn(character, bodyPart)
+				local accessoryType = plan.category.hideAccessoryType
+				if accessoryType then
+					for _, accessory in AvatarCompatibility.accessoriesOfType(character, accessoryType[plan.ref.side]) do
+						table.insert(accessories, accessory)
+					end
+				end
+				for _, accessory in accessories do
 					local handle = accessory:FindFirstChild("Handle")
 					if handle and handle:IsA("BasePart") then
 						hide(handle)

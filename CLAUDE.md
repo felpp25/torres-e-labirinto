@@ -215,7 +215,19 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     12 bonecos em fila à frente do jogador (`workspace.DevBench`: o corpo dele, 3 escalas e 8 pacotes do catálogo) e
     veste a peça; `"GearBenchPlay"("walk" | "run" | "dance" | ... | "stop")` anima todos; `"GearBenchReport"()` = JSON
     por boneco (erro do ponto, giro, veredito, mãos e acessórios escondidos). O Animator deixa a última pose no
-    `Transform` das juntas: meça o repouso depois do `"stop"` (ele zera), senão aparece um "giro" falso.
+    `Transform` das juntas: meça o repouso depois do `"stop"` (ele zera), senão aparece um "giro" falso. O `"stop"`
+    zera só no servidor (o `Transform` não replica): para FOTOS, zere também no cliente pelo `execute_luau`.
+    `forma` (3º argumento de `"GearBench"`/`"GearBenchDress"`) veste outra forma do `GearFit.shapes` (variações em
+    teste) sem mexer no catálogo; o validador confere toda pasta de forma conhecida que existir no cache.
+    **Botas (12/12, Fase 5):** duas peças por pé, modeladas JÁ VESTIDAS no .py (pé direito do avatar de referência,
+    origem no tornozelo, frente = +Y do Blender; a esquerda é espelhada): `Bota` (substitui o pé, presa no tornozelo)
+    e `Cano` (em volta da canela, no eixo dela na altura do tornozelo). Escala POR EIXO (`Medida` = Vector3;
+    `GearFit.perAxis`; `EquipmentFitting` estica cada malha a partir do Handle): a bota segue largura da canela,
+    altura tornozelo-sola (a sola fica no chão) e comprimento do pé; o cano segue largura, grossura e profundidade da
+    canela. Cano oval em superelipse (expoente 4): com elipse, as quinas da canela "quadrada" furavam o cano.
+    Malhas vestidas no GLB: `<Forma>_<Marca>_<Categoria>_<Lado>_<papel>` (o `equipamentos-modelos.luau` só põe Handle
+    e Medida). No Edit, o `require` em cache faz o validador clonado usar o GearFit VELHO depois de mudar categorias:
+    monte o cache e confira pelo console do Play (`[Equip]`), que roda os módulos novos.
   - **Fornax (etapa 4):** o BossService escala o modelo vestido para `modelHeight` (Attribute `Escala` no modelo; o
     cliente escala a subida e descida das poses). Fases, ultimate, janela exposta e sono são dados do BossDef
     (`phases`, `ultimate`, `exposed`, `sleeps`, `comboFromPhase`); Attributes do modelo: `Dormindo`, `Exposto`,
