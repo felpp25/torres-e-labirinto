@@ -70,8 +70,11 @@ GearFit.MIN_EXTENT = 0.05
 -- 0,25 a peça não aparece: o Chibi (soco: 0,22) tem a caixa da mão com 1,95 de altura e o meio abaixo do chão, e o soco
 -- ficaria flutuando onde não há mão.
 local HAND_LIMITS: Limits = table.freeze({ min = 0.35, max = 1.6, hardMin = 0.25, hardMax = 2.2 })
--- Botas (bota e cano): começam com os limites da mão; a bancada calibra.
-local FOOT_LIMITS: Limits = table.freeze({ min = 0.35, max = 1.6, hardMin = 0.25, hardMax = 2.2 })
+-- Botas (bota e cano; medida POR EIXO, cada eixo confere os limites), calibradas na bancada de 12 corpos (12/12, aprovado
+-- pelo designer). O máximo sobe para 2,0 porque a altura do pé (tornozelo até a sola) varia muito: o Grande mede 1,83 no
+-- pé esquerdo e o Esbelto 1,64; com o máximo 1,6 a bota ficava baixa e a sola flutuava. O menor medido: 0,34 (cano do
+-- Pinguim, sobe para 0,35). Abaixo de 0,25 a bota não aparece: o pé do Chibi tem 0,19 de altura e 0,10 de comprimento.
+local FOOT_LIMITS: Limits = table.freeze({ min = 0.35, max = 2.0, hardMin = 0.25, hardMax = 2.2 })
 
 -- Locais anotados: sem o tipo, o verificador alarga "Junta" / "E" para string.
 local CATEGORIES: { [string]: Category } = {
@@ -137,11 +140,8 @@ local BOOT_PIECES: { PieceRef } = {
 local SHAPES: { [string]: { PieceRef } } = {
 	Luvas = { { category = "Luva", side = "E" }, { category = "Luva", side = "D" } },
 	Soco = { { category = "Soco", side = "E" }, { category = "Soco", side = "D" } },
-	-- Botas: as variações A e B de cada uma ficam no cache até o designer escolher (scripts/blender/equipamentos.py)
-	BotasCombatenteA = BOOT_PIECES,
-	BotasCombatenteB = BOOT_PIECES,
-	BotasGuardiaoA = BOOT_PIECES,
-	BotasGuardiaoB = BOOT_PIECES,
+	BotasCombatente = BOOT_PIECES,
+	BotasGuardiao = BOOT_PIECES,
 }
 for _, refs in SHAPES do
 	if table.isfrozen(refs) then

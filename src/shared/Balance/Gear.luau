@@ -75,6 +75,7 @@ local COMBATANT_BOOTS: Types.GearDef = {
 	attributes = points({ Strength = 1, Vitality = 1 }),
 	minLevel = 1,
 	tower = 1,
+	model = "BotasCombatente",
 }
 local COMBATANT_BRACELET: Types.GearDef = {
 	id = "CombatantBracelet",
@@ -137,6 +138,7 @@ local GUARDIAN_BOOTS: Types.GearDef = {
 	attributes = points({ Defense = 1, Vitality = 1 }),
 	minLevel = 1,
 	tower = 1,
+	model = "BotasGuardiao",
 }
 local GUARDIAN_BRACELET: Types.GearDef = {
 	id = "GuardianBracelet",

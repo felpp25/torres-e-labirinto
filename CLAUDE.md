@@ -228,6 +228,8 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     Malhas vestidas no GLB: `<Forma>_<Marca>_<Categoria>_<Lado>_<papel>` (o `equipamentos-modelos.luau` só põe Handle
     e Medida). No Edit, o `require` em cache faz o validador clonado usar o GearFit VELHO depois de mudar categorias:
     monte o cache e confira pelo console do Play (`[Equip]`), que roda os módulos novos.
+    Formas finais (escolhidas em 12/12): `BotasCombatente` e `BotasGuardiao` (`model` das Botas no Balance/Gear;
+    limites do pé 0,35–2,0, duros 0,25–2,2). As variações recusadas ficaram no commit `bad181b`. v297 = botas finais.
   - **Fornax (etapa 4):** o BossService escala o modelo vestido para `modelHeight` (Attribute `Escala` no modelo; o
     cliente escala a subida e descida das poses). Fases, ultimate, janela exposta e sono são dados do BossDef
     (`phases`, `ultimate`, `exposed`, `sleeps`, `comboFromPhase`); Attributes do modelo: `Dormindo`, `Exposto`,

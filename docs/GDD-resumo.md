@@ -747,7 +747,7 @@ temas").
 - **Encaixe universal (12/12, aprovado pelo designer):** **a peça se adapta ao avatar**, nunca o contrário: o jogo
   não muda as proporções do corpo do jogador nem apaga acessórios dele.
   1. **Sem slots novos:** as categorias de encaixe são partes visuais dos 7 slots que já existem. Arma Luvas = 2 luvas;
-     Botas = 2 botas; Armadura = peitoral + 2 ombreiras; Capacete = elmo. A capa fica reservada (não há slot) e o save
+     Botas = bota e cano em cada pé; Armadura = peitoral + 2 ombreiras; Capacete = elmo. A capa fica reservada (não há slot) e o save
      não muda.
   2. **A prova de conceito usa a luva de hoje** (o redesenho vem depois, já no padrão novo).
   3. **A luva continua substituindo a mão** do avatar (a mão fica invisível e volta quando a luva sai).
@@ -767,6 +767,21 @@ temas").
     (0,22×) fica sem soco, com o aviso no painel: a caixa da mão dele tem 1,95 de altura com o meio abaixo do chão, e o
     soco flutuaria onde não há mão. Em mãos que pendem inclinadas, o soco fica até 0,1 stud afastado (o ponto sai da
     face da caixa da mão); no redesenho das peças, prender no ponto da palma (Grip, que todo R15 tem).
+  - **Botas (12/12, Fase 5, aprovadas pelo designer):** cada pé leva duas partes: a **bota** substitui o pé (o pé e o
+    calçado do avatar somem enquanto ela estiver equipada) e o **cano** fica em volta da canela. As duas crescem
+    **por eixo**, não por igual: a bota segue a largura da canela, a altura do tornozelo até o chão e o comprimento do
+    pé (a sola fica sempre no chão); o cano segue a largura e a profundidade da canela. O cano é um oval quase quadrado:
+    com a elipse, as quinas das canelas "quadradas" furavam o couro.
+    Desenhos escolhidos entre duas variações de cada: **Botas do Combatente** = o ícone "Botas" vestido (couro, dobra
+    clara em cima, faixa com a pedra na frente do cano); **Botas do Guardião** = grevas (greva grande de osso na frente
+    da canela com tachas nos cantos, biqueira de osso, sola mais grossa). Descartados: Combatente com tiras cruzadas e
+    caneleira; Guardião de anéis de osso empilhados com espinhos.
+    Limites: cada eixo vai de 0,35× a **2,0×** (preso no limite entre 0,25× e 0,35× ou 2,0× e 2,2×; fora disso a bota
+    não aparece). O máximo é maior que o da mão porque a altura do pé varia muito: o Grande mede 1,83× no pé esquerdo
+    e o Esbelto 1,64×; com 1,6× a sola deles flutuava. Bancada de 12 corpos, nas duas botas: 10 corpos ok com a sola
+    no chão; o Pinguim fica com o cano preso no mínimo (0,34× → 0,35×); o Chibi fica sem botas (o pé dele tem 0,19× de
+    altura e 0,10× de comprimento), com o bônus valendo e o aviso no painel. Pernas muito juntas (MulherUrbana,
+    Músculo, Bloco) encostam uma bota na outra.
 
 - Efeito num Lutador nível 10 (14 FOR, 13 VIT, 230 de vida sem nada): Combatente Comum + Soco Comum = **+29% de
   dano**, 270 de vida; Combatente Raro + Soco Raro = **+61% de dano**, 310 de vida; Guardião Raro + Luvas Raras =

@@ -250,14 +250,9 @@ def stud(c, name, x, y, z, angle):
         rpart("Nos", name, move(knob, x=x, y=y, z=z), c, bevel=0.05)
 
 
-def instep(y, top, toe):
-    """Altura do topo da gáspea em `y` (ela desce do calcanhar para o bico)."""
-    y0, y1 = HEEL - 0.05, TOE + 0.05
-    return top - (top - toe) * (y - y0) / (y1 - y0)
-
-
-def botas_combatente_a(mark, rarity):
-    """A: o ícone "Botas" vestido. Couro com dobra clara em cima, faixa no meio do cano com a pedra na frente."""
+# Desenhos escolhidos pelo designer em 12/12, entre duas variações de cada (as recusadas estão no commit bad181b).
+def botas_combatente(mark, rarity):
+    """O ícone "Botas" vestido. Couro com dobra clara em cima, faixa no meio do cano com a pedra na frente."""
     c = theme(mark, rarity)
     with on("Bota"):
         boot_foot(c)
@@ -269,30 +264,8 @@ def botas_combatente_a(mark, rarity):
     return "bota"
 
 
-def botas_combatente_b(mark, rarity):
-    """B: botas de luta: cano baixo amarrado com tiras cruzadas, caneleira de osso na frente com a pedra."""
-    c = theme(mark, rarity)
-    with on("Bota"):
-        boot_foot(c, top=0.04, toe=-0.08)
-        for i, y in enumerate((0.3, 0.56)):  # tiras cruzadas por cima do peito do pé
-            band = rotate(rotate(bm_cube(0.78, 0.11, 0.07), "X", -5), "Z", 14 if i else -14)
-            rpart("Tiras", f"TiraPe{i}", move(band, x=FOOT_X, y=y, z=instep(y, 0.04, -0.08) - 0.03), c, bevel=0.025)
-    with on("Cano"):
-        rpart("Couro", "Cano", tube(*SHIN, -0.24, 0.38, flare=1.04), c, bevel=0.03)
-        for i, z in enumerate((-0.04, 0.12, 0.28)):
-            wrap = rotate(tube(SHIN[0] + 0.03, SHIN[1] + 0.03, -0.045, 0.045), "X", 8 if i % 2 else -8)
-            wrap = move(wrap, z=z)
-            rpart("Tiras", f"Tira{i}", wrap, c)
-        rpart("Faixa", "Borda", tube(SHIN[0] + 0.04, SHIN[1] + 0.04, 0.36, 0.44, flare=1.02), c)
-        plate = rotate(bm_cube(0.42, 0.12, 0.56), "X", -6)
-        px, py, _ = on_shin(90, 0.0, out=0.06)
-        rpart("Placa", "Caneleira", move(plate, x=px, y=py, z=0.12), c, bevel=0.07)
-        stone(c, rarity, px, py + 0.08, 0.2)
-    return "bota"
-
-
-def botas_guardiao_a(mark, rarity):
-    """A: grevas. Bota de couro com uma greva grande de osso cobrindo a canela, tachas dos lados, biqueira de osso."""
+def botas_guardiao(mark, rarity):
+    """Grevas. Bota de couro com uma greva grande de osso cobrindo a canela, tachas dos lados, biqueira de osso."""
     c = theme(mark, rarity)
     with on("Bota"):
         _, y1 = boot_foot(c, sole=0.13)
@@ -308,32 +281,6 @@ def botas_guardiao_a(mark, rarity):
             for s in (-1, 1):
                 stud(c, f"Tacha{i}{s}", px + s * 0.25, py + 0.08 + z * 0.09, z, 90 - s * 35)
         stone(c, rarity, px, py + 0.09, 0.22, size=0.13)
-    return "bota"
-
-
-def botas_guardiao_b(mark, rarity):
-    """B: cano de anéis de osso empilhados (cada um mais largo), espinhos do lado de fora, aro em cima."""
-    c = theme(mark, rarity)
-    with on("Bota"):
-        _, y1 = boot_foot(c, sole=0.13)
-        for i in range(2):  # biqueira de duas placas
-            cap = bm_cube(0.92 - i * 0.14, 0.22, 0.22 - i * 0.04)
-            rpart("Placa", f"Biqueira{i}", move(cap, x=FOOT_X, y=y1 - 0.08 - i * 0.2, z=GROUND + 0.2 + i * 0.06), c,
-                  bevel=0.08)
-        heel = bm_cube(0.7, 0.16, 0.3)
-        rpart("Placa", "Calcanhar", move(heel, x=FOOT_X, y=HEEL - 0.08, z=GROUND + 0.28), c, bevel=0.06)
-    with on("Cano"):
-        rpart("Couro", "Cano", tube(*SHIN, -0.24, 0.46), c, bevel=0.03)
-        for i in range(3):
-            z0 = -0.16 + i * 0.2
-            grow = 0.05 + i * 0.025
-            ring = tube(SHIN[0] + grow, SHIN[1] + grow, z0, z0 + 0.17, flare=1.06)
-            rpart("Placa", f"Anel{i}", ring, c, bevel=0.05)
-        rpart("Metal", "Aro", tube(SHIN[0] + 0.13, SHIN[1] + 0.13, 0.43, 0.53), c, bevel=0.03)
-        for i, z in enumerate((-0.07, 0.13, 0.33)):
-            sx, sy, _ = on_shin(0, z, out=0.07 + i * 0.025)
-            stud(c, f"Espinho{i}", sx, sy, z, 0)
-        stone(c, rarity, *on_shin(90, 0.14, out=0.1), size=0.12)
     return "bota"
 
 
@@ -355,11 +302,10 @@ class on:
 # Ponto de encaixe de cada peça das botas, no espaço da bota direita (as malhas sobem relativas a ele).
 ANCHORS = {"Bota": (0.0, 0.0, 0.0), "Cano": (AXIS[0], AXIS[1], 0.0)}
 
+# Forma (Balance/Gear > model; shared/GearFit.shapes) -> modelo
 BOOTS = {
-    "BotasCombatenteA": botas_combatente_a,
-    "BotasCombatenteB": botas_combatente_b,
-    "BotasGuardiaoA": botas_guardiao_a,
-    "BotasGuardiaoB": botas_guardiao_b,
+    "BotasCombatente": botas_combatente,
+    "BotasGuardiao": botas_guardiao,
 }
 
 # nome -> (modelo, marca, raridade)
