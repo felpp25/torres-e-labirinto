@@ -237,9 +237,12 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     fechado (pedido do designer: ajuda as animações de golpe). As duas armas = peça `Luva` (punho fechado que substitui a
     mão, presa no pulso) + peça `Bracal` (no antebraço, âncora `EixoDaJuntaDeBaixo` e medida por eixo como o cano da
     bota: fica com o antebraço quando o pulso dobra). Modeladas JÁ VESTIDAS no .py (mão direita, origem no pulso; o
-    caminho antigo das malhas "aprovadas em 08/12" saiu do `equipamentos-modelos.luau`). Variações em teste: `Luvas`/
-    `LuvasB` e `Soco`/`SocoB`; comparar no avatar do jogador com `"GearLineup"(player, { formas }, defId?, raridade?)`
-    (uma cópia do avatar por forma, em fila). Asset `74872521249804` revisão 5.
+    caminho antigo das malhas "aprovadas em 08/12" saiu do `equipamentos-modelos.luau`). **Escolhidas pelo designer
+    (12/12, no avatar):** Luvas = manopla rúnica (barra de espinhos nos nós, pedra no dorso, braçal em sino com
+    espinhos), Soco = soco de anéis (punho enfaixado, um anel por dedo, barra com tachas). As variações recusadas ficaram
+    no commit `5934f45`. Comparar formas no avatar do jogador: `"GearLineup"(player, { formas }, defId?, raridade?)`
+    (uma cópia do avatar por forma, em fila). Asset `74872521249804` revisão 6 (bancada de 12 corpos: ok em todos; 2
+    "ajustado" pelo limite de escala).
   - **Fornax (etapa 4):** o BossService escala o modelo vestido para `modelHeight` (Attribute `Escala` no modelo; o
     cliente escala a subida e descida das poses). Fases, ultimate, janela exposta e sono são dados do BossDef
     (`phases`, `ultimate`, `exposed`, `sleeps`, `comboFromPhase`); Attributes do modelo: `Dormindo`, `Exposto`,

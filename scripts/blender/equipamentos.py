@@ -14,8 +14,8 @@ Malhas para o jogo (`-- --glb [arquivo]`): lobby1-claude-code/modelos/equipament
 centro de cada malha), uma malha por PAPEL de cada forma (o jogo pinta pelo tema da torre e pela raridade). Sobe pelo
 Open Cloud (nova versão do mesmo asset) e scripts/equipamentos-modelos.luau monta ServerStorage.EquipamentosModelos.
 
-Desenho aprovado (08/12, prévia "armas do lutador de osso A B C"): A = couro e osso, a mais perto do ícone "Arma".
-Descartados: B (manopla robusta: punho fechado, carapaça e presas de osso) e C (mágica: faixas e obsidiana que flutua).
+Armas (escolhidas pelo designer em 12/12, depois de ver no avatar): Luvas = manopla rúnica, Soco = soco de anéis, as
+duas de PUNHO FECHADO (ajuda as animações de golpe). As variações recusadas ficaram no commit 5934f45.
 Cada peça tem a MESMA forma em todas as torres e raridades; muda o TEMA (as cores e o material dos detalhes):
 - marca da torre: Torre 1 "de Osso" (osso marfim e obsidiana roxa), Torre 2 "de Cristal" (tecido azul, prata e
   lascas de cristal ciano);
@@ -176,12 +176,6 @@ def fist(c, role="Luva"):
     rpart(role, "Polegar", move(thumb, x=-0.1, y=0.43, z=-0.07), c, bevel=0.09)
 
 
-def back_shield(c, x, points, depth=0.09, role="Placa", name="Placa"):
-    """Placa no dorso da mão: `points` = contorno (y, z) visto de fora."""
-    plate = rotate(I.bm_prism(points, depth), "Z", 90)
-    rpart(role, name, move(plate, x=x), c, bevel=0.03)
-
-
 def tube_at(axis, rx, ry, z0, z1, n=16, flare=1.0, caps=True):
     """Tubo oval (superelipse) vertical em volta de `axis` (x, y), de z0 a z1."""
     bm = bm_cylinder(1.0, z1 - z0, n=n, r2=flare, caps=caps)
@@ -207,38 +201,10 @@ def wrist_collar(c, size):
     rpart("Punho", "Pulso", tube_at((0.0, -0.1), 0.44 * size / 1.3, 0.47 * size / 1.3, -0.12, 0.1), c, bevel=0.03)
 
 
-def manopla_a(mark, rarity):
-    """Manopla de placas: punho de couro (tecido na Torre 2), escudo no dorso com a pedra, um nó de osso (lasca de
-    cristal) em cada dedo e braçal de couro escuro com bordas de osso (prata)."""
-    c = theme(mark, rarity)
-    size = 1.3
-    with on("Luva"):
-        with I.placed(fist_place(size)):
-            fist(c)
-            back_shield(c, 0.43, [(-0.34, 0.38), (0.34, 0.38), (0.4, 0.02), (0.0, -0.2), (-0.4, 0.02)])
-            for i, y in enumerate(FINGERS_Y):
-                z = -0.31 + FINGER_DROP[i]
-                if c["forma"] == "lasca":
-                    spike(c, f"No{i}", 0.3, y, z, (1, 0, -0.9), length=0.3, width=0.085)
-                else:
-                    plate = rotate(bm_cube(0.12, 0.19, 0.25), "Y", 45)
-                    rpart("Nos", f"No{i}", move(plate, x=0.35, y=y, z=z), c, bevel=0.04)
-            stone(c, rarity, 0.5, 0.0, 0.12, flat="x", size=0.15)
-        wrist_collar(c, size)
-    with on("Bracal"):
-        rx, ry = CUFF
-        rpart("Punho", "Bracal", tube_at(FOREARM, rx, ry, -0.1, 0.42, flare=1.08), c, bevel=0.03)
-        rpart("Faixa", "Borda", tube_at(FOREARM, rx + 0.04, ry + 0.04, -0.13, -0.03), c)
-        rpart("Faixa", "BordaAlta", tube_at(FOREARM, rx * 1.08 + 0.04, ry * 1.08 + 0.04, 0.35, 0.45), c)
-        px, py, _ = on_tube(FOREARM, rx * 1.04, ry * 1.04, 0, 0.0, out=0.02)
-        back_shield(c, px, [(py - 0.19, 0.3), (py + 0.19, 0.3), (py + 0.19, 0.06), (py, -0.05), (py - 0.19, 0.06)],
-                    depth=0.07)
-    return "mao"
-
-
-def manopla_b(mark, rarity):
-    """Manopla rúnica: punho maior e mais redondo, uma barra nos nós dos dedos com espinhos de osso (lascas de cristal),
-    pedra grande num aro no dorso e braçal em sino com espinhos (lascas) na borda de cima, do lado de fora."""
+def luvas(mark, rarity):
+    """Manopla rúnica (escolhida pelo designer em 12/12; a "de placas" recusada está no commit 5934f45): punho grande e
+    redondo, uma barra nos nós dos dedos com espinhos de osso (lascas de cristal), pedra grande num aro no dorso e
+    braçal em sino com espinhos (lascas) na borda de cima, do lado de fora."""
     c = theme(mark, rarity)
     size = 1.42
     with on("Luva"):
@@ -285,9 +251,10 @@ def wrapped_fist(c):
 SOCO_SIZE = 1.22
 
 
-def soco_a(mark, rarity):
-    """Soco de anéis: punho enfaixado com um soco inglês GROSSO: um anel em cada dedo, junto dos nós (de fora se veem os
-    quatro anéis em fila), barra na face do golpe com tachas de osso (lascas de cristal) e a pedra na ponta de fora."""
+def soco(mark, rarity):
+    """Soco de anéis (escolhido pelo designer em 12/12; o "de bloco" recusado está no commit 5934f45): punho enfaixado
+    com um soco inglês GROSSO: um anel em cada dedo, junto dos nós (de fora se veem os quatro anéis em fila), barra na
+    face do golpe com tachas de osso (lascas de cristal) e a pedra na ponta de fora."""
     c = theme(mark, rarity)
     with on("Luva"):
         with I.placed(fist_place(SOCO_SIZE)):
@@ -303,23 +270,6 @@ def soco_a(mark, rarity):
                     stud_bm = move(bm_cube(0.17, 0.15, 0.11), x=0.24, y=y, z=-0.57)
                     rpart("Nos", f"Tacha{i}", stud_bm, c, bevel=0.045)
             stone(c, rarity, 0.4, 0.0, -0.47, flat="x", size=0.1)
-    with on("Bracal"):
-        wraps(c)
-    return "mao"
-
-
-def soco_b(mark, rarity):
-    """Soco de bloco: punho enfaixado com um bloco maciço na frente dos nós (que dobra pelo lado de fora), três
-    espinhos de osso (lascas de cristal) e a pedra grande do lado de fora."""
-    c = theme(mark, rarity)
-    with on("Luva"):
-        with I.placed(fist_place(SOCO_SIZE)):
-            wrapped_fist(c)
-            block = rotate(bm_cube(0.58, 1.04, 0.3), "Y", 30)
-            rpart("Metal", "Bloco", move(block, x=0.22, z=-0.4), c, bevel=0.09)
-            for i, y in enumerate((-0.32, 0.0, 0.32)):
-                spike(c, f"Espinho{i}", 0.36, y, -0.5, (0.65, 0, -1), length=0.38, width=0.1)
-            stone(c, rarity, 0.47, 0.0, -0.3, flat="x", size=0.13)
     with on("Bracal"):
         wraps(c)
     return "mao"
@@ -460,12 +410,9 @@ ANCHORS = {
 }
 
 # Forma (Balance/Gear > model; shared/GearFit.shapes) -> modelo. Todas vestidas (uma peça do jogo por bloco `on`).
-# "LuvasB" e "SocoB" = as segundas variações da direção escolhida em 12/12 (para o designer comparar no jogo).
 WORN = {
-    "Luvas": manopla_a,
-    "LuvasB": manopla_b,
-    "Soco": soco_a,
-    "SocoB": soco_b,
+    "Luvas": luvas,
+    "Soco": soco,
     "BotasCombatente": botas_combatente,
     "BotasGuardiao": botas_guardiao,
 }

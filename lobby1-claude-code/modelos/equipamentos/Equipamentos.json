@@ -770,438 +770,6 @@
  "Luvas_Cristal_Bracal_D_Faixa": {
   "center": [
    0.0,
-   0.16,
-   0.0
-  ],
-  "size": [
-   1.16,
-   0.58,
-   1.268
-  ]
- },
- "Luvas_Cristal_Bracal_D_Placa": {
-  "center": [
-   0.54,
-   0.133,
-   0.0
-  ],
-  "size": [
-   0.07,
-   0.335,
-   0.38
-  ]
- },
- "Luvas_Cristal_Bracal_D_Punho": {
-  "center": [
-   0.0,
-   0.16,
-   0.0
-  ],
-  "size": [
-   1.075,
-   0.52,
-   1.183
-  ]
- },
- "Luvas_Cristal_Bracal_E_Faixa": {
-  "center": [
-   0.0,
-   0.16,
-   0.0
-  ],
-  "size": [
-   1.16,
-   0.58,
-   1.268
-  ]
- },
- "Luvas_Cristal_Bracal_E_Placa": {
-  "center": [
-   -0.54,
-   0.133,
-   0.0
-  ],
-  "size": [
-   0.07,
-   0.335,
-   0.38
-  ]
- },
- "Luvas_Cristal_Bracal_E_Punho": {
-  "center": [
-   0.0,
-   0.16,
-   0.0
-  ],
-  "size": [
-   1.075,
-   0.52,
-   1.183
-  ]
- },
- "Luvas_Cristal_Luva_D_Luva": {
-  "center": [
-   -0.006,
-   -0.5,
-   -0.058
-  ],
-  "size": [
-   1.027,
-   1.04,
-   1.274
-  ]
- },
- "Luvas_Cristal_Luva_D_Nos": {
-  "center": [
-   0.512,
-   -1.0,
-   0.02
-  ],
-  "size": [
-   0.29,
-   0.365,
-   0.995
-  ]
- },
- "Luvas_Cristal_Luva_D_Pedra": {
-  "center": [
-   0.65,
-   -0.344,
-   0.02
-  ],
-  "size": [
-   0.209,
-   0.488,
-   0.332
-  ]
- },
- "Luvas_Cristal_Luva_D_PedraRaro": {
-  "center": [
-   0.65,
-   -0.344,
-   0.02
-  ],
-  "size": [
-   0.272,
-   0.634,
-   0.431
-  ]
- },
- "Luvas_Cristal_Luva_D_Placa": {
-  "center": [
-   0.559,
-   -0.376,
-   0.02
-  ],
-  "size": [
-   0.117,
-   0.74,
-   1.03
-  ]
- },
- "Luvas_Cristal_Luva_D_Punho": {
-  "center": [
-   0.0,
-   -0.01,
-   0.1
-  ],
-  "size": [
-   0.88,
-   0.22,
-   0.94
-  ]
- },
- "Luvas_Cristal_Luva_E_Luva": {
-  "center": [
-   0.006,
-   -0.5,
-   -0.058
-  ],
-  "size": [
-   1.027,
-   1.04,
-   1.274
-  ]
- },
- "Luvas_Cristal_Luva_E_Nos": {
-  "center": [
-   -0.512,
-   -1.0,
-   0.02
-  ],
-  "size": [
-   0.29,
-   0.365,
-   0.995
-  ]
- },
- "Luvas_Cristal_Luva_E_Pedra": {
-  "center": [
-   -0.65,
-   -0.344,
-   0.02
-  ],
-  "size": [
-   0.209,
-   0.488,
-   0.332
-  ]
- },
- "Luvas_Cristal_Luva_E_PedraRaro": {
-  "center": [
-   -0.65,
-   -0.344,
-   0.02
-  ],
-  "size": [
-   0.272,
-   0.634,
-   0.431
-  ]
- },
- "Luvas_Cristal_Luva_E_Placa": {
-  "center": [
-   -0.559,
-   -0.376,
-   0.02
-  ],
-  "size": [
-   0.117,
-   0.74,
-   1.03
-  ]
- },
- "Luvas_Cristal_Luva_E_Punho": {
-  "center": [
-   0.0,
-   -0.01,
-   0.1
-  ],
-  "size": [
-   0.88,
-   0.22,
-   0.94
-  ]
- },
- "Luvas_Osso_Bracal_D_Faixa": {
-  "center": [
-   0.0,
-   0.16,
-   0.0
-  ],
-  "size": [
-   1.16,
-   0.58,
-   1.268
-  ]
- },
- "Luvas_Osso_Bracal_D_Placa": {
-  "center": [
-   0.54,
-   0.133,
-   0.0
-  ],
-  "size": [
-   0.07,
-   0.335,
-   0.38
-  ]
- },
- "Luvas_Osso_Bracal_D_Punho": {
-  "center": [
-   0.0,
-   0.16,
-   0.0
-  ],
-  "size": [
-   1.075,
-   0.52,
-   1.183
-  ]
- },
- "Luvas_Osso_Bracal_E_Faixa": {
-  "center": [
-   0.0,
-   0.16,
-   0.0
-  ],
-  "size": [
-   1.16,
-   0.58,
-   1.268
-  ]
- },
- "Luvas_Osso_Bracal_E_Placa": {
-  "center": [
-   -0.54,
-   0.133,
-   0.0
-  ],
-  "size": [
-   0.07,
-   0.335,
-   0.38
-  ]
- },
- "Luvas_Osso_Bracal_E_Punho": {
-  "center": [
-   0.0,
-   0.16,
-   0.0
-  ],
-  "size": [
-   1.075,
-   0.52,
-   1.183
-  ]
- },
- "Luvas_Osso_Luva_D_Luva": {
-  "center": [
-   -0.006,
-   -0.5,
-   -0.058
-  ],
-  "size": [
-   1.027,
-   1.04,
-   1.274
-  ]
- },
- "Luvas_Osso_Luva_D_Nos": {
-  "center": [
-   0.455,
-   -0.89,
-   0.02
-  ],
-  "size": [
-   0.284,
-   0.388,
-   1.066
-  ]
- },
- "Luvas_Osso_Luva_D_Pedra": {
-  "center": [
-   0.65,
-   -0.344,
-   0.02
-  ],
-  "size": [
-   0.209,
-   0.488,
-   0.332
-  ]
- },
- "Luvas_Osso_Luva_D_PedraRaro": {
-  "center": [
-   0.65,
-   -0.344,
-   0.02
-  ],
-  "size": [
-   0.272,
-   0.634,
-   0.431
-  ]
- },
- "Luvas_Osso_Luva_D_Placa": {
-  "center": [
-   0.559,
-   -0.376,
-   0.02
-  ],
-  "size": [
-   0.117,
-   0.74,
-   1.03
-  ]
- },
- "Luvas_Osso_Luva_D_Punho": {
-  "center": [
-   0.0,
-   -0.01,
-   0.1
-  ],
-  "size": [
-   0.88,
-   0.22,
-   0.94
-  ]
- },
- "Luvas_Osso_Luva_E_Luva": {
-  "center": [
-   0.006,
-   -0.5,
-   -0.058
-  ],
-  "size": [
-   1.027,
-   1.04,
-   1.274
-  ]
- },
- "Luvas_Osso_Luva_E_Nos": {
-  "center": [
-   -0.455,
-   -0.89,
-   0.02
-  ],
-  "size": [
-   0.284,
-   0.388,
-   1.066
-  ]
- },
- "Luvas_Osso_Luva_E_Pedra": {
-  "center": [
-   -0.65,
-   -0.344,
-   0.02
-  ],
-  "size": [
-   0.209,
-   0.488,
-   0.332
-  ]
- },
- "Luvas_Osso_Luva_E_PedraRaro": {
-  "center": [
-   -0.65,
-   -0.344,
-   0.02
-  ],
-  "size": [
-   0.272,
-   0.634,
-   0.431
-  ]
- },
- "Luvas_Osso_Luva_E_Placa": {
-  "center": [
-   -0.559,
-   -0.376,
-   0.02
-  ],
-  "size": [
-   0.117,
-   0.74,
-   1.03
-  ]
- },
- "Luvas_Osso_Luva_E_Punho": {
-  "center": [
-   0.0,
-   -0.01,
-   0.1
-  ],
-  "size": [
-   0.88,
-   0.22,
-   0.94
-  ]
- },
- "LuvasB_Cristal_Bracal_D_Faixa": {
-  "center": [
-   0.0,
    0.19,
    0.0
   ],
@@ -1211,7 +779,7 @@
    1.466
   ]
  },
- "LuvasB_Cristal_Bracal_D_Nos": {
+ "Luvas_Cristal_Bracal_D_Nos": {
   "center": [
    0.634,
    0.58,
@@ -1223,7 +791,7 @@
    1.407
   ]
  },
- "LuvasB_Cristal_Bracal_D_Punho": {
+ "Luvas_Cristal_Bracal_D_Punho": {
   "center": [
    0.0,
    0.18,
@@ -1235,7 +803,7 @@
    1.372
   ]
  },
- "LuvasB_Cristal_Bracal_E_Faixa": {
+ "Luvas_Cristal_Bracal_E_Faixa": {
   "center": [
    0.0,
    0.19,
@@ -1247,7 +815,7 @@
    1.466
   ]
  },
- "LuvasB_Cristal_Bracal_E_Nos": {
+ "Luvas_Cristal_Bracal_E_Nos": {
   "center": [
    -0.634,
    0.58,
@@ -1259,7 +827,7 @@
    1.407
   ]
  },
- "LuvasB_Cristal_Bracal_E_Punho": {
+ "Luvas_Cristal_Bracal_E_Punho": {
   "center": [
    0.0,
    0.18,
@@ -1271,7 +839,7 @@
    1.372
   ]
  },
- "LuvasB_Cristal_Luva_D_Faixa": {
+ "Luvas_Cristal_Luva_D_Faixa": {
   "center": [
    0.667,
    -0.406,
@@ -1283,7 +851,7 @@
    0.692
   ]
  },
- "LuvasB_Cristal_Luva_D_Luva": {
+ "Luvas_Cristal_Luva_D_Luva": {
   "center": [
    -0.007,
    -0.548,
@@ -1295,7 +863,7 @@
    1.392
   ]
  },
- "LuvasB_Cristal_Luva_D_Nos": {
+ "Luvas_Cristal_Luva_D_Nos": {
   "center": [
    0.646,
    -1.22,
@@ -1307,7 +875,7 @@
    0.778
   ]
  },
- "LuvasB_Cristal_Luva_D_Pedra": {
+ "Luvas_Cristal_Luva_D_Pedra": {
   "center": [
    0.724,
    -0.406,
@@ -1319,7 +887,7 @@
    0.435
   ]
  },
- "LuvasB_Cristal_Luva_D_PedraRaro": {
+ "Luvas_Cristal_Luva_D_PedraRaro": {
   "center": [
    0.724,
    -0.406,
@@ -1331,7 +899,7 @@
    0.565
   ]
  },
- "LuvasB_Cristal_Luva_D_Placa": {
+ "Luvas_Cristal_Luva_D_Placa": {
   "center": [
    0.478,
    -0.547,
@@ -1343,7 +911,7 @@
    1.278
   ]
  },
- "LuvasB_Cristal_Luva_D_Punho": {
+ "Luvas_Cristal_Luva_D_Punho": {
   "center": [
    0.0,
    -0.01,
@@ -1355,7 +923,7 @@
    1.027
   ]
  },
- "LuvasB_Cristal_Luva_E_Faixa": {
+ "Luvas_Cristal_Luva_E_Faixa": {
   "center": [
    -0.667,
    -0.406,
@@ -1367,7 +935,7 @@
    0.692
   ]
  },
- "LuvasB_Cristal_Luva_E_Luva": {
+ "Luvas_Cristal_Luva_E_Luva": {
   "center": [
    0.007,
    -0.548,
@@ -1379,7 +947,7 @@
    1.392
   ]
  },
- "LuvasB_Cristal_Luva_E_Nos": {
+ "Luvas_Cristal_Luva_E_Nos": {
   "center": [
    -0.646,
    -1.22,
@@ -1391,7 +959,7 @@
    0.778
   ]
  },
- "LuvasB_Cristal_Luva_E_Pedra": {
+ "Luvas_Cristal_Luva_E_Pedra": {
   "center": [
    -0.724,
    -0.406,
@@ -1403,7 +971,7 @@
    0.435
   ]
  },
- "LuvasB_Cristal_Luva_E_PedraRaro": {
+ "Luvas_Cristal_Luva_E_PedraRaro": {
   "center": [
    -0.724,
    -0.406,
@@ -1415,7 +983,7 @@
    0.565
   ]
  },
- "LuvasB_Cristal_Luva_E_Placa": {
+ "Luvas_Cristal_Luva_E_Placa": {
   "center": [
    -0.478,
    -0.547,
@@ -1427,7 +995,7 @@
    1.278
   ]
  },
- "LuvasB_Cristal_Luva_E_Punho": {
+ "Luvas_Cristal_Luva_E_Punho": {
   "center": [
    0.0,
    -0.01,
@@ -1439,7 +1007,7 @@
    1.027
   ]
  },
- "LuvasB_Osso_Bracal_D_Faixa": {
+ "Luvas_Osso_Bracal_D_Faixa": {
   "center": [
    0.0,
    0.19,
@@ -1451,7 +1019,7 @@
    1.466
   ]
  },
- "LuvasB_Osso_Bracal_D_Nos": {
+ "Luvas_Osso_Bracal_D_Nos": {
   "center": [
    0.622,
    0.586,
@@ -1463,7 +1031,7 @@
    1.392
   ]
  },
- "LuvasB_Osso_Bracal_D_Punho": {
+ "Luvas_Osso_Bracal_D_Punho": {
   "center": [
    0.0,
    0.18,
@@ -1475,7 +1043,7 @@
    1.372
   ]
  },
- "LuvasB_Osso_Bracal_E_Faixa": {
+ "Luvas_Osso_Bracal_E_Faixa": {
   "center": [
    0.0,
    0.19,
@@ -1487,7 +1055,7 @@
    1.466
   ]
  },
- "LuvasB_Osso_Bracal_E_Nos": {
+ "Luvas_Osso_Bracal_E_Nos": {
   "center": [
    -0.622,
    0.586,
@@ -1499,7 +1067,7 @@
    1.392
   ]
  },
- "LuvasB_Osso_Bracal_E_Punho": {
+ "Luvas_Osso_Bracal_E_Punho": {
   "center": [
    0.0,
    0.18,
@@ -1511,7 +1079,7 @@
    1.372
   ]
  },
- "LuvasB_Osso_Luva_D_Faixa": {
+ "Luvas_Osso_Luva_D_Faixa": {
   "center": [
    0.667,
    -0.406,
@@ -1523,7 +1091,7 @@
    0.692
   ]
  },
- "LuvasB_Osso_Luva_D_Luva": {
+ "Luvas_Osso_Luva_D_Luva": {
   "center": [
    -0.007,
    -0.548,
@@ -1535,7 +1103,7 @@
    1.392
   ]
  },
- "LuvasB_Osso_Luva_D_Nos": {
+ "Luvas_Osso_Luva_D_Nos": {
   "center": [
    0.633,
    -1.213,
@@ -1547,7 +1115,7 @@
    0.824
   ]
  },
- "LuvasB_Osso_Luva_D_Pedra": {
+ "Luvas_Osso_Luva_D_Pedra": {
   "center": [
    0.724,
    -0.406,
@@ -1559,7 +1127,7 @@
    0.435
   ]
  },
- "LuvasB_Osso_Luva_D_PedraRaro": {
+ "Luvas_Osso_Luva_D_PedraRaro": {
   "center": [
    0.724,
    -0.406,
@@ -1571,7 +1139,7 @@
    0.565
   ]
  },
- "LuvasB_Osso_Luva_D_Placa": {
+ "Luvas_Osso_Luva_D_Placa": {
   "center": [
    0.478,
    -0.547,
@@ -1583,7 +1151,7 @@
    1.278
   ]
  },
- "LuvasB_Osso_Luva_D_Punho": {
+ "Luvas_Osso_Luva_D_Punho": {
   "center": [
    0.0,
    -0.01,
@@ -1595,7 +1163,7 @@
    1.027
   ]
  },
- "LuvasB_Osso_Luva_E_Faixa": {
+ "Luvas_Osso_Luva_E_Faixa": {
   "center": [
    -0.667,
    -0.406,
@@ -1607,7 +1175,7 @@
    0.692
   ]
  },
- "LuvasB_Osso_Luva_E_Luva": {
+ "Luvas_Osso_Luva_E_Luva": {
   "center": [
    0.007,
    -0.548,
@@ -1619,7 +1187,7 @@
    1.392
   ]
  },
- "LuvasB_Osso_Luva_E_Nos": {
+ "Luvas_Osso_Luva_E_Nos": {
   "center": [
    -0.633,
    -1.213,
@@ -1631,7 +1199,7 @@
    0.824
   ]
  },
- "LuvasB_Osso_Luva_E_Pedra": {
+ "Luvas_Osso_Luva_E_Pedra": {
   "center": [
    -0.724,
    -0.406,
@@ -1643,7 +1211,7 @@
    0.435
   ]
  },
- "LuvasB_Osso_Luva_E_PedraRaro": {
+ "Luvas_Osso_Luva_E_PedraRaro": {
   "center": [
    -0.724,
    -0.406,
@@ -1655,7 +1223,7 @@
    0.565
   ]
  },
- "LuvasB_Osso_Luva_E_Placa": {
+ "Luvas_Osso_Luva_E_Placa": {
   "center": [
    -0.478,
    -0.547,
@@ -1667,7 +1235,7 @@
    1.278
   ]
  },
- "LuvasB_Osso_Luva_E_Punho": {
+ "Luvas_Osso_Luva_E_Punho": {
   "center": [
    0.0,
    -0.01,
@@ -2052,390 +1620,6 @@
   ]
  },
  "Soco_Osso_Luva_E_Tiras": {
-  "center": [
-   -0.024,
-   -0.279,
-   0.02
-  ],
-  "size": [
-   0.952,
-   0.366,
-   1.098
-  ]
- },
- "SocoB_Cristal_Bracal_D_Luva": {
-  "center": [
-   0.0,
-   0.15,
-   0.0
-  ],
-  "size": [
-   1.018,
-   0.5,
-   1.121
-  ]
- },
- "SocoB_Cristal_Bracal_D_Tiras": {
-  "center": [
-   0.0,
-   0.16,
-   0.0
-  ],
-  "size": [
-   1.03,
-   0.47,
-   1.13
-  ]
- },
- "SocoB_Cristal_Bracal_E_Luva": {
-  "center": [
-   0.0,
-   0.15,
-   0.0
-  ],
-  "size": [
-   1.018,
-   0.5,
-   1.121
-  ]
- },
- "SocoB_Cristal_Bracal_E_Tiras": {
-  "center": [
-   0.0,
-   0.16,
-   0.0
-  ],
-  "size": [
-   1.03,
-   0.47,
-   1.13
-  ]
- },
- "SocoB_Cristal_Luva_D_Luva": {
-  "center": [
-   -0.006,
-   -0.468,
-   -0.053
-  ],
-  "size": [
-   0.964,
-   0.976,
-   1.196
-  ]
- },
- "SocoB_Cristal_Luva_D_Metal": {
-  "center": [
-   0.268,
-   -0.956,
-   0.02
-  ],
-  "size": [
-   0.706,
-   0.581,
-   1.269
-  ]
- },
- "SocoB_Cristal_Luva_D_Nos": {
-  "center": [
-   0.545,
-   -1.241,
-   0.02
-  ],
-  "size": [
-   0.253,
-   0.389,
-   0.975
-  ]
- },
- "SocoB_Cristal_Luva_D_Pedra": {
-  "center": [
-   0.573,
-   -0.834,
-   0.02
-  ],
-  "size": [
-   0.17,
-   0.396,
-   0.27
-  ]
- },
- "SocoB_Cristal_Luva_D_PedraRaro": {
-  "center": [
-   0.573,
-   -0.834,
-   0.02
-  ],
-  "size": [
-   0.221,
-   0.515,
-   0.351
-  ]
- },
- "SocoB_Cristal_Luva_D_Tiras": {
-  "center": [
-   0.024,
-   -0.279,
-   0.02
-  ],
-  "size": [
-   0.952,
-   0.366,
-   1.098
-  ]
- },
- "SocoB_Cristal_Luva_E_Luva": {
-  "center": [
-   0.006,
-   -0.468,
-   -0.053
-  ],
-  "size": [
-   0.964,
-   0.976,
-   1.196
-  ]
- },
- "SocoB_Cristal_Luva_E_Metal": {
-  "center": [
-   -0.268,
-   -0.956,
-   0.02
-  ],
-  "size": [
-   0.706,
-   0.581,
-   1.269
-  ]
- },
- "SocoB_Cristal_Luva_E_Nos": {
-  "center": [
-   -0.545,
-   -1.241,
-   0.02
-  ],
-  "size": [
-   0.253,
-   0.389,
-   0.975
-  ]
- },
- "SocoB_Cristal_Luva_E_Pedra": {
-  "center": [
-   -0.573,
-   -0.834,
-   0.02
-  ],
-  "size": [
-   0.17,
-   0.396,
-   0.27
-  ]
- },
- "SocoB_Cristal_Luva_E_PedraRaro": {
-  "center": [
-   -0.573,
-   -0.834,
-   0.02
-  ],
-  "size": [
-   0.221,
-   0.515,
-   0.351
-  ]
- },
- "SocoB_Cristal_Luva_E_Tiras": {
-  "center": [
-   -0.024,
-   -0.279,
-   0.02
-  ],
-  "size": [
-   0.952,
-   0.366,
-   1.098
-  ]
- },
- "SocoB_Osso_Bracal_D_Luva": {
-  "center": [
-   0.0,
-   0.15,
-   0.0
-  ],
-  "size": [
-   1.018,
-   0.5,
-   1.121
-  ]
- },
- "SocoB_Osso_Bracal_D_Tiras": {
-  "center": [
-   0.0,
-   0.16,
-   0.0
-  ],
-  "size": [
-   1.03,
-   0.47,
-   1.13
-  ]
- },
- "SocoB_Osso_Bracal_E_Luva": {
-  "center": [
-   0.0,
-   0.15,
-   0.0
-  ],
-  "size": [
-   1.018,
-   0.5,
-   1.121
-  ]
- },
- "SocoB_Osso_Bracal_E_Tiras": {
-  "center": [
-   0.0,
-   0.16,
-   0.0
-  ],
-  "size": [
-   1.03,
-   0.47,
-   1.13
-  ]
- },
- "SocoB_Osso_Luva_D_Luva": {
-  "center": [
-   -0.006,
-   -0.468,
-   -0.053
-  ],
-  "size": [
-   0.964,
-   0.976,
-   1.196
-  ]
- },
- "SocoB_Osso_Luva_D_Metal": {
-  "center": [
-   0.268,
-   -0.956,
-   0.02
-  ],
-  "size": [
-   0.706,
-   0.581,
-   1.269
-  ]
- },
- "SocoB_Osso_Luva_D_Nos": {
-  "center": [
-   0.521,
-   -1.243,
-   0.02
-  ],
-  "size": [
-   0.367,
-   0.463,
-   1.025
-  ]
- },
- "SocoB_Osso_Luva_D_Pedra": {
-  "center": [
-   0.573,
-   -0.834,
-   0.02
-  ],
-  "size": [
-   0.17,
-   0.396,
-   0.27
-  ]
- },
- "SocoB_Osso_Luva_D_PedraRaro": {
-  "center": [
-   0.573,
-   -0.834,
-   0.02
-  ],
-  "size": [
-   0.221,
-   0.515,
-   0.351
-  ]
- },
- "SocoB_Osso_Luva_D_Tiras": {
-  "center": [
-   0.024,
-   -0.279,
-   0.02
-  ],
-  "size": [
-   0.952,
-   0.366,
-   1.098
-  ]
- },
- "SocoB_Osso_Luva_E_Luva": {
-  "center": [
-   0.006,
-   -0.468,
-   -0.053
-  ],
-  "size": [
-   0.964,
-   0.976,
-   1.196
-  ]
- },
- "SocoB_Osso_Luva_E_Metal": {
-  "center": [
-   -0.268,
-   -0.956,
-   0.02
-  ],
-  "size": [
-   0.706,
-   0.581,
-   1.269
-  ]
- },
- "SocoB_Osso_Luva_E_Nos": {
-  "center": [
-   -0.521,
-   -1.243,
-   0.02
-  ],
-  "size": [
-   0.367,
-   0.463,
-   1.025
-  ]
- },
- "SocoB_Osso_Luva_E_Pedra": {
-  "center": [
-   -0.573,
-   -0.834,
-   0.02
-  ],
-  "size": [
-   0.17,
-   0.396,
-   0.27
-  ]
- },
- "SocoB_Osso_Luva_E_PedraRaro": {
-  "center": [
-   -0.573,
-   -0.834,
-   0.02
-  ],
-  "size": [
-   0.221,
-   0.515,
-   0.351
-  ]
- },
- "SocoB_Osso_Luva_E_Tiras": {
   "center": [
    -0.024,
    -0.279,

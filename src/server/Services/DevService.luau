@@ -61,7 +61,7 @@
 --   GearFit, para comparar variações; devolve o relatório JSON), "GearBenchDress"(defId? | "none", raridade?, forma?),
 --   "GearBenchPlay"("idle" | "walk" | "run" | "wave" | "dance" | ... | "stop", velocidade?), "GearBenchReport"() e
 --   "GearBenchClear"(). Comparar variações de uma arma no avatar do jogador: "GearLineup"(player, { formas },
---   defId?, raridade?) (uma cópia do avatar por forma, em fila; ex.: { "Luvas", "LuvasB" }).
+--   defId?, raridade?) (uma cópia do avatar por forma, em fila; ex.: { "Luvas", "Soco" }).
 
 local DataStoreService: DataStoreService = game:GetService("DataStoreService")
 local HttpService: HttpService = game:GetService("HttpService")

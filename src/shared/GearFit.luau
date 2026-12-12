@@ -141,8 +141,8 @@ local BOOT_PIECES: { PieceRef } = {
 	{ category = "Cano", side = "E" },
 	{ category = "Cano", side = "D" },
 }
--- Armas do Lutador: o punho fechado e o braçal em cada mão. "LuvasB" e "SocoB" = as segundas variações (12/12), para o
--- designer comparar no jogo ("GearLineup" do DevService).
+-- Armas do Lutador: o punho fechado e o braçal em cada mão (Luvas = manopla rúnica, Soco = soco de anéis: escolhidas
+-- pelo designer em 12/12; as variações recusadas ficaram no commit 5934f45).
 local HAND_PIECES: { PieceRef } = {
 	{ category = "Luva", side = "E" },
 	{ category = "Luva", side = "D" },
@@ -151,9 +151,7 @@ local HAND_PIECES: { PieceRef } = {
 }
 local SHAPES: { [string]: { PieceRef } } = {
 	Luvas = HAND_PIECES,
-	LuvasB = HAND_PIECES,
 	Soco = HAND_PIECES,
-	SocoB = HAND_PIECES,
 	BotasCombatente = BOOT_PIECES,
 	BotasGuardiao = BOOT_PIECES,
 }

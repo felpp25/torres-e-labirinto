@@ -748,6 +748,12 @@ temas").
   acessórios dão os atributos, mas o personagem continua com a aparência do avatar do jogador. O foco visual é a arma
   (tamanho, ângulo e desenho novos, a partir de referências novas: o desenho atual da luva e do soco foi reprovado).
   As botas abaixo ficaram prontas, mas saíram do corpo; o capacete e o resto da Fase 5 foram abandonados.
+  **Armas escolhidas (12/12, vistas no avatar):** o punho fica SEMPRE fechado, simulando um soco (ajuda as animações
+  de golpe). Cada arma = punho fechado no lugar da mão + braçal no antebraço. Luvas = **manopla rúnica** (barra com
+  espinhos nos nós dos dedos, pedra num aro no dorso, braçal em sino com espinhos na borda); Soco Inglês = **soco de
+  anéis** (punho enfaixado, um anel grosso em cada dedo, barra com tachas na face do golpe, pedra na ponta). Tamanho:
+  o das prévias escolhidas (escala do punho 1,42 na manopla e 1,22 no soco, no `equipamentos.py`). A regra de torres
+  (marca) e raridade (Raro brilha) continua.
 - **Encaixe universal (12/12, aprovado pelo designer):** **a peça se adapta ao avatar**, nunca o contrário: o jogo
   não muda as proporções do corpo do jogador nem apaga acessórios dele.
   1. **Sem slots novos:** as categorias de encaixe são partes visuais dos 7 slots que já existem. Arma Luvas = 2 luvas;
