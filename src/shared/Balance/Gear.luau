@@ -75,7 +75,6 @@ local COMBATANT_BOOTS: Types.GearDef = {
 	attributes = points({ Strength = 1, Vitality = 1 }),
 	minLevel = 1,
 	tower = 1,
-	model = "BotasCombatente",
 }
 local COMBATANT_BRACELET: Types.GearDef = {
 	id = "CombatantBracelet",
@@ -138,7 +137,6 @@ local GUARDIAN_BOOTS: Types.GearDef = {
 	attributes = points({ Defense = 1, Vitality = 1 }),
 	minLevel = 1,
 	tower = 1,
-	model = "BotasGuardiao",
 }
 local GUARDIAN_BRACELET: Types.GearDef = {
 	id = "GuardianBracelet",
@@ -163,6 +161,8 @@ local GUARDIAN_NECKLACE: Types.GearDef = {
 
 -- Armas do Lutador (GDD > Armas): Luvas = inicial (todo Lutador começa com elas), Soco Inglês = intermediária
 -- (cai na Torre 1 enquanto ela for a única torre). O Poder multiplica o dano do tipo da arma.
+-- Só a ARMA aparece no corpo (`model`; decisão do designer em 12/12): capacete, armadura, calças, botas e acessórios
+-- dão os atributos mas não mudam a aparência do personagem.
 -- Os ids vêm dos nomes antigos (Luvas de Couro, Soco Inglês de Ferro) e ficam: estão no save.
 local LEATHER_GLOVES: Types.GearDef = {
 	id = "LeatherGloves",

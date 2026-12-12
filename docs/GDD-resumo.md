@@ -744,6 +744,10 @@ temas").
   Pinguim é nadadeira) e até o GripAttachment vem girado em alguns. Encaixar pela caixa da mão (o jeito de hoje) deixa a
   luva minúscula no Bloco e gigante no Chibi; o caminho em teste é prender pela junta do pulso e medir pelo antebraço.
 
+- **Só a arma aparece no corpo (decisão do designer, 12/12, depois das botas):** capacete, armadura, calças, botas e
+  acessórios dão os atributos, mas o personagem continua com a aparência do avatar do jogador. O foco visual é a arma
+  (tamanho, ângulo e desenho novos, a partir de referências novas: o desenho atual da luva e do soco foi reprovado).
+  As botas abaixo ficaram prontas, mas saíram do corpo; o capacete e o resto da Fase 5 foram abandonados.
 - **Encaixe universal (12/12, aprovado pelo designer):** **a peça se adapta ao avatar**, nunca o contrário: o jogo
   não muda as proporções do corpo do jogador nem apaga acessórios dele.
   1. **Sem slots novos:** as categorias de encaixe são partes visuais dos 7 slots que já existem. Arma Luvas = 2 luvas;
