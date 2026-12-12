@@ -242,7 +242,7 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     espinhos), Soco = soco de anéis (punho enfaixado, um anel por dedo, barra com tachas). As variações recusadas ficaram
     no commit `5934f45`. Comparar formas no avatar do jogador: `"GearLineup"(player, { formas }, defId?, raridade?)`
     (uma cópia do avatar por forma, em fila). Asset `74872521249804` revisão 6 (bancada de 12 corpos: ok em todos; 2
-    "ajustado" pelo limite de escala).
+    "ajustado" pelo limite de escala). v303 = armas finais no cache.
   - **Fornax (etapa 4):** o BossService escala o modelo vestido para `modelHeight` (Attribute `Escala` no modelo; o
     cliente escala a subida e descida das poses). Fases, ultimate, janela exposta e sono são dados do BossDef
     (`phases`, `ultimate`, `exposed`, `sleeps`, `comboFromPhase`); Attributes do modelo: `Dormindo`, `Exposto`,
