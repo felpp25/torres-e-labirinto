@@ -1,197 +1,311 @@
 --!strict
--- A arma equipada aparece nas mãos do personagem (GDD > Equipamentos > "Aparência das peças"). Só visual: o dano e
--- os atributos continuam no GearService/CombatService.
--- Clona a forma de ServerStorage.EquipamentosModelos (scripts/equipamentos-modelos.luau), pinta pelo tema da torre e
--- pela raridade (shared/GearVisuals) e solda cada malha na mão (Weld: acompanha as animações). Feito no servidor: todos
--- os jogadores veem. A luva substitui a mão (a mão do avatar fica invisível enquanto ela está equipada). Sem a pasta do cache (ou forma desconhecida), o personagem fica sem nada nas mãos.
--- Refaz quando o equipamento muda (GearService.addChangedListener), quando o personagem nasce e quando o avatar troca
--- as mãos (a aparência do avatar chega depois do CharacterAdded e substitui as peças do corpo).
+-- As peças equipadas aparecem no corpo do personagem (GDD > Equipamentos > "Aparência das peças" e "Encaixe
+-- universal"). Só visual: o dano e os atributos continuam no GearService/CombatService. Feito no servidor: todos os
+-- jogadores veem; o cliente não manda nada.
+--
+-- A PEÇA SE ADAPTA AO AVATAR: o server/Equipment/AvatarCompatibility lê o corpo (juntas, tamanhos) e diz onde e em que
+-- escala cada peça encaixa; o EquipmentFitting clona a peça do cache (ServerStorage.EquipamentosModelos, conferido pelo
+-- EquipmentValidator quando o servidor sobe), escala e solda. A peça que não cabe no avatar não aparece (o bônus
+-- continua valendo): o jogador recebe o Attribute Keys.gearOutOfBodyAttr(slot) com o motivo (o painel mostra). Uma peça de
+-- várias partes (as duas luvas) aparece inteira ou nada.
+-- A luva substitui a mão; acessórios do avatar presos na mão somem junto. Tudo volta quando a peça sai (a
+-- transparência original fica no Attribute EquipEscondido de cada parte escondida). Nada do avatar é apagado.
+-- Refaz quando o equipamento muda (GearService.addChangedListener), quando o personagem nasce, quando a aparência do
+-- avatar chega (troca as peças do corpo e as escalas) e quando uma peça do corpo muda de tamanho.
 
+local HttpService: HttpService = game:GetService("HttpService")
 local Players: Players = game:GetService("Players")
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage: ServerStorage = game:GetService("ServerStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
+local Gear = require(Shared.Balance.Gear)
+local Keys = require(Shared.Keys)
+local GearFit = require(Shared.GearFit)
 local GearVisuals = require(Shared.GearVisuals)
 
 local PlayerSchema = require(script.Parent.Parent.Data.PlayerSchema)
+local Equipment = script.Parent.Parent.Equipment
+local AvatarCompatibility = require(Equipment.AvatarCompatibility)
+local EquipmentFitting = require(Equipment.EquipmentFitting)
+local EquipmentValidator = require(Equipment.EquipmentValidator)
 local ProgressionService = require(script.Parent.ProgressionService)
 local GearService = require(script.Parent.GearService)
 
-local VISUAL_NAME = "ArmaVisual" -- Model no personagem, um por mão
-type Side = "E" | "D"
-local HANDS: { { side: Side, hand: string } } = {
-	{ side = "E", hand = "LeftHand" },
-	{ side = "D", hand = "RightHand" },
+local VISUAL_NAME = "EquipamentoVisual" -- Model no personagem, um por peça (Attributes Categoria, Lado, Slot...)
+local HIDDEN_ATTR = "EquipEscondido" -- na parte escondida (mão, acessório): a transparência que ela tinha
+local VERDICT_ATTR = "EncaixeVeredito" -- no personagem: JSON com o resultado de cada peça (testes)
+local REFIT_DELAY = 0.1 -- espera para juntar várias mudanças do corpo num encaixe só
+
+export type Wearing = { def: Types.GearDef, rarity: Types.Rarity, slot: Types.EquipSlot }
+
+export type PieceResult = {
+	slot: string,
+	piece: string, -- "Luvas_Osso/Luva_D"
+	verdict: AvatarCompatibility.Verdict,
+	reason: string?,
+	measure: number?,
+	ratio: number?,
+	scale: number?,
 }
-local HIDDEN_ATTR = "ArmaEscondeMao" -- na mão escondida pela luva: a transparência que ela tinha
-local LIGHT_RANGE = 5
-local LIGHT_BRIGHTNESS = 1.2
 
 local GearVisualService = {}
 
-local shown: { [Player]: string } = {} -- o que está nas mãos agora ("Luvas|1|Rare"); "" = nada
-local handWatch: { [Player]: RBXScriptConnection } = {}
+local validPieces: { [Instance]: boolean } = {}
+local shown: { [Player]: string } = {} -- o que está no corpo agora ("Weapon:Luvas|1|Common"); "" = nada
+local watchers: { [Player]: { RBXScriptConnection } } = {}
 
-local function equippedWeapon(player: Player): (Types.GearDef?, Types.Rarity?)
+local function wornBy(player: Player): { Wearing }
+	local wearing: { Wearing } = {}
 	local profile, data = ProgressionService.getLoadedProfile(player)
 	if not profile or not data then
-		return nil, nil
+		return wearing
 	end
-	local slot: Types.EquipSlot = "Weapon"
-	local id = data.equipped[slot]
-	local piece = if id then PlayerSchema.findGear(profile, id) else nil
-	local def = if piece then PlayerSchema.defOf(piece) else nil
-	if not piece or not def then
-		return nil, nil
+	for _, slot: Types.EquipSlot in Gear.slots do
+		local id = data.equipped[slot]
+		local piece = if id then PlayerSchema.findGear(profile, id) else nil
+		local def = if piece then PlayerSchema.defOf(piece) else nil
+		if piece and def and def.model then
+			table.insert(wearing, { def = def, rarity = piece.rarity, slot = slot })
+		end
 	end
-	return def, piece.rarity
+	return wearing
 end
 
--- Tira a arma das mãos e devolve a mão do avatar (a luva esconde a mão; o Attribute guarda a transparência dela).
+local function keyOf(wearing: { Wearing }): string
+	local parts: { string } = {}
+	for _, w in wearing do
+		table.insert(parts, `{w.slot}:{w.def.model}|{w.def.tower}|{w.rarity}`)
+	end
+	return table.concat(parts, ",")
+end
+
+local function hide(part: BasePart)
+	if part:GetAttribute(HIDDEN_ATTR) == nil then
+		part:SetAttribute(HIDDEN_ATTR, part.Transparency)
+	end
+	part.Transparency = 1
+end
+
+-- Tira todas as peças do corpo e devolve o que foi escondido.
 local function clear(character: Model)
 	for _, child in character:GetChildren() do
 		if child.Name == VISUAL_NAME and child:IsA("Model") then
 			child:Destroy()
 		end
 	end
-	for _, entry in HANDS do
-		local hand = character:FindFirstChild(entry.hand)
-		local original = if hand then hand:GetAttribute(HIDDEN_ATTR) else nil
-		if hand and hand:IsA("BasePart") and typeof(original) == "number" then
-			hand.Transparency = original
-			hand:SetAttribute(HIDDEN_ATTR, nil)
+	for _, d in character:GetDescendants() do
+		local original = d:GetAttribute(HIDDEN_ATTR)
+		if d:IsA("BasePart") and typeof(original) == "number" then
+			d.Transparency = original
+			d:SetAttribute(HIDDEN_ATTR, nil)
 		end
 	end
 end
 
-local function hideHand(hand: BasePart)
-	if hand:GetAttribute(HIDDEN_ATTR) == nil then
-		hand:SetAttribute(HIDDEN_ATTR, hand.Transparency)
-	end
-	hand.Transparency = 1
-end
-
--- Monta a forma numa mão. Cada malha guarda no cache a posição em relação à origem do modelo.
-local function attach(
-	hand: BasePart,
+type Planned = {
 	source: Model,
-	fit: GearVisuals.Fit,
-	side: Side,
-	theme: GearVisuals.Theme,
-	rare: boolean
-)
-	local axes = fit.axes[side]
-	local rotation = CFrame.fromMatrix(Vector3.zero, axes[1], axes[2], axes[3])
-	local size = hand.Size
-	local scale = GearVisuals.handSpan(size, axes[fit.ref]) * fit.cover / fit.span
-	local base = CFrame.new(size * fit.at) * rotation
-	local model = Instance.new("Model")
-	model.Name = VISUAL_NAME
-	model:SetAttribute("Lado", side)
-	for _, original in source:GetChildren() do
-		if not original:IsA("BasePart") then
+	fit: AvatarCompatibility.Fit,
+	category: GearFit.Category,
+	ref: GearFit.PieceRef,
+	result: PieceResult,
+}
+
+-- Veste as peças num personagem qualquer (jogador ou boneco de teste). Devolve o resultado de cada peça.
+function GearVisualService.dress(character: Model, wearing: { Wearing }): { PieceResult }
+	clear(character)
+	local results: { PieceResult } = {}
+	local cache = ServerStorage:FindFirstChild(GearFit.CACHE_FOLDER)
+	local body = AvatarCompatibility.read(character)
+	for _, w in wearing do
+		local shape = w.def.model
+		local theme = GearVisuals.themes[w.def.tower]
+		local refs = if shape then GearFit.shapes[shape] else nil
+		if not shape or not theme or not refs then
 			continue
 		end
-		-- o Raro usa a pedra maior; o Comum, a normal
-		local role = original.Name
-		if (role == "PedraRaro" and not rare) or (role == "Pedra" and rare) then
-			continue
-		end
-		if role == "PedraRaro" then
-			role = "Pedra"
-		end
-		local offset = original.CFrame
-		local part = original:Clone()
-		part.Name = role
-		-- a peça no cache só gira em Y (π): os eixos dela são os do modelo, então o tamanho escala eixo a eixo
-		part.Size = original.Size * scale
-		part.Anchored = false
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.Massless = true
-		part.CastShadow = false
-		part.Color = GearVisuals.colorOf(theme, role, rare) or part.Color
-		if rare and table.find(theme.neon, role) then
-			part.Material = Enum.Material.Neon
-			if role == "Pedra" then
-				local light = Instance.new("PointLight")
-				light.Color = theme.light
-				light.Range = LIGHT_RANGE
-				light.Brightness = LIGHT_BRIGHTNESS
-				light.Shadows = false
-				light.Parent = part
+		local folderName = GearFit.folderName(shape, theme.suffix)
+		local folder = if cache then cache:FindFirstChild(folderName) else nil
+		-- avalia todas as partes da peça antes de montar: ou aparecem todas, ou nenhuma
+		local planned: { Planned } = {}
+		local blocked = false
+		for _, ref in refs do
+			local pieceName = GearFit.pieceName(ref.category, ref.side)
+			local source = if folder then folder:FindFirstChild(pieceName) else nil
+			local result: PieceResult = {
+				slot = w.slot,
+				piece = `{folderName}/{pieceName}`,
+				verdict = "incompativel",
+			}
+			table.insert(results, result)
+			local category = GearFit.categories[ref.category]
+			local reference = if source then source:GetAttribute(GearFit.ATTR_MEASURE) else nil
+			if not source or not source:IsA("Model") or not validPieces[source] or typeof(reference) ~= "number" then
+				result.reason = "peça fora do cache ou reprovada pelo validador (ver o console)"
+				blocked = true
+				continue
+			end
+			local fit = AvatarCompatibility.fit(body, ref.category, ref.side, reference)
+			result.verdict, result.reason = fit.verdict, fit.reason
+			result.measure, result.ratio, result.scale = fit.measure, fit.ratio, fit.scale
+			if fit.verdict == "incompativel" then
+				blocked = true
+			else
+				table.insert(planned, { source = source, fit = fit, category = category, ref = ref, result = result })
 			end
 		end
-		local weld = Instance.new("Weld")
-		weld.Part0 = hand
-		weld.Part1 = part
-		weld.C0 = base * CFrame.new((offset.Position - fit.center) * scale) * offset.Rotation
-		weld.Parent = part
-		part.CFrame = hand.CFrame * weld.C0
-		part.Parent = model
+		if blocked then
+			continue
+		end
+		local rare = w.rarity == "Rare"
+		for _, plan in planned do
+			local attachmentName = plan.category.attachment[plan.ref.side]
+			local attachment = AvatarCompatibility.attachmentFor(plan.fit, attachmentName)
+			local bodyPart = plan.fit.bodyPart
+			local model = if attachment and plan.fit.scale
+				then EquipmentFitting.mount(plan.source, attachmentName, attachment, plan.fit.scale, theme, rare)
+				else nil
+			if not model or not bodyPart then
+				plan.result.verdict, plan.result.reason = "incompativel", "falha ao montar a peça"
+				continue
+			end
+			model.Name = VISUAL_NAME
+			model:SetAttribute(GearFit.ATTR_CATEGORY, plan.ref.category)
+			model:SetAttribute(GearFit.ATTR_SIDE, plan.ref.side)
+			model:SetAttribute("Slot", w.slot)
+			model:SetAttribute("Escala", plan.fit.scale)
+			model:SetAttribute("Veredito", plan.fit.verdict)
+			model.Parent = character
+			if plan.category.hideBodyPart then
+				hide(bodyPart)
+				for _, accessory in AvatarCompatibility.accessoriesOn(character, bodyPart) do
+					local handle = accessory:FindFirstChild("Handle")
+					if handle and handle:IsA("BasePart") then
+						hide(handle)
+					end
+				end
+			end
+		end
 	end
-	model.Parent = hand.Parent
+	character:SetAttribute(VERDICT_ATTR, HttpService:JSONEncode(results))
+	return results
 end
 
--- Põe nas mãos a arma equipada (ou tira). `force` refaz mesmo se nada mudou (as mãos foram trocadas).
+-- Põe no corpo o que o jogador tem equipado. `force` refaz mesmo se nada mudou (o corpo mudou).
 function GearVisualService.refresh(player: Player, force: boolean?)
 	local character = player.Character
 	if not character then
 		return
 	end
-	local def, rarity = equippedWeapon(player)
-	local folder = ServerStorage:FindFirstChild("EquipamentosModelos")
-	local fit = if def and def.model then GearVisuals.fits[def.model] else nil
-	local theme = if def then GearVisuals.themes[def.tower] else nil
-	local key = if def and fit and theme and folder then `{def.model}|{def.tower}|{rarity}` else ""
+	local wearing = wornBy(player)
+	local key = keyOf(wearing)
 	if key == shown[player] and not force then
 		return
 	end
-	clear(character)
 	shown[player] = key
-	if key == "" or not def or not def.model or not fit or not theme or not folder then
-		return
-	end
-	local rare = rarity == "Rare"
-	for _, entry in HANDS do
-		local hand = character:FindFirstChild(entry.hand)
-		local shape = GearVisuals.shapeName(def.model, def.tower, entry.side)
-		local source = if shape then folder:FindFirstChild(shape) else nil
-		if hand and hand:IsA("BasePart") and source and source:IsA("Model") then
-			attach(hand, source, fit, entry.side, theme, rare)
-			if fit.hideHand then
-				hideHand(hand)
-			end
+	local results = GearVisualService.dress(character, wearing)
+	local out: { [string]: string } = {}
+	for _, result in results do
+		if result.verdict == "incompativel" and not out[result.slot] then
+			out[result.slot] = result.reason or "não cabe no avatar"
+			warn(`[Equip] {player.Name}: {result.piece} não aparece ({result.reason})`)
 		end
+	end
+	for _, slot in Gear.slots do
+		player:SetAttribute(Keys.gearOutOfBodyAttr(slot), out[slot])
 	end
 end
 
-local function onCharacter(player: Player, character: Model)
-	if handWatch[player] then
-		handWatch[player]:Disconnect()
+local function unwatch(player: Player)
+	local connections = watchers[player]
+	watchers[player] = nil
+	if not connections then
+		return
 	end
-	-- a aparência do avatar troca as peças do corpo depois do nascimento: mão nova = monta de novo
-	handWatch[player] = character.ChildAdded:Connect(function(child: Instance)
-		if child.Name == HANDS[1].hand or child.Name == HANDS[2].hand then
-			task.defer(GearVisualService.refresh, player, true)
+	for _, connection in connections do
+		connection:Disconnect()
+	end
+end
+
+-- O corpo muda depois do nascimento (a aparência troca as peças e as escalas): junta as mudanças e encaixa de novo.
+local function watchCharacter(player: Player, character: Model)
+	unwatch(player)
+	local connections: { RBXScriptConnection } = {}
+	watchers[player] = connections
+	local pending = false
+	local function schedule()
+		if pending then
+			return
 		end
-	end)
+		pending = true
+		task.delay(REFIT_DELAY, function()
+			pending = false
+			if player.Character == character and character.Parent then
+				GearVisualService.refresh(player, true)
+			end
+		end)
+	end
+	local function watchPart(part: BasePart)
+		table.insert(connections, part:GetPropertyChangedSignal("Size"):Connect(schedule))
+	end
+	for _, child in character:GetChildren() do
+		if child:IsA("BasePart") then
+			watchPart(child)
+		end
+	end
+	table.insert(
+		connections,
+		character.ChildAdded:Connect(function(child: Instance)
+			if child:IsA("BasePart") then
+				watchPart(child)
+				schedule()
+			elseif child:IsA("Accessory") then
+				schedule()
+			end
+		end)
+	)
+	table.insert(
+		connections,
+		character.ChildRemoved:Connect(function(child: Instance)
+			if child:IsA("BasePart") then
+				schedule()
+			end
+		end)
+	)
+	shown[player] = nil
 	GearVisualService.refresh(player, true)
 end
 
+-- Peças do cache aprovadas pelo validador (chamado no init; os testes podem chamar de novo depois de remontar o cache).
+function GearVisualService.validateCache(): number
+	local valid, report = EquipmentValidator.cache(ServerStorage:FindFirstChild(GearFit.CACHE_FOLDER))
+	validPieces = valid
+	for _, message in report.errors do
+		warn(`[Equip] {message}`)
+	end
+	for _, message in report.warnings do
+		print(`[Equip] aviso: {message}`)
+	end
+	return #report.errors
+end
+
 function GearVisualService.init()
+	GearVisualService.validateCache()
 	GearService.addChangedListener(function(player: Player)
 		GearVisualService.refresh(player)
 	end)
 	local function watch(player: Player)
 		player.CharacterAdded:Connect(function(character: Model)
-			onCharacter(player, character)
+			watchCharacter(player, character)
+		end)
+		player.CharacterAppearanceLoaded:Connect(function(character: Model)
+			if player.Character == character then
+				GearVisualService.refresh(player, true)
+			end
 		end)
 		if player.Character then
-			onCharacter(player, player.Character)
+			watchCharacter(player, player.Character)
 		end
 	end
 	Players.PlayerAdded:Connect(watch)
@@ -200,10 +314,7 @@ function GearVisualService.init()
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		shown[player] = nil
-		if handWatch[player] then
-			handWatch[player]:Disconnect()
-			handWatch[player] = nil
-		end
+		unwatch(player)
 	end)
 end
 

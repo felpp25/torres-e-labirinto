@@ -355,7 +355,13 @@ local function refreshDetail()
 		local slotText = `{GearInfo.rarityLabel(rarity)}  ·  {GearInfo.slotLabel(def.slot)}`
 		local gem = entry.gem
 		local gemText = if gem then `  ·  Gema Nv{gem.level}: {GearInfo.gemEffect(gem.attribute, gem.level)}` else ""
-		statsLabel.Text = `{slotText}  ·  {GearInfo.describe(def, rarity, entry.enhance)}{gemText}`
+		-- peça equipada que não cabe no avatar: o bônus vale, só não aparece no corpo (GearVisualService)
+		local worn = snapshot.equipped[def.slot] == entry.id
+		local out = if worn then localPlayer:GetAttribute(Keys.gearOutOfBodyAttr(def.slot)) else nil
+		local outText = if typeof(out) == "string"
+			then "  ·  Não aparece no seu avatar (o bônus continua valendo)"
+			else ""
+		statsLabel.Text = `{slotText}  ·  {GearInfo.describe(def, rarity, entry.enhance)}{gemText}{outText}`
 	elseif emptySlot then
 		nameLabel.Text = `{GearInfo.slotLabel(emptySlot)}: vazio`
 		statsLabel.Text = "Escolha uma peça deste tipo na mochila"
@@ -1387,6 +1393,7 @@ function CharacterController.start()
 			or name == Keys.InRunAttr
 			or string.sub(name, 1, 5) == "Stat_"
 			or Keys.isGearStatAttr(name)
+			or Keys.isGearOutOfBodyAttr(name)
 		then
 			refresh()
 		end

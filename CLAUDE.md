@@ -193,12 +193,24 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     `EnemyFactory.dress` (o mesmo dos chefões) veste a caixa e o `client/Controllers/MobVisualController` anima os
     ossos pelos Attributes `Visual`, aviso (`Keys.BossVisual.Telegraph`), `Investida` e `Tonto`. Ponto fraco nas
     costas: Attribute `CostasFrageis` (CombatService). Testar sem a torre: `"SpawnMob"(player, "LascaViva", 22)`.
-  - **Equipamentos no corpo** (08/12; GDD > "Aparência das peças"): `scripts/blender/equipamentos.py` modela as peças
-    (mesmas peças e acabamento dos ícones; sem argumentos = prévias PNG, `-- --glb` = uma malha por PAPEL de cada forma)
-    → asset `74872521249804` → `scripts/equipamentos-modelos.luau` → `ServerStorage.EquipamentosModelos` (v280).
-    `Balance/Gear` > `model` diz a forma; `shared/GearVisuals` tem as cores por torre e raridade (repete o THEMES do .py)
-    e o encaixe na mão; o `GearVisualService` solda a arma equipada nas mãos (a luva substitui a mão: a mão do avatar
-    fica invisível). Testar: `"GiveGear"` + `"Equip"` e contar `ArmaVisual` no personagem.
+  - **Equipamentos no corpo** (08/12; encaixe universal em 12/12; GDD > "Aparência das peças" e "Encaixe universal"):
+    `scripts/blender/equipamentos.py` modela as peças (mesmas peças e acabamento dos ícones; sem argumentos = prévias
+    PNG, `-- --glb` = uma malha por PAPEL de cada forma) → asset `74872521249804` → `scripts/equipamentos-modelos.luau`
+    (rodar no Edit; só grava se o `EquipmentValidator` aprovar) → `ServerStorage.EquipamentosModelos/<Forma>_<Marca>/
+    <Categoria>_<Lado>` (ex.: `Luvas_Osso/Luva_D`: Model já vestido, Handle invisível no ponto de encaixe com o
+    Attachment `RPG_*`, malhas presas por WeldConstraint, Attribute `Medida` = medida do corpo na escala 1).
+    **A peça se adapta ao avatar:** `shared/GearFit` (categorias, nomes `RPG_*`, regra do ponto e da medida, limites de
+    escala); `server/Equipment/AvatarCompatibility` (lê as juntas em repouso, AnimationConstraint com Motor6D de plano
+    B; cria os `RPG_*` na peça do corpo SEM mexer no rig; veredito ok / ajustado / incompatível); `EquipmentFitting`
+    (clona, pinta, `Model:ScaleTo`, solda pelos dois Attachments como o `AddAccessory`; NÃO é Accessory de propósito);
+    `EquipmentValidator` (confere o cache quando o servidor sobe: peça com erro não é usada, `[Equip]` no console).
+    O `GearVisualService` veste (`dress(character, ...)` serve também para bonecos de teste), esconde a mão e os
+    acessórios presos nela (transparência original no Attribute `EquipEscondido`, volta quando a peça sai) e refaz
+    quando o corpo muda. Peça que não cabe não aparece: `Keys.gearOutOfBodyAttr(slot)` no jogador, o painel avisa.
+    `shared/GearVisuals` = só as cores (repete o THEMES do .py). Avatar de referência (escala 1) = o do designer.
+    Testar: `"GiveGear"` + `"Equip"`, contar `EquipamentoVisual` no personagem e ler o Attribute `EncaixeVeredito`
+    (JSON) dele; `BodyWidthScale`/`BodyDepthScale` do Humanoid simulam outro corpo (o encaixe se refaz sozinho; volte
+    para 1 no fim).
   - **Fornax (etapa 4):** o BossService escala o modelo vestido para `modelHeight` (Attribute `Escala` no modelo; o
     cliente escala a subida e descida das poses). Fases, ultimate, janela exposta e sono são dados do BossDef
     (`phases`, `ultimate`, `exposed`, `sleeps`, `comboFromPhase`); Attributes do modelo: `Dormindo`, `Exposto`,

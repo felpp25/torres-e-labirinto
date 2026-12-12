@@ -177,4 +177,14 @@ function Keys.isGearStatAttr(name: string): boolean
 	return string.sub(name, 1, 9) == "GearStat_"
 end
 
+-- Por que a peça equipada neste slot não aparece no corpo do avatar (o GearVisualService põe; nil = aparece). O bônus
+-- dela continua valendo: o painel só avisa.
+function Keys.gearOutOfBodyAttr(slot: string): string
+	return `PecaForaDoCorpo_{slot}`
+end
+
+function Keys.isGearOutOfBodyAttr(name: string): boolean
+	return string.sub(name, 1, 16) == "PecaForaDoCorpo_"
+end
+
 return table.freeze(Keys)
