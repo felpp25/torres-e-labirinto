@@ -210,7 +210,7 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     `shared/GearVisuals` = só as cores (repete o THEMES do .py). Avatar de referência (escala 1) = o do designer.
     Testar: `"GiveGear"` + `"Equip"`, contar `EquipamentoVisual` no personagem e ler o Attribute `EncaixeVeredito`
     (JSON) dele; `BodyWidthScale`/`BodyDepthScale` do Humanoid simulam outro corpo (o encaixe se refaz sozinho; volte
-    para 1 no fim).
+    para 1 no fim). v285 = cache no padrão do encaixe universal (antes dela, o validador reprova o cache antigo).
   - **Fornax (etapa 4):** o BossService escala o modelo vestido para `modelHeight` (Attribute `Escala` no modelo; o
     cliente escala a subida e descida das poses). Fases, ultimate, janela exposta e sono são dados do BossDef
     (`phases`, `ultimate`, `exposed`, `sleeps`, `comboFromPhase`); Attributes do modelo: `Dormindo`, `Exposto`,
