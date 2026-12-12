@@ -757,6 +757,12 @@ temas").
   grossura do antebraço), dentro de limites. Fora deles a peça não aparece, o avatar fica como é e o bônus continua
   valendo (o painel avisa). Acessório do avatar que bate na peça (ex.: um anel na mão) some só enquanto ela estiver
   equipada.
+  - **Limites da luva (12/12, bancada de 12 corpos, aprovado pelo designer):** a luva acompanha o corpo de 0,35× a
+    1,6× a referência; entre 0,25× e 0,35× (ou 1,6× e 2,2×) fica presa no limite; fora disso não aparece. Medido: o
+    avatar do designer e as escalas dele de 0,70× a 1,13×; os pacotes do catálogo de 0,36× (MulherUrbana) a 1,17×
+    (Bloco). Com o mínimo antigo (0,6×) a luva parecia de boxe nos corpos finos (Chibi, AnimeSlender, Devin) e a
+    MulherUrbana ficava sem luva; com 0,35× os 12 corpos usam a luva na proporção do braço.
+  - O soco inglês ainda usa os limites iniciais (0,6× a 1,6×): passa pela mesma bancada antes de mudar.
 
 - Efeito num Lutador nível 10 (14 FOR, 13 VIT, 230 de vida sem nada): Combatente Comum + Soco Comum = **+29% de
   dano**, 270 de vida; Combatente Raro + Soco Raro = **+61% de dano**, 310 de vida; Guardião Raro + Luvas Raras =

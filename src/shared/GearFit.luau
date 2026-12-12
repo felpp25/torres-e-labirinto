@@ -53,8 +53,12 @@ GearFit.CACHE_FOLDER = "EquipamentosModelos"
 GearFit.MAX_EXTENT = 10 -- studs: peça maior que isso no cache é erro de escala na montagem
 GearFit.MIN_EXTENT = 0.05
 
--- Limites iniciais (12/12), a calibrar na bancada de corpos (Fase 4).
-local HAND_LIMITS: Limits = table.freeze({ min = 0.6, max = 1.6, hardMin = 0.4, hardMax = 2.2 })
+-- Luva: calibrada na bancada de corpos (12/12, aprovado pelo designer). Os corpos finos do catálogo medem de 0,36 a
+-- 0,44 da referência: com o mínimo antigo (0,6) a luva ficava grande demais neles (e um ficava sem luva); com 0,35
+-- ela acompanha o braço. O maior corpo medido foi 1,17.
+local GLOVE_LIMITS: Limits = table.freeze({ min = 0.35, max = 1.6, hardMin = 0.25, hardMax = 2.2 })
+-- Soco: limites iniciais, a calibrar na bancada de corpos.
+local KNUCKLES_LIMITS: Limits = table.freeze({ min = 0.6, max = 1.6, hardMin = 0.4, hardMax = 2.2 })
 
 -- Locais anotados: sem o tipo, o verificador alarga "Junta" / "E" para string.
 local CATEGORIES: { [string]: Category } = {
@@ -64,7 +68,7 @@ local CATEGORIES: { [string]: Category } = {
 		attachment = { E = "RPG_LeftHand_Glove", D = "RPG_RightHand_Glove" },
 		anchor = "Junta",
 		measure = "GrossuraDoPai",
-		limits = HAND_LIMITS,
+		limits = GLOVE_LIMITS,
 		hideBodyPart = true,
 	},
 	-- Soco inglês: na face de fora da mão (que continua à mostra); acompanha a mão de frente para trás.
@@ -73,7 +77,7 @@ local CATEGORIES: { [string]: Category } = {
 		attachment = { E = "RPG_LeftHand_Knuckles", D = "RPG_RightHand_Knuckles" },
 		anchor = "FaceDeFora",
 		measure = "ProfundidadeDaPeca",
-		limits = HAND_LIMITS,
+		limits = KNUCKLES_LIMITS,
 		hideBodyPart = false,
 	},
 }
