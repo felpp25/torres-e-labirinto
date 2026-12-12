@@ -744,6 +744,20 @@ temas").
   Pinguim é nadadeira) e até o GripAttachment vem girado em alguns. Encaixar pela caixa da mão (o jeito de hoje) deixa a
   luva minúscula no Bloco e gigante no Chibi; o caminho em teste é prender pela junta do pulso e medir pelo antebraço.
 
+- **Encaixe universal (12/12, aprovado pelo designer):** **a peça se adapta ao avatar**, nunca o contrário: o jogo
+  não muda as proporções do corpo do jogador nem apaga acessórios dele.
+  1. **Sem slots novos:** as categorias de encaixe são partes visuais dos 7 slots que já existem. Arma Luvas = 2 luvas;
+     Botas = 2 botas; Armadura = peitoral + 2 ombreiras; Capacete = elmo. A capa fica reservada (não há slot) e o save
+     não muda.
+  2. **A prova de conceito usa a luva de hoje** (o redesenho vem depois, já no padrão novo).
+  3. **A luva continua substituindo a mão** do avatar (a mão fica invisível e volta quando a luva sai).
+  4. As configurações de avatar do place (corpo, escala, acessórios) são medidas antes de decidir qualquer limite.
+  5. **Sem espelho de aparência:** só uma chave por jogador "mostrar peças" (a arma aparece sempre).
+  A peça prende numa junta do corpo (a luva no pulso) e cresce ou diminui com uma medida do corpo (a luva, com a
+  grossura do antebraço), dentro de limites. Fora deles a peça não aparece, o avatar fica como é e o bônus continua
+  valendo (o painel avisa). Acessório do avatar que bate na peça (ex.: um anel na mão) some só enquanto ela estiver
+  equipada.
+
 - Efeito num Lutador nível 10 (14 FOR, 13 VIT, 230 de vida sem nada): Combatente Comum + Soco Comum = **+29% de
   dano**, 270 de vida; Combatente Raro + Soco Raro = **+61% de dano**, 310 de vida; Guardião Raro + Luvas Raras =
   +15% de dano, 310 de vida e **−26% de dano recebido**.
