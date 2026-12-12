@@ -830,6 +830,9 @@ temas").
   troca de andar e aviso do espectador; e o **texto no mundo** (nomes dos lugares, placas dos portais e balcões, nomes
   dos NPCs, o "!" da missão, números de dano, "+1 VIDA", placas do puzzle) em Luckiest Guy / Fredoka One com contorno
   grosso, no lugar da letra gótica (que a ART BIBLE não permite). Os nomes riscados na Parede dos Nomes usam a Fredoka.
+  *Lobby (07/12, reprovado):* a prévia do Lobby 1 mais claro e colorido (luz, névoa e cores do Terrain e das rochas)
+  não agradou: o lobby fica como estava. Daqui em diante, o passe da ART BIBLE vale **só para interface, assets e
+  equipamentos** (08/12).
 - **Interface anterior (layout provisório, inspirado na mochila do DDTank):** janela "Personagem" na tecla C com o
   personagem em 3D ao meio, o corpo à esquerda (Capacete, Armadura, Calças, Botas), arma e acessórios à direita
   (Arma, Pulseira, Colar), os atributos embaixo e a **mochila** (baú da conta) em grade ao lado. Clicar numa peça
