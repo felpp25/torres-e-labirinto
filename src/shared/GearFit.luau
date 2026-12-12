@@ -33,7 +33,8 @@ export type Anchor = "Junta" | "FaceDeFora" | "EixoDaJuntaDeBaixo"
 --   Pe     = X: largura da peça de cima (a bota acompanha a canela), Y: altura da junta acima do fundo da caixa (do
 --            tornozelo até a sola: a sola fica no chão em qualquer corpo), Z: comprimento da peça
 --   Canela = X: largura da peça, Y: grossura dela (a altura do cano acompanha a perna sem esticar os enfeites),
---            Z: profundidade (perna funda ou achatada: o cano a cobre dos dois jeitos)
+--            Z: profundidade (perna funda ou achatada: o cano a cobre dos dois jeitos). Vale também para o braçal
+--            (antebraço).
 export type Measure = "GrossuraDoPai" | "ProfundidadeDaPeca" | "Pe" | "Canela"
 
 -- Razão medida ÷ referência: dentro de [min, max] a peça acompanha o corpo; entre os limites e [hardMin, hardMax] ela
@@ -78,7 +79,8 @@ local FOOT_LIMITS: Limits = table.freeze({ min = 0.35, max = 2.0, hardMin = 0.25
 
 -- Locais anotados: sem o tipo, o verificador alarga "Junta" / "E" para string.
 local CATEGORIES: { [string]: Category } = {
-	-- Luva: substitui a mão (preso no pulso; acompanha a grossura do antebraço).
+	-- Luva: o punho FECHADO das armas do Lutador (manopla e soco inglês; decisão do designer em 12/12: o punho fica
+	-- sempre fechado, como num soco). Substitui a mão (preso no pulso; acompanha a grossura do antebraço).
 	Luva = {
 		bodyPart = { E = "LeftHand", D = "RightHand" },
 		attachment = { E = "RPG_LeftHand_Glove", D = "RPG_RightHand_Glove" },
@@ -87,14 +89,16 @@ local CATEGORIES: { [string]: Category } = {
 		limits = HAND_LIMITS,
 		hideBodyPart = true,
 	},
-	-- Soco inglês: na face de fora da mão (que continua à mostra); acompanha a mão de frente para trás.
-	Soco = {
-		bodyPart = { E = "LeftHand", D = "RightHand" },
-		attachment = { E = "RPG_LeftHand_Knuckles", D = "RPG_RightHand_Knuckles" },
-		anchor = "FaceDeFora",
-		measure = "ProfundidadeDaPeca",
+	-- Braçal da arma: em volta do antebraço (que continua no corpo), do pulso para cima. Fica com o antebraço quando o
+	-- pulso dobra (o punho gira com a mão).
+	Bracal = {
+		bodyPart = { E = "LeftLowerArm", D = "RightLowerArm" },
+		attachment = { E = "RPG_LeftLowerArm_Bracer", D = "RPG_RightLowerArm_Bracer" },
+		anchor = "EixoDaJuntaDeBaixo",
+		measure = "Canela",
 		limits = HAND_LIMITS,
 		hideBodyPart = false,
+		below = { E = "LeftHand", D = "RightHand" },
 	},
 	-- Bota: substitui o pé (presa no tornozelo; esticada por eixo para a sola ficar no chão).
 	Bota = {
@@ -137,9 +141,19 @@ local BOOT_PIECES: { PieceRef } = {
 	{ category = "Cano", side = "E" },
 	{ category = "Cano", side = "D" },
 }
+-- Armas do Lutador: o punho fechado e o braçal em cada mão. "LuvasB" e "SocoB" = as segundas variações (12/12), para o
+-- designer comparar no jogo ("GearLineup" do DevService).
+local HAND_PIECES: { PieceRef } = {
+	{ category = "Luva", side = "E" },
+	{ category = "Luva", side = "D" },
+	{ category = "Bracal", side = "E" },
+	{ category = "Bracal", side = "D" },
+}
 local SHAPES: { [string]: { PieceRef } } = {
-	Luvas = { { category = "Luva", side = "E" }, { category = "Luva", side = "D" } },
-	Soco = { { category = "Soco", side = "E" }, { category = "Soco", side = "D" } },
+	Luvas = HAND_PIECES,
+	LuvasB = HAND_PIECES,
+	Soco = HAND_PIECES,
+	SocoB = HAND_PIECES,
 	BotasCombatente = BOOT_PIECES,
 	BotasGuardiao = BOOT_PIECES,
 }

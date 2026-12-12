@@ -60,7 +60,8 @@
 --   raridade?, forma?) (monta e veste; padrão Luvas de Osso; `forma` troca o modelo da peça por outra forma do
 --   GearFit, para comparar variações; devolve o relatório JSON), "GearBenchDress"(defId? | "none", raridade?, forma?),
 --   "GearBenchPlay"("idle" | "walk" | "run" | "wave" | "dance" | ... | "stop", velocidade?), "GearBenchReport"() e
---   "GearBenchClear"().
+--   "GearBenchClear"(). Comparar variações de uma arma no avatar do jogador: "GearLineup"(player, { formas },
+--   defId?, raridade?) (uma cópia do avatar por forma, em fila; ex.: { "Luvas", "LuvasB" }).
 
 local DataStoreService: DataStoreService = game:GetService("DataStoreService")
 local HttpService: HttpService = game:GetService("HttpService")
@@ -582,6 +583,9 @@ local COMMANDS: { [string]: Command } = {
 	-- Bancada de corpos do encaixe universal (server/Equipment/GearBench).
 	GearBench = function(player: Player, defId: string?, rarity: string?, shape: string?): string
 		return GearBench.build(player, defId, rarity, shape)
+	end,
+	GearLineup = function(player: Player, shapes: { string }, defId: string?, rarity: string?): string
+		return GearBench.lineup(player, shapes, defId, rarity)
 	end,
 	GearBenchDress = function(defId: string?, rarity: string?, shape: string?): string
 		return GearBench.dress(defId, rarity, shape)

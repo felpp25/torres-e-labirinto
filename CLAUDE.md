@@ -233,6 +233,13 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     **Depois, ainda em 12/12, o designer decidiu que SÓ A ARMA aparece no corpo:** as Botas perderam o `model` no
     Balance/Gear (o código e o cache delas ficaram, sem uso) e o resto da Fase 5 (capacete, peitoral, calças) foi
     abandonado. Foco: tamanho, ângulo e desenho novos das armas, a partir de referências novas.
+    **Armas novas (12/12, direção "manopla mágica" + "soco grosso" da folha de referências):** o punho fica SEMPRE
+    fechado (pedido do designer: ajuda as animações de golpe). As duas armas = peça `Luva` (punho fechado que substitui a
+    mão, presa no pulso) + peça `Bracal` (no antebraço, âncora `EixoDaJuntaDeBaixo` e medida por eixo como o cano da
+    bota: fica com o antebraço quando o pulso dobra). Modeladas JÁ VESTIDAS no .py (mão direita, origem no pulso; o
+    caminho antigo das malhas "aprovadas em 08/12" saiu do `equipamentos-modelos.luau`). Variações em teste: `Luvas`/
+    `LuvasB` e `Soco`/`SocoB`; comparar no avatar do jogador com `"GearLineup"(player, { formas }, defId?, raridade?)`
+    (uma cópia do avatar por forma, em fila). Asset `74872521249804` revisão 5.
   - **Fornax (etapa 4):** o BossService escala o modelo vestido para `modelHeight` (Attribute `Escala` no modelo; o
     cliente escala a subida e descida das poses). Fases, ultimate, janela exposta e sono são dados do BossDef
     (`phases`, `ultimate`, `exposed`, `sleeps`, `comboFromPhase`); Attributes do modelo: `Dormindo`, `Exposto`,
@@ -349,7 +356,9 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
   (muda o tamanho da tela): tente isso antes de pedir para reabrir. Em 12/12 (bancada de corpos) apagou duas vezes logo
   depois de levar a câmera presa para ~3 studs de um boneco (uma vez só reabrindo resolveu; na outra, Play + Stop).
   Para fotos de perto, deixe a câmera a ~8 studs e aproxime pelo `FieldOfView` (16 a 22, no mesmo `RenderStepped`):
-  assim funcionou em todas. As capturas ficam em disco (`tool-results` da sessão): reaproveite as boas.
+  assim funcionou em todas. Em 12/12 (armas novas) apagou no Play logo na SEGUNDA posição da câmera presa (a primeira
+  saiu boa); ligar e desligar o simulador no Edit resolveu uma vez e, na seguinte, nada resolveu (nem no Edit): tire o
+  máximo da primeira foto de cada Play (monte tudo numa cena só). As capturas ficam em disco (`tool-results` da sessão): reaproveite as boas.
 - O jogo **ainda não é público**: vai a público quando o Lobby 2 estiver pronto com as duas torres (GDD > Visão geral).
 - O place está na nuvem com o nome antigo **"Torres e Labirinto"** (o título agora é "Ascending Labyrinths"; renomear
   no Creator Hub é AÇÃO MANUAL), placeId `91794479071367`, universeId `10776412975`

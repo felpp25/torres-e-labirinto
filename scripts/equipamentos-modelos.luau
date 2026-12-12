@@ -9,11 +9,8 @@
 -- encaixe, o Attachment RPG_* nele e uma MeshPart por PAPEL presa por WeldConstraint. Attribute Medida = a medida do
 -- corpo de referência (GearFit: grossura do antebraço na luva, profundidade da mão no soco) em que a peça tem a escala 1.
 --
--- As malhas da luva e do soco vieram do .py com a origem no meio da peça (dedos +Y, frente +Z) e foram encaixadas à mão
--- em 08/12 (APPROVED, aprovado pelo designer). Aqui elas são convertidas UMA VEZ para a peça vestida, usando o avatar de
--- referência (REF, medido no Play em 12/12): no avatar de referência a peça sai exatamente como foi aprovada; nos
--- outros, o AvatarCompatibility move e escala pelo corpo. As botas (e as peças novas) já vêm do .py VESTIDAS, relativas
--- ao ponto de encaixe (malha <Forma>_<Marca>_<Categoria>_<Lado>_<papel>): só ganham o Handle e a Medida (WORN).
+-- Todas as malhas vêm do .py VESTIDAS, relativas ao ponto de encaixe da peça (malha <Forma>_<Marca>_<Categoria>_<Lado>_
+-- <papel>): aqui só ganham o Handle e a Medida (WORN). Desde 12/12 as armas do Lutador também (punho fechado + braçal).
 --
 -- Malha nova: rode `blender -b --factory-startup --python scripts/blender/equipamentos.py -- --glb`, suba o GLB como
 -- nova versão do asset (PATCH /assets/v1/assets/{id}), copie os centros do Equipamentos.json para CENTERS e rode este
@@ -94,57 +91,151 @@ local CENTERS: { [string]: Vector3 } = {
 	BotasGuardiao_Osso_Cano_E_Pedra = Vector3.new(0.0, 0.22, -0.66),
 	BotasGuardiao_Osso_Cano_E_PedraRaro = Vector3.new(0.0, 0.22, -0.66),
 	BotasGuardiao_Osso_Cano_E_Placa = Vector3.new(0.0, 0.216, -0.59),
-	Luvas_Cristal_D_Faixa = Vector3.new(0.0, -0.56, 0.0),
-	Luvas_Cristal_D_Luva = Vector3.new(-0.168, 0.285, 0.0),
-	Luvas_Cristal_D_Nos = Vector3.new(0.0, 0.46, 0.31),
-	Luvas_Cristal_D_Pedra = Vector3.new(0.0, -0.56, 0.6),
-	Luvas_Cristal_D_PedraRaro = Vector3.new(0.0, -0.56, 0.6),
-	Luvas_Cristal_D_Placa = Vector3.new(0.0, 0.1, 0.25),
-	Luvas_Cristal_D_Punho = Vector3.new(0.0, -0.72, 0.0),
-	Luvas_Cristal_E_Faixa = Vector3.new(0.0, -0.56, 0.0),
-	Luvas_Cristal_E_Luva = Vector3.new(0.168, 0.285, 0.0),
-	Luvas_Cristal_E_Nos = Vector3.new(0.0, 0.46, 0.31),
-	Luvas_Cristal_E_Pedra = Vector3.new(0.0, -0.56, 0.6),
-	Luvas_Cristal_E_PedraRaro = Vector3.new(0.0, -0.56, 0.6),
-	Luvas_Cristal_E_Placa = Vector3.new(0.0, 0.1, 0.25),
-	Luvas_Cristal_E_Punho = Vector3.new(0.0, -0.72, 0.0),
-	Luvas_Osso_D_Faixa = Vector3.new(0.0, -0.56, 0.0),
-	Luvas_Osso_D_Luva = Vector3.new(-0.168, 0.285, 0.0),
-	Luvas_Osso_D_Nos = Vector3.new(0.0, 0.42, 0.27),
-	Luvas_Osso_D_Pedra = Vector3.new(0.0, -0.56, 0.6),
-	Luvas_Osso_D_PedraRaro = Vector3.new(0.0, -0.56, 0.6),
-	Luvas_Osso_D_Placa = Vector3.new(0.0, 0.1, 0.25),
-	Luvas_Osso_D_Punho = Vector3.new(0.0, -0.72, 0.0),
-	Luvas_Osso_E_Faixa = Vector3.new(0.0, -0.56, 0.0),
-	Luvas_Osso_E_Luva = Vector3.new(0.168, 0.285, 0.0),
-	Luvas_Osso_E_Nos = Vector3.new(0.0, 0.42, 0.27),
-	Luvas_Osso_E_Pedra = Vector3.new(0.0, -0.56, 0.6),
-	Luvas_Osso_E_PedraRaro = Vector3.new(0.0, -0.56, 0.6),
-	Luvas_Osso_E_Placa = Vector3.new(0.0, 0.1, 0.25),
-	Luvas_Osso_E_Punho = Vector3.new(0.0, -0.72, 0.0),
-	Soco_Cristal_Cabo = Vector3.new(0.0, -0.62, 0.0),
-	Soco_Cristal_Hastes = Vector3.new(0.0, -0.15, -0.06),
-	Soco_Cristal_Metal = Vector3.new(0.0, 0.059, 0.0),
-	Soco_Cristal_Pedra = Vector3.new(0.0, 0.56, 0.04),
-	Soco_Cristal_PedraRaro = Vector3.new(0.0, 0.56, 0.04),
-	Soco_Cristal_Tiras = Vector3.new(0.0, -0.62, 0.0),
-	Soco_Osso_Cabo = Vector3.new(0.0, -0.62, 0.0),
-	Soco_Osso_Hastes = Vector3.new(0.0, -0.15, -0.06),
-	Soco_Osso_Metal = Vector3.new(0.0, 0.059, 0.0),
-	Soco_Osso_Pedra = Vector3.new(0.0, 0.42, 0.12),
-	Soco_Osso_PedraRaro = Vector3.new(0.0, 0.42, 0.12),
-	Soco_Osso_Tiras = Vector3.new(0.0, -0.62, 0.0),
+	LuvasB_Cristal_Bracal_D_Faixa = Vector3.new(0.0, 0.19, 0.0),
+	LuvasB_Cristal_Bracal_D_Nos = Vector3.new(0.634, 0.58, 0.0),
+	LuvasB_Cristal_Bracal_D_Punho = Vector3.new(0.0, 0.18, 0.0),
+	LuvasB_Cristal_Bracal_E_Faixa = Vector3.new(0.0, 0.19, 0.0),
+	LuvasB_Cristal_Bracal_E_Nos = Vector3.new(-0.634, 0.58, 0.0),
+	LuvasB_Cristal_Bracal_E_Punho = Vector3.new(0.0, 0.18, 0.0),
+	LuvasB_Cristal_Luva_D_Faixa = Vector3.new(0.667, -0.406, 0.02),
+	LuvasB_Cristal_Luva_D_Luva = Vector3.new(-0.007, -0.548, -0.065),
+	LuvasB_Cristal_Luva_D_Nos = Vector3.new(0.646, -1.22, 0.02),
+	LuvasB_Cristal_Luva_D_Pedra = Vector3.new(0.724, -0.406, 0.02),
+	LuvasB_Cristal_Luva_D_PedraRaro = Vector3.new(0.724, -0.406, 0.02),
+	LuvasB_Cristal_Luva_D_Placa = Vector3.new(0.478, -0.547, 0.02),
+	LuvasB_Cristal_Luva_D_Punho = Vector3.new(0.0, -0.01, 0.1),
+	LuvasB_Cristal_Luva_E_Faixa = Vector3.new(-0.667, -0.406, 0.02),
+	LuvasB_Cristal_Luva_E_Luva = Vector3.new(0.007, -0.548, -0.065),
+	LuvasB_Cristal_Luva_E_Nos = Vector3.new(-0.646, -1.22, 0.02),
+	LuvasB_Cristal_Luva_E_Pedra = Vector3.new(-0.724, -0.406, 0.02),
+	LuvasB_Cristal_Luva_E_PedraRaro = Vector3.new(-0.724, -0.406, 0.02),
+	LuvasB_Cristal_Luva_E_Placa = Vector3.new(-0.478, -0.547, 0.02),
+	LuvasB_Cristal_Luva_E_Punho = Vector3.new(0.0, -0.01, 0.1),
+	LuvasB_Osso_Bracal_D_Faixa = Vector3.new(0.0, 0.19, 0.0),
+	LuvasB_Osso_Bracal_D_Nos = Vector3.new(0.622, 0.586, 0.0),
+	LuvasB_Osso_Bracal_D_Punho = Vector3.new(0.0, 0.18, 0.0),
+	LuvasB_Osso_Bracal_E_Faixa = Vector3.new(0.0, 0.19, 0.0),
+	LuvasB_Osso_Bracal_E_Nos = Vector3.new(-0.622, 0.586, 0.0),
+	LuvasB_Osso_Bracal_E_Punho = Vector3.new(0.0, 0.18, 0.0),
+	LuvasB_Osso_Luva_D_Faixa = Vector3.new(0.667, -0.406, 0.02),
+	LuvasB_Osso_Luva_D_Luva = Vector3.new(-0.007, -0.548, -0.065),
+	LuvasB_Osso_Luva_D_Nos = Vector3.new(0.633, -1.213, 0.02),
+	LuvasB_Osso_Luva_D_Pedra = Vector3.new(0.724, -0.406, 0.02),
+	LuvasB_Osso_Luva_D_PedraRaro = Vector3.new(0.724, -0.406, 0.02),
+	LuvasB_Osso_Luva_D_Placa = Vector3.new(0.478, -0.547, 0.02),
+	LuvasB_Osso_Luva_D_Punho = Vector3.new(0.0, -0.01, 0.1),
+	LuvasB_Osso_Luva_E_Faixa = Vector3.new(-0.667, -0.406, 0.02),
+	LuvasB_Osso_Luva_E_Luva = Vector3.new(0.007, -0.548, -0.065),
+	LuvasB_Osso_Luva_E_Nos = Vector3.new(-0.633, -1.213, 0.02),
+	LuvasB_Osso_Luva_E_Pedra = Vector3.new(-0.724, -0.406, 0.02),
+	LuvasB_Osso_Luva_E_PedraRaro = Vector3.new(-0.724, -0.406, 0.02),
+	LuvasB_Osso_Luva_E_Placa = Vector3.new(-0.478, -0.547, 0.02),
+	LuvasB_Osso_Luva_E_Punho = Vector3.new(0.0, -0.01, 0.1),
+	Luvas_Cristal_Bracal_D_Faixa = Vector3.new(0.0, 0.16, 0.0),
+	Luvas_Cristal_Bracal_D_Placa = Vector3.new(0.54, 0.133, 0.0),
+	Luvas_Cristal_Bracal_D_Punho = Vector3.new(0.0, 0.16, 0.0),
+	Luvas_Cristal_Bracal_E_Faixa = Vector3.new(0.0, 0.16, 0.0),
+	Luvas_Cristal_Bracal_E_Placa = Vector3.new(-0.54, 0.133, 0.0),
+	Luvas_Cristal_Bracal_E_Punho = Vector3.new(0.0, 0.16, 0.0),
+	Luvas_Cristal_Luva_D_Luva = Vector3.new(-0.006, -0.5, -0.058),
+	Luvas_Cristal_Luva_D_Nos = Vector3.new(0.512, -1.0, 0.02),
+	Luvas_Cristal_Luva_D_Pedra = Vector3.new(0.65, -0.344, 0.02),
+	Luvas_Cristal_Luva_D_PedraRaro = Vector3.new(0.65, -0.344, 0.02),
+	Luvas_Cristal_Luva_D_Placa = Vector3.new(0.559, -0.376, 0.02),
+	Luvas_Cristal_Luva_D_Punho = Vector3.new(0.0, -0.01, 0.1),
+	Luvas_Cristal_Luva_E_Luva = Vector3.new(0.006, -0.5, -0.058),
+	Luvas_Cristal_Luva_E_Nos = Vector3.new(-0.512, -1.0, 0.02),
+	Luvas_Cristal_Luva_E_Pedra = Vector3.new(-0.65, -0.344, 0.02),
+	Luvas_Cristal_Luva_E_PedraRaro = Vector3.new(-0.65, -0.344, 0.02),
+	Luvas_Cristal_Luva_E_Placa = Vector3.new(-0.559, -0.376, 0.02),
+	Luvas_Cristal_Luva_E_Punho = Vector3.new(0.0, -0.01, 0.1),
+	Luvas_Osso_Bracal_D_Faixa = Vector3.new(0.0, 0.16, 0.0),
+	Luvas_Osso_Bracal_D_Placa = Vector3.new(0.54, 0.133, 0.0),
+	Luvas_Osso_Bracal_D_Punho = Vector3.new(0.0, 0.16, 0.0),
+	Luvas_Osso_Bracal_E_Faixa = Vector3.new(0.0, 0.16, 0.0),
+	Luvas_Osso_Bracal_E_Placa = Vector3.new(-0.54, 0.133, 0.0),
+	Luvas_Osso_Bracal_E_Punho = Vector3.new(0.0, 0.16, 0.0),
+	Luvas_Osso_Luva_D_Luva = Vector3.new(-0.006, -0.5, -0.058),
+	Luvas_Osso_Luva_D_Nos = Vector3.new(0.455, -0.89, 0.02),
+	Luvas_Osso_Luva_D_Pedra = Vector3.new(0.65, -0.344, 0.02),
+	Luvas_Osso_Luva_D_PedraRaro = Vector3.new(0.65, -0.344, 0.02),
+	Luvas_Osso_Luva_D_Placa = Vector3.new(0.559, -0.376, 0.02),
+	Luvas_Osso_Luva_D_Punho = Vector3.new(0.0, -0.01, 0.1),
+	Luvas_Osso_Luva_E_Luva = Vector3.new(0.006, -0.5, -0.058),
+	Luvas_Osso_Luva_E_Nos = Vector3.new(-0.455, -0.89, 0.02),
+	Luvas_Osso_Luva_E_Pedra = Vector3.new(-0.65, -0.344, 0.02),
+	Luvas_Osso_Luva_E_PedraRaro = Vector3.new(-0.65, -0.344, 0.02),
+	Luvas_Osso_Luva_E_Placa = Vector3.new(-0.559, -0.376, 0.02),
+	Luvas_Osso_Luva_E_Punho = Vector3.new(0.0, -0.01, 0.1),
+	SocoB_Cristal_Bracal_D_Luva = Vector3.new(0.0, 0.15, 0.0),
+	SocoB_Cristal_Bracal_D_Tiras = Vector3.new(0.0, 0.16, 0.0),
+	SocoB_Cristal_Bracal_E_Luva = Vector3.new(0.0, 0.15, 0.0),
+	SocoB_Cristal_Bracal_E_Tiras = Vector3.new(0.0, 0.16, 0.0),
+	SocoB_Cristal_Luva_D_Luva = Vector3.new(-0.006, -0.468, -0.053),
+	SocoB_Cristal_Luva_D_Metal = Vector3.new(0.268, -0.956, 0.02),
+	SocoB_Cristal_Luva_D_Nos = Vector3.new(0.545, -1.241, 0.02),
+	SocoB_Cristal_Luva_D_Pedra = Vector3.new(0.573, -0.834, 0.02),
+	SocoB_Cristal_Luva_D_PedraRaro = Vector3.new(0.573, -0.834, 0.02),
+	SocoB_Cristal_Luva_D_Tiras = Vector3.new(0.024, -0.279, 0.02),
+	SocoB_Cristal_Luva_E_Luva = Vector3.new(0.006, -0.468, -0.053),
+	SocoB_Cristal_Luva_E_Metal = Vector3.new(-0.268, -0.956, 0.02),
+	SocoB_Cristal_Luva_E_Nos = Vector3.new(-0.545, -1.241, 0.02),
+	SocoB_Cristal_Luva_E_Pedra = Vector3.new(-0.573, -0.834, 0.02),
+	SocoB_Cristal_Luva_E_PedraRaro = Vector3.new(-0.573, -0.834, 0.02),
+	SocoB_Cristal_Luva_E_Tiras = Vector3.new(-0.024, -0.279, 0.02),
+	SocoB_Osso_Bracal_D_Luva = Vector3.new(0.0, 0.15, 0.0),
+	SocoB_Osso_Bracal_D_Tiras = Vector3.new(0.0, 0.16, 0.0),
+	SocoB_Osso_Bracal_E_Luva = Vector3.new(0.0, 0.15, 0.0),
+	SocoB_Osso_Bracal_E_Tiras = Vector3.new(0.0, 0.16, 0.0),
+	SocoB_Osso_Luva_D_Luva = Vector3.new(-0.006, -0.468, -0.053),
+	SocoB_Osso_Luva_D_Metal = Vector3.new(0.268, -0.956, 0.02),
+	SocoB_Osso_Luva_D_Nos = Vector3.new(0.521, -1.243, 0.02),
+	SocoB_Osso_Luva_D_Pedra = Vector3.new(0.573, -0.834, 0.02),
+	SocoB_Osso_Luva_D_PedraRaro = Vector3.new(0.573, -0.834, 0.02),
+	SocoB_Osso_Luva_D_Tiras = Vector3.new(0.024, -0.279, 0.02),
+	SocoB_Osso_Luva_E_Luva = Vector3.new(0.006, -0.468, -0.053),
+	SocoB_Osso_Luva_E_Metal = Vector3.new(-0.268, -0.956, 0.02),
+	SocoB_Osso_Luva_E_Nos = Vector3.new(-0.521, -1.243, 0.02),
+	SocoB_Osso_Luva_E_Pedra = Vector3.new(-0.573, -0.834, 0.02),
+	SocoB_Osso_Luva_E_PedraRaro = Vector3.new(-0.573, -0.834, 0.02),
+	SocoB_Osso_Luva_E_Tiras = Vector3.new(-0.024, -0.279, 0.02),
+	Soco_Cristal_Bracal_D_Luva = Vector3.new(0.0, 0.15, 0.0),
+	Soco_Cristal_Bracal_D_Tiras = Vector3.new(0.0, 0.16, 0.0),
+	Soco_Cristal_Bracal_E_Luva = Vector3.new(0.0, 0.15, 0.0),
+	Soco_Cristal_Bracal_E_Tiras = Vector3.new(0.0, 0.16, 0.0),
+	Soco_Cristal_Luva_D_Luva = Vector3.new(-0.006, -0.468, -0.053),
+	Soco_Cristal_Luva_D_Metal = Vector3.new(0.268, -0.737, 0.02),
+	Soco_Cristal_Luva_D_Nos = Vector3.new(0.325, -1.21, 0.02),
+	Soco_Cristal_Luva_D_Pedra = Vector3.new(0.488, -1.041, 0.02),
+	Soco_Cristal_Luva_D_PedraRaro = Vector3.new(0.488, -1.041, 0.02),
+	Soco_Cristal_Luva_D_Tiras = Vector3.new(0.024, -0.279, 0.02),
+	Soco_Cristal_Luva_E_Luva = Vector3.new(0.006, -0.468, -0.053),
+	Soco_Cristal_Luva_E_Metal = Vector3.new(-0.268, -0.737, 0.02),
+	Soco_Cristal_Luva_E_Nos = Vector3.new(-0.325, -1.21, 0.02),
+	Soco_Cristal_Luva_E_Pedra = Vector3.new(-0.488, -1.041, 0.02),
+	Soco_Cristal_Luva_E_PedraRaro = Vector3.new(-0.488, -1.041, 0.02),
+	Soco_Cristal_Luva_E_Tiras = Vector3.new(-0.024, -0.279, 0.02),
+	Soco_Osso_Bracal_D_Luva = Vector3.new(0.0, 0.15, 0.0),
+	Soco_Osso_Bracal_D_Tiras = Vector3.new(0.0, 0.16, 0.0),
+	Soco_Osso_Bracal_E_Luva = Vector3.new(0.0, 0.15, 0.0),
+	Soco_Osso_Bracal_E_Tiras = Vector3.new(0.0, 0.16, 0.0),
+	Soco_Osso_Luva_D_Luva = Vector3.new(-0.006, -0.468, -0.053),
+	Soco_Osso_Luva_D_Metal = Vector3.new(0.268, -0.737, 0.02),
+	Soco_Osso_Luva_D_Nos = Vector3.new(0.293, -1.163, 0.02),
+	Soco_Osso_Luva_D_Pedra = Vector3.new(0.488, -1.041, 0.02),
+	Soco_Osso_Luva_D_PedraRaro = Vector3.new(0.488, -1.041, 0.02),
+	Soco_Osso_Luva_D_Tiras = Vector3.new(0.024, -0.279, 0.02),
+	Soco_Osso_Luva_E_Luva = Vector3.new(0.006, -0.468, -0.053),
+	Soco_Osso_Luva_E_Metal = Vector3.new(-0.268, -0.737, 0.02),
+	Soco_Osso_Luva_E_Nos = Vector3.new(-0.293, -1.163, 0.02),
+	Soco_Osso_Luva_E_Pedra = Vector3.new(-0.488, -1.041, 0.02),
+	Soco_Osso_Luva_E_PedraRaro = Vector3.new(-0.488, -1.041, 0.02),
+	Soco_Osso_Luva_E_Tiras = Vector3.new(-0.024, -0.279, 0.02),
 }
 
--- Avatar de referência (o do designer, R15, escalas 1; medido no Play em 12/12). Juntas de repouso sem giro: os eixos
--- da mão são os do personagem.
+-- Avatar de referência (o do designer, R15, escalas 1; medido em 12/12).
 local REF = {
-	hand = Vector3.new(0.7531, 0.8905, 0.7729), -- LeftHand / RightHand
 	lowerArm = Vector3.new(0.8119, 1.1605, 0.9023), -- LeftLowerArm / RightLowerArm
-	wrist = { -- WristRigAttachment, no espaço da mão
-		E = Vector3.new(0.0440, 0.2336, 0.1241),
-		D = Vector3.new(-0.0443, 0.2333, 0.1241),
-	},
 	-- as botas foram modeladas no pé DIREITO (a esquerda é a direita espelhada): as duas usam as medidas dele
 	foot = Vector3.new(0.8362, 0.6279, 1.2425), -- RightFoot
 	ankle = Vector3.new(-0.0046, 0.0327, 0.2556), -- RightAnkleRigAttachment, no espaço do pé
@@ -153,62 +244,13 @@ local REF = {
 
 -- Medida das peças vestidas (a regra do GearFit no avatar de referência).
 local LEG_THICKNESS = (REF.lowerLeg.X + REF.lowerLeg.Z) / 2
-local WORN: { [string]: Vector3 } = {
+local ARM_THICKNESS = (REF.lowerArm.X + REF.lowerArm.Z) / 2
+local WORN: { [string]: number | Vector3 } = {
 	Bota = Vector3.new(REF.lowerLeg.X, REF.ankle.Y + REF.foot.Y / 2, REF.foot.Z), -- "Pe": canela, tornozelo-sola, pé
 	Cano = Vector3.new(REF.lowerLeg.X, LEG_THICKNESS, REF.lowerLeg.Z), -- "Canela": largura, grossura, profundidade
+	Luva = ARM_THICKNESS, -- "GrossuraDoPai": a grossura do antebraço
+	Bracal = Vector3.new(REF.lowerArm.X, ARM_THICKNESS, REF.lowerArm.Z), -- "Canela", no antebraço
 }
-
--- Encaixe aprovado em 08/12 (era o GearVisuals.fits). Escala uniforme: o tamanho `span` do modelo no eixo `ref` vira
--- `cover` vezes a mão nesse eixo; o ponto `center` do modelo vai para o ponto `at` da mão (frações do tamanho dela).
--- `axes` = direção, no espaço da mão, de cada eixo do modelo (x, y, z), por lado.
-local X, Y, Z = Vector3.xAxis, Vector3.yAxis, Vector3.zAxis
-type Approved = {
-	category: string,
-	axes: { E: { Vector3 }, D: { Vector3 } },
-	ref: number,
-	span: number,
-	cover: number,
-	center: Vector3,
-	at: Vector3,
-}
-local APPROVED: { [string]: Approved } = {
-	-- substitui a mão: dedos do modelo (+Y) para a ponta dos dedos, dorso (+Z) para fora do corpo, polegar para a frente
-	Luvas = {
-		category = "Luva",
-		axes = { E = { -Z, -Y, -X }, D = { Z, -Y, X } },
-		ref = 2,
-		span = 1.45,
-		cover = 1.3,
-		center = Vector3.new(0, 0.275, 0),
-		at = Vector3.zero,
-	},
-	-- na lateral de fora do punho: anéis à mostra, pedras embaixo (para o golpe), cabo em cima
-	Soco = {
-		category = "Soco",
-		axes = { E = { -Z, -Y, -X }, D = { Z, -Y, X } },
-		ref = 1,
-		span = 2.26,
-		cover = 1.3,
-		center = Vector3.new(0, 0, -0.95),
-		at = Vector3.new(0, -0.225, 0),
-	},
-}
-
-local function span(size: Vector3, direction: Vector3): number
-	return math.abs(direction.X) * size.X + math.abs(direction.Y) * size.Y + math.abs(direction.Z) * size.Z
-end
-
--- Ponto de encaixe no avatar de referência (espaço da mão) e a medida de referência, pela regra da categoria.
-local function referenceAnchor(category: GearFit.Category, side: GearFit.Side): (CFrame, number)
-	local anchor: CFrame
-	if category.anchor == "Junta" then
-		anchor = CFrame.new(REF.wrist[side])
-	else -- FaceDeFora
-		anchor = CFrame.new((if side == "D" then 1 else -1) * REF.hand.X / 2, 0, 0)
-	end
-	local measure = if category.measure == "GrossuraDoPai" then (REF.lowerArm.X + REF.lowerArm.Z) / 2 else REF.hand.Z
-	return anchor, measure
-end
 
 local source = InsertService:LoadAsset(ASSET_ID)
 local meshes: { [string]: MeshPart } = {}
@@ -216,15 +258,6 @@ for _, d in source:GetDescendants() do
 	if d:IsA("MeshPart") then
 		meshes[d.Name] = d
 	end
-end
-
--- malhas de cada forma do .py: "Luvas_Osso_E" -> { papel -> malha }
-local shapesFromPy: { [string]: { [string]: string } } = {}
-for meshName in CENTERS do
-	local shape, role = string.match(meshName, "^(.+)_([^_]+)$")
-	assert(shape and role, `nome inesperado: {meshName}`)
-	shapesFromPy[shape] = shapesFromPy[shape] or {}
-	shapesFromPy[shape][role] = meshName
 end
 
 local folder = Instance.new("Folder")
@@ -260,10 +293,9 @@ local function newPiece(categoryName: string, side: GearFit.Side, measure: numbe
 end
 
 -- Malha do cache presa no Handle (`cframe` relativo ao ponto de encaixe).
-local function addMesh(model: Model, handle: BasePart, mesh: MeshPart, role: string, cframe: CFrame, scale: number)
+local function addMesh(model: Model, handle: BasePart, mesh: MeshPart, role: string, cframe: CFrame)
 	local part = mesh:Clone()
 	part.Name = role
-	part.Size = mesh.Size * scale
 	part.CFrame = cframe
 	part.Anchored = true
 	part.CanCollide = false
@@ -304,44 +336,10 @@ for folderName, byPiece in worn do
 		for role, meshName in roles do
 			local mesh = meshes[meshName]
 			assert(mesh, `falta a malha {meshName}`)
-			addMesh(model, handle, mesh, role, CFrame.new(CENTERS[meshName]) * CFrame.Angles(0, math.pi, 0), 1)
+			addMesh(model, handle, mesh, role, CFrame.new(CENTERS[meshName]) * CFrame.Angles(0, math.pi, 0))
 		end
 		model.Parent = shapeFolder
 		pieces += 1
-	end
-end
-for shape, approved in APPROVED do
-	local category = GearFit.categories[approved.category]
-	assert(category, `categoria desconhecida: {approved.category}`)
-	for _, suffix in { "Osso", "Cristal" } do
-		local shapeFolder = Instance.new("Folder")
-		shapeFolder.Name = GearFit.folderName(shape, suffix)
-		shapeFolder.Parent = folder
-		for _, side: GearFit.Side in { "E", "D" } do
-			-- a luva tem uma malha por mão (_E / _D); o soco é o mesmo nas duas
-			local pyShape = if shapesFromPy[`{shape}_{suffix}_{side}`]
-				then `{shape}_{suffix}_{side}`
-				else `{shape}_{suffix}`
-			local roles = shapesFromPy[pyShape]
-			assert(roles, `faltam as malhas de {pyShape}`)
-
-			local axes = approved.axes[side]
-			local rotation = CFrame.fromMatrix(Vector3.zero, axes[1], axes[2], axes[3])
-			local scale = span(REF.hand, axes[approved.ref]) * approved.cover / approved.span
-			local placement = CFrame.new(REF.hand * approved.at) * rotation -- o `center` do modelo, no espaço da mão
-			local anchor, measure = referenceAnchor(category, side)
-			local model, handle = newPiece(approved.category, side, measure)
-			for role, meshName in roles do
-				local mesh = meshes[meshName]
-				assert(mesh, `falta a malha {meshName}`)
-				local center = CENTERS[meshName]
-				local original = CFrame.new(center) * CFrame.Angles(0, math.pi, 0) -- a malha no modelo do .py
-				local inHand = placement * CFrame.new((original.Position - approved.center) * scale) * original.Rotation
-				addMesh(model, handle, mesh, role, anchor:Inverse() * inHand, scale) -- relativo ao ponto de encaixe
-			end
-			model.Parent = shapeFolder
-			pieces += 1
-		end
 	end
 end
 source:Destroy()

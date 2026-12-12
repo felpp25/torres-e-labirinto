@@ -148,8 +148,11 @@ local function wearing(defId: string?, rarity: string?, shape: string?): { GearV
 	return { { def = def, rarity = chosen, slot = def.slot } }
 end
 
--- Monta a fila à frente do jogador e veste com `defId` (padrão: as Luvas de Osso). Devolve o relatório (JSON).
-function GearBench.build(player: Player, defId: string?, rarity: string?, shape: string?): string
+type Row = { spec: BodySpec, shape: string? }
+
+-- Monta uma fila de bonecos à frente do jogador (um por linha de `rows`) e veste cada um com `defId` (padrão: as Luvas
+-- de Osso), na forma da linha (ou `shape`). Devolve o relatório (JSON).
+local function buildRows(player: Player, rows: { Row }, defId: string?, rarity: string?, shape: string?): string
 	local character = player.Character
 	assert(character, "jogador sem personagem")
 	local root = character:FindFirstChild("HumanoidRootPart")
@@ -166,7 +169,8 @@ function GearBench.build(player: Player, defId: string?, rarity: string?, shape:
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { bench, character }
 	local failures: { string } = {}
-	for index, spec in BODIES do
+	for index, row in rows do
+		local spec = row.spec
 		local ok, result = pcall(function(): Model
 			local description = describe(spec, base)
 			return Players:CreateHumanoidModelFromDescriptionAsync(description, Enum.HumanoidRigType.R15)
@@ -176,7 +180,7 @@ function GearBench.build(player: Player, defId: string?, rarity: string?, shape:
 			continue
 		end
 		local model = result :: Model
-		model.Name = spec.name
+		model.Name = if row.shape then `{spec.name}_{row.shape}` else spec.name
 		model:SetAttribute("Ordem", index)
 		local dummyHumanoid = model:FindFirstChildOfClass("Humanoid")
 		local dummyRoot = model:FindFirstChild("HumanoidRootPart")
@@ -194,7 +198,7 @@ function GearBench.build(player: Player, defId: string?, rarity: string?, shape:
 				part:SetAttribute(ORIGINAL_ATTR, part.Transparency)
 			end
 		end
-		local offset = (index - (#BODIES + 1) / 2) * SPACING
+		local offset = (index - (#rows + 1) / 2) * SPACING
 		local spot = center + right * offset
 		local hit = workspace:Raycast(spot + Vector3.new(0, 20, 0), Vector3.new(0, -60, 0), params)
 		local ground = if hit then hit.Position.Y else root.Position.Y - 3
@@ -204,13 +208,33 @@ function GearBench.build(player: Player, defId: string?, rarity: string?, shape:
 		local position = Vector3.new(spot.X, ground + height, spot.Z)
 		model:PivotTo(CFrame.lookAt(position, position - forward))
 		model.Parent = bench
-		GearVisualService.dress(model, wearing(defId, rarity, shape))
+		model:SetAttribute("Forma", row.shape or shape)
+		GearVisualService.dress(model, wearing(defId, rarity, row.shape or shape))
 	end
 	local report = GearBench.report()
 	if #failures > 0 then
 		return HttpService:JSONEncode({ falhas = failures, bonecos = HttpService:JSONDecode(report) })
 	end
 	return report
+end
+
+-- Monta a bancada de corpos (todos os BODIES) à frente do jogador e veste com `defId`. Devolve o relatório (JSON).
+function GearBench.build(player: Player, defId: string?, rarity: string?, shape: string?): string
+	local rows: { Row } = {}
+	for _, spec in BODIES do
+		table.insert(rows, { spec = spec })
+	end
+	return buildRows(player, rows, defId, rarity, shape)
+end
+
+-- Fila de comparação: uma cópia do avatar do jogador para cada forma de `shapes` (variações da mesma arma lado a
+-- lado, na ordem da lista), vestida com `defId` trocando a forma. Devolve o relatório (JSON).
+function GearBench.lineup(player: Player, shapes: { string }, defId: string?, rarity: string?): string
+	local rows: { Row } = {}
+	for _, shape in shapes do
+		table.insert(rows, { spec = BODIES[1], shape = shape })
+	end
+	return buildRows(player, rows, defId, rarity)
 end
 
 -- Veste de novo todos os bonecos ("none" = tira tudo).
