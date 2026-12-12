@@ -362,6 +362,9 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
   assim funcionou em todas. Em 12/12 (armas novas) apagou no Play logo na SEGUNDA posição da câmera presa (a primeira
   saiu boa); ligar e desligar o simulador no Edit resolveu uma vez e, na seguinte, nada resolveu (nem no Edit): tire o
   máximo da primeira foto de cada Play (monte tudo numa cena só). As capturas ficam em disco (`tool-results` da sessão): reaproveite as boas.
+  Reabrir o Studio resolveu; depois, com o 3D apagado no Edit (captura com timeout), ligar e desligar o simulador
+  resolveu de novo. Captura com um pedaço da tela de UMA cor lisa (roxa, rosa) NÃO é o defeito: é a câmera atrás de uma
+  peça (o Marco dos Recordes fica em z ≈ 104, atrás do Círculo Rúnico). Lance raios da câmera até o alvo antes.
 - O jogo **ainda não é público**: vai a público quando o Lobby 2 estiver pronto com as duas torres (GDD > Visão geral).
 - O place está na nuvem com o nome antigo **"Torres e Labirinto"** (o título agora é "Ascending Labyrinths"; renomear
   no Creator Hub é AÇÃO MANUAL), placeId `91794479071367`, universeId `10776412975`
