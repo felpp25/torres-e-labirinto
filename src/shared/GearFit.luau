@@ -53,12 +53,12 @@ GearFit.CACHE_FOLDER = "EquipamentosModelos"
 GearFit.MAX_EXTENT = 10 -- studs: peça maior que isso no cache é erro de escala na montagem
 GearFit.MIN_EXTENT = 0.05
 
--- Luva: calibrada na bancada de corpos (12/12, aprovado pelo designer). Os corpos finos do catálogo medem de 0,36 a
--- 0,44 da referência: com o mínimo antigo (0,6) a luva ficava grande demais neles (e um ficava sem luva); com 0,35
--- ela acompanha o braço. O maior corpo medido foi 1,17.
-local GLOVE_LIMITS: Limits = table.freeze({ min = 0.35, max = 1.6, hardMin = 0.25, hardMax = 2.2 })
--- Soco: limites iniciais, a calibrar na bancada de corpos.
-local KNUCKLES_LIMITS: Limits = table.freeze({ min = 0.6, max = 1.6, hardMin = 0.4, hardMax = 2.2 })
+-- Peças da mão (luva e soco), calibradas na bancada de 12 corpos (12/12, aprovado pelo designer). Os corpos finos do
+-- catálogo medem de 0,36 a 0,57 da referência: com o mínimo antigo (0,6) a peça ficava grande demais neles (e um ficava
+-- sem luva); com 0,35 ela acompanha o braço e a mão. Os maiores medidos: 1,17 (luva) e 1,29 (soco), no Bloco. Abaixo de
+-- 0,25 a peça não aparece: o Chibi (soco: 0,22) tem a caixa da mão com 1,95 de altura e o meio abaixo do chão, e o soco
+-- ficaria flutuando onde não há mão.
+local HAND_LIMITS: Limits = table.freeze({ min = 0.35, max = 1.6, hardMin = 0.25, hardMax = 2.2 })
 
 -- Locais anotados: sem o tipo, o verificador alarga "Junta" / "E" para string.
 local CATEGORIES: { [string]: Category } = {
@@ -68,7 +68,7 @@ local CATEGORIES: { [string]: Category } = {
 		attachment = { E = "RPG_LeftHand_Glove", D = "RPG_RightHand_Glove" },
 		anchor = "Junta",
 		measure = "GrossuraDoPai",
-		limits = GLOVE_LIMITS,
+		limits = HAND_LIMITS,
 		hideBodyPart = true,
 	},
 	-- Soco inglês: na face de fora da mão (que continua à mostra); acompanha a mão de frente para trás.
@@ -77,7 +77,7 @@ local CATEGORIES: { [string]: Category } = {
 		attachment = { E = "RPG_LeftHand_Knuckles", D = "RPG_RightHand_Knuckles" },
 		anchor = "FaceDeFora",
 		measure = "ProfundidadeDaPeca",
-		limits = KNUCKLES_LIMITS,
+		limits = HAND_LIMITS,
 		hideBodyPart = false,
 	},
 }

@@ -762,7 +762,11 @@ temas").
     avatar do designer e as escalas dele de 0,70× a 1,13×; os pacotes do catálogo de 0,36× (MulherUrbana) a 1,17×
     (Bloco). Com o mínimo antigo (0,6×) a luva parecia de boxe nos corpos finos (Chibi, AnimeSlender, Devin) e a
     MulherUrbana ficava sem luva; com 0,35× os 12 corpos usam a luva na proporção do braço.
-  - O soco inglês ainda usa os limites iniciais (0,6× a 1,6×): passa pela mesma bancada antes de mudar.
+  - **Soco inglês (12/12, mesma bancada, aprovado):** os mesmos limites da luva (uma regra só para as peças da mão).
+    O soco cresce com a espessura da mão (frente para trás): medido de 0,41× (AnimeSlender) a 1,29× (Bloco). O Chibi
+    (0,22×) fica sem soco, com o aviso no painel: a caixa da mão dele tem 1,95 de altura com o meio abaixo do chão, e o
+    soco flutuaria onde não há mão. Em mãos que pendem inclinadas, o soco fica até 0,1 stud afastado (o ponto sai da
+    face da caixa da mão); no redesenho das peças, prender no ponto da palma (Grip, que todo R15 tem).
 
 - Efeito num Lutador nível 10 (14 FOR, 13 VIT, 230 de vida sem nada): Combatente Comum + Soco Comum = **+29% de
   dano**, 270 de vida; Combatente Raro + Soco Raro = **+61% de dano**, 310 de vida; Guardião Raro + Luvas Raras =
