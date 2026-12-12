@@ -37,6 +37,7 @@ local VISUAL_NAME = "EquipamentoVisual" -- Model no personagem, um por peça (At
 local HIDDEN_ATTR = "EquipEscondido" -- na parte escondida (mão, acessório): a transparência que ela tinha
 local VERDICT_ATTR = "EncaixeVeredito" -- no personagem: JSON com o resultado de cada peça (testes)
 local REFIT_DELAY = 0.1 -- espera para juntar várias mudanças do corpo num encaixe só
+local RPG_PREFIX = "RPG_" -- Attachments de encaixe nas peças do corpo (GearFit): saem junto com as peças
 
 export type Wearing = { def: Types.GearDef, rarity: Types.Rarity, slot: Types.EquipSlot }
 
@@ -100,6 +101,8 @@ local function clear(character: Model)
 		if d:IsA("BasePart") and typeof(original) == "number" then
 			d.Transparency = original
 			d:SetAttribute(HIDDEN_ATTR, nil)
+		elseif d:IsA("Attachment") and string.sub(d.Name, 1, #RPG_PREFIX) == RPG_PREFIX then
+			d:Destroy() -- ponto de encaixe criado pelo AvatarCompatibility: o próximo encaixe faz de novo
 		end
 	end
 end

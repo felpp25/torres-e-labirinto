@@ -211,6 +211,11 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     Testar: `"GiveGear"` + `"Equip"`, contar `EquipamentoVisual` no personagem e ler o Attribute `EncaixeVeredito`
     (JSON) dele; `BodyWidthScale`/`BodyDepthScale` do Humanoid simulam outro corpo (o encaixe se refaz sozinho; volte
     para 1 no fim). v285 = cache no padrão do encaixe universal (antes dela, o validador reprova o cache antigo).
+    **Bancada de corpos** (`server/Equipment/GearBench`, só no Studio): `"GearBench"(player, defId?, raridade?)` monta
+    12 bonecos em fila à frente do jogador (`workspace.DevBench`: o corpo dele, 3 escalas e 8 pacotes do catálogo) e
+    veste a peça; `"GearBenchPlay"("walk" | "run" | "dance" | ... | "stop")` anima todos; `"GearBenchReport"()` = JSON
+    por boneco (erro do ponto, giro, veredito, mãos e acessórios escondidos). O Animator deixa a última pose no
+    `Transform` das juntas: meça o repouso depois do `"stop"` (ele zera), senão aparece um "giro" falso.
   - **Fornax (etapa 4):** o BossService escala o modelo vestido para `modelHeight` (Attribute `Escala` no modelo; o
     cliente escala a subida e descida das poses). Fases, ultimate, janela exposta e sono são dados do BossDef
     (`phases`, `ultimate`, `exposed`, `sleeps`, `comboFromPhase`); Attributes do modelo: `Dormindo`, `Exposto`,
@@ -324,7 +329,9 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
   (até o céu) com o eixo de orientação mexendo = o Studio parou de desenhar o 3D (aconteceu depois de reescrever o
   Terrain inteiro); um Play + Stop fez voltar. Depois do `WriteVoxels` do Túnel dos Ecos, nem dois Play + Stop
   resolveram (nem no Play): só reabrindo o Studio. Em 30/11 voltou depois de ligar e desligar o simulador de aparelho
-  (muda o tamanho da tela): tente isso antes de pedir para reabrir.
+  (muda o tamanho da tela): tente isso antes de pedir para reabrir. Em 12/12 (bancada de corpos, ~20 capturas no Play)
+  nem Play + Stop nem o simulador resolveram. As capturas ficam em disco (`tool-results` da sessão): reaproveite as
+  boas antes de pedir para reabrir.
 - O jogo **ainda não é público**: vai a público quando o Lobby 2 estiver pronto com as duas torres (GDD > Visão geral).
 - O place está na nuvem com o nome antigo **"Torres e Labirinto"** (o título agora é "Ascending Labyrinths"; renomear
   no Creator Hub é AÇÃO MANUAL), placeId `91794479071367`, universeId `10776412975`

@@ -56,6 +56,10 @@
 --   das tentativas), "SellGem"(player, atributo, nível) e "SellRemover"(player, nível) (vende 1).
 --   Destruir (o que o arrastar para fora da mochila pede): "DestroyGear"(player, id), "DestroyGems"(player,
 --   atributo, nível) e "DestroyRemovers"(player, nível) (pilha inteira).
+--   Encaixe universal (bancada de corpos à frente do jogador, em workspace.DevBench): "GearBench"(player, defId?,
+--   raridade?) (monta e veste; padrão Luvas de Osso; devolve o relatório JSON), "GearBenchDress"(defId? | "none",
+--   raridade?), "GearBenchPlay"("idle" | "walk" | "run" | "wave" | "dance" | ... | "stop", velocidade?),
+--   "GearBenchReport"() e "GearBenchClear"().
 
 local DataStoreService: DataStoreService = game:GetService("DataStoreService")
 local HttpService: HttpService = game:GetService("HttpService")
@@ -82,6 +86,7 @@ local SecretService = require(script.Parent.SecretService)
 local HazardService = require(script.Parent.HazardService)
 local TrophyService = require(script.Parent.TrophyService)
 local RunRegistry = require(script.Parent.Parent.Runs.RunRegistry)
+local GearBench = require(script.Parent.Parent.Equipment.GearBench)
 local Remotes = require(game:GetService("ReplicatedStorage").Shared.Remotes)
 
 local function store(): DataStore
@@ -571,6 +576,24 @@ local COMMANDS: { [string]: Command } = {
 	DestroyRemovers = function(player: Player, level: number): string
 		local _, parsedLevel = gemArgs("Strength", level)
 		return outcomeText(GemService.tryDestroyRemovers(player, parsedLevel))
+	end,
+
+	-- Bancada de corpos do encaixe universal (server/Equipment/GearBench).
+	GearBench = function(player: Player, defId: string?, rarity: string?): string
+		return GearBench.build(player, defId, rarity)
+	end,
+	GearBenchDress = function(defId: string?, rarity: string?): string
+		return GearBench.dress(defId, rarity)
+	end,
+	GearBenchPlay = function(animation: string, speed: number?): string
+		return GearBench.play(animation, speed)
+	end,
+	GearBenchReport = function(): string
+		return GearBench.report()
+	end,
+	GearBenchClear = function(): boolean
+		GearBench.clear()
+		return true
 	end,
 }
 
