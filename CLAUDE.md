@@ -269,14 +269,21 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     presa faz o personagem virar para onde ela olha (no mesmo teste ele também andou ~9 studs sozinho, causa não
     confirmada): para gravar, force `MovementRelative` no mesmo
     `RenderStepped` da câmera, ancore o `HumanoidRootPart` só no cliente e devolva tudo no fim.
-    **Sons dos golpes (12/12; primeiro som do jogo):** sintetizados por `scripts/golpes-sons.py` (só numpy; filtros
-    escritos à mão; `--previas DIR` grava cada som solto e um espectrograma) num arquivo só, `GolpesSons.wav` (asset
-    `119756638160492`); o `client/AttackSounds` toca cada som como um trecho (`AudioPlayer.PlaybackRegion`) com 12 vozes
+    **Sons dos golpes (12/12; primeiro som do jogo):** montados por `scripts/golpes-sons.py` (numpy + PyAV; filtros
+    escritos à mão; `--previas DIR` grava cada tomada e `sequencia.wav`, os golpes no tempo e no volume do jogo, para o
+    designer OUVIR ANTES de subir) num arquivo só, `GolpesSons.wav` (asset `75049413506037`, v2); o `client/AttackSounds`
+    toca cada som como um trecho (`AudioPlayer.PlaybackRegion`), sorteando a tomada sem repetir a anterior, com 12 vozes
     já carregadas (AudioPlayer -> Wire -> AudioEmitter num Attachment da âncora dos efeitos) e o AttackFxController chama
-    nos mesmos marcadores. **Áudio no Open Cloud não aceita versão nova e o upload tem limite** (100 por mês com
-    identidade verificada, 10 sem): som novo = gerar o arquivo inteiro, subir de novo e trocar o id e os trechos (o
-    script imprime). Ruído branco deixa o "vuuush" chiado (centro em ~8 kHz): use o rosa e filtros em série. Meça o
-    equilíbrio com a ponderação A: o grave quase não se ouve no celular, então o "pá" de 0,6 a 2,5 kHz manda.
+    nos mesmos marcadores. **A v1 toda sintetizada foi reprovada ("parecia bateria virtual"):** corpo de soco feito de
+    senoide que cai de tom = bumbo eletrônico. A v2 usa gravações CC0 do Kenney (`sons-cc0/`, com as licenças: soco,
+    pancada, pedras, pano) em camadas; só o par do Foco Interior (aprovado) continua sintetizado, em `sons-aprovados/`.
+    Volumes: o script mede o volume percebido (ponderação A) e calcula o do jogo por alvos em dB comparados ao FocoBurst
+    (`LEVELS`). O pico de golpe grave é o GRAVE (quase não conta para o ouvido): compressor com ataque lento piorou e
+    limitador não mudou nada; o que adiantou foi cortar abaixo de 70 Hz e −4 dB abaixo de 150 (corte pela FFT com folga:
+    sem ela, e com camadas cortadas secas, estalava). **Áudio no Open Cloud não aceita versão nova e o upload tem limite**
+    (100 por mês com identidade verificada, 10 sem): som novo = gerar o arquivo inteiro, subir de novo e trocar o id e a
+    tabela (o script imprime). Ruído branco deixa o "vuuush" chiado (centro em ~8 kHz): use o rosa e filtros em série.
+    Meça o equilíbrio com a ponderação A: o grave quase não se ouve no celular, então o "pá" de 0,6 a 2,5 kHz manda.
     Recém-subido, o áudio fica em moderação ("Reviewing"), mas já toca no Studio para o dono. Ouvinte = câmera
     (`SoundService.DefaultListenerLocation = Camera`, no place). Conferir sem ouvir: um `AudioAnalyzer` ligado por Wire
     ao `AudioListener` da câmera (no cliente) e ler `PeakLevel`/`RmsLevel` durante os golpes.
