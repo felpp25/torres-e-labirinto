@@ -814,7 +814,8 @@ end
 -- Migração v11 -> v12 do Caminho de Cristal. Antes eram 14 etapas em ordem (números só aqui): 1 Observador, 2 Ariadne,
 -- 3 vencer o Fornax 4 vezes, 4 Ariadne, 5 derrotar 200 mobs, 6 Tanu, 7 vender 2 peças, 8 Brokk, 9 fortalecer até +3,
 -- 10 Ariadne, 11 vencer sem perder vida, 12 Ariadne, 13 juntar 5 Fragmentos, 14 Ariadne (a chave). Agora: 1 Observador,
--- 2 Ariadne, 3 a lista, 4 Ariadne. Etapa antiga já cumprida = item cheio; vitórias e Fragmentos viram um item só (6).
+-- 2 Ariadne, 3 a lista, 4 Ariadne. Etapa antiga já cumprida = item cheio; vitórias e Fragmentos viram um item só
+-- (somados e limitados ao alvo novo).
 local function migrateCrystalPath(old: MissionProgress): MissionProgress
 	local def = Missions.byId.CrystalPath
 	local listIndex = 0

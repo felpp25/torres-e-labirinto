@@ -232,6 +232,10 @@ local function refresh(player: Player, profile: PlayerSchema.Profile, def: Missi
 			if count == nil and item.unlockNpc == nil then
 				startTask(profile, progress, item)
 				changed = true
+			elseif count ~= nil and count > item.target then
+				-- o alvo diminuiu no Balance (ex.: 6 -> 3 vitórias em 13/12): o contador salvo não passa dele
+				progress.tasks[item.id] = item.target
+				changed = true
 			elseif count ~= nil and item.kind == "Enhance" then
 				local best = math.min(bestEnhance(profile), item.target)
 				if best ~= count then

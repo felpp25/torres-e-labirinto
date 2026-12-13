@@ -57,11 +57,11 @@ local CRYSTAL_PATH_LIST: { MissionTask } = {
 	{
 		id = "Fragments",
 		kind = "BossWins",
-		target = 6,
+		target = 3,
 		towerId = 1,
 		objective = "Fragmentos do Fornax", -- 1 por vitória (a fala da Ariadne explica)
 	},
-	{ id = "Mobs", kind = "MobKills", target = 300, towerId = 1, objective = "Derrote mobs na Torre 1" },
+	{ id = "Mobs", kind = "MobKills", target = 150, towerId = 1, objective = "Derrote mobs na Torre 1" },
 	{
 		id = "Flawless",
 		kind = "FlawlessWins",
@@ -87,9 +87,10 @@ local CRYSTAL_PATH_LIST: { MissionTask } = {
 	},
 }
 
--- O Caminho de Cristal (acesso à Torre 2). A Chave de Cristal só sai daqui. 13/12 (designer): metade do tempo e uma
--- LISTA em vez de etapas em ordem: ~7 runs (~1,7 a 2,1 h) contando a 1ª vitória (antes, ~14,5 runs em 14 etapas).
--- Numa lista, cada vitória conta para vários itens ao mesmo tempo; as vitórias e os Fragmentos viraram um item só.
+-- O Caminho de Cristal (acesso à Torre 2). A Chave de Cristal só sai daqui. 13/12 (designer): uma LISTA em vez de
+-- etapas em ordem, com 3 vitórias e 150 mobs: ~4,5 runs (~1,1 a 1,4 h) contando a 1ª vitória (antes, ~14,5 runs em 14
+-- etapas; a 1ª versão da lista, com 6 vitórias e 300 mobs, dava ~7). Numa lista, cada vitória conta para vários itens
+-- ao mesmo tempo; as vitórias e os Fragmentos viraram um item só.
 local CRYSTAL_PATH: MissionDef = {
 	id = "CrystalPath",
 	displayName = "O Caminho de Cristal",

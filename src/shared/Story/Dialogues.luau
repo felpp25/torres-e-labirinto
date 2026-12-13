@@ -22,8 +22,8 @@ local DIALOGUES: { [string]: Dialogue } = {
 			"Eu sou Ariadne. Já tirei muita gente de labirintos. Mas este é diferente: ele só sobe.",
 			"A Torre 2 está selada por cristal de Áuren. Só uma Chave de Cristal abre a passagem.",
 			"Eu sei forjar essa chave. Mas antes quero ver do que você é capaz. Guarde esta lista.",
-			"O Fornax guarda um Fragmento de Cristal a cada derrota. Traga seis.",
-			"As criaturas da Torre 1 estão inquietas. Derrote 300 delas.",
+			"O Fornax guarda um Fragmento de Cristal a cada derrota. Traga três.",
+			"As criaturas da Torre 1 estão inquietas. Derrote 150 delas.",
 			"O cristal só responde a quem não cai: vença a torre uma vez sem que o seu grupo perca vida.",
 			"Fale com Tanu, na loja, e com Brokk, na Forja. Os dois têm algo a te ensinar.",
 			"Faça na ordem que quiser. Quando a lista acabar, volte aqui.",
@@ -48,7 +48,7 @@ local DIALOGUES: { [string]: Dialogue } = {
 	CrystalPath_Key = {
 		npc = "Ariadne",
 		lines = {
-			"Seis fragmentos. Segure firme.",
+			"Três fragmentos. Segure firme.",
 			"(O cristal se funde nas mãos de Ariadne e vira uma chave.)",
 			"A Chave de Cristal. A Torre 2 está aberta para você e para todos os seus personagens.",
 			"Lá em cima, o Observador vai ter mais para contar. Suba, e não olhe para baixo.",
