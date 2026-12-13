@@ -57,6 +57,13 @@ Vfx.PART = {
 	Impacto = "rbxassetid://116915264476576", -- flipbook 2 x 2
 	Eletrico = "rbxassetid://100062141317031", -- flipbook 2 x 2
 	Pena = "rbxassetid://87871542892257",
+	-- aura v2 (scripts/blender/aura_texturas.py): manto e línguas em flipbook 2 x 2 PARADO (cada partícula fica num
+	-- quadro sorteado)
+	AuraManto = "rbxassetid://71876654536316", -- claro por inteiro (o jogo pinta, não soma)
+	AuraLinguas = "rbxassetid://111789281647800",
+	AuraBrilho = "rbxassetid://94006039606611",
+	AuraPontos = "rbxassetid://130408337089077",
+	AuraLasca = "rbxassetid://80569219435060",
 }
 
 local WHITE = Color3.new(1, 1, 1)
@@ -623,92 +630,52 @@ function Vfx.tornado(base: CFrame, radius: number, height: number, color: Color3
 	end
 end
 
--- ===== Aura (energia em volta do corpo; NÃO fogo) =====
+-- ===== Aura (v2, 13/12: referências do designer) =====
 
--- Pedido do designer (13/12): "aparência flamejante, mas aura, não labaredas". As 4 cascas entalhadas Anime_Aura*
--- (gota aberta nos pés, faixas finas que sobem e acabam em ponta acima da cabeça; feitas no Blender aberto) nascem
--- uma de cada vez, giradas ao acaso, sobem um pouco, esticam e somem: as que se cruzam fazem a aura "correr" para cima
--- sem nenhuma partícula de fogo. Duas camadas: fora na cor e dentro (mais justa) no miolo.
-local AURAS = { "Anime_Aura1", "Anime_Aura2", "Anime_Aura3", "Anime_Aura4" }
+-- A v1 (cascas entalhadas Anime_Aura*) foi reprovada: "fragmentada demais". As referências pedem forma INTEIRA com a
+-- borda em lascas de cristal, miolo claro que escurece para a borda, línguas grossas e afiadas com mármore, pontinhos
+-- e lascas soltas: desenho 2D. Aqui ele vira partículas com as texturas PAura* (scripts/blender/aura_texturas.py),
+-- PRESAS ao corpo (LockedToPart) e empurradas para trás (ZOffset negativo): de qualquer ângulo da câmera a aura fica
+-- ATRÁS do personagem, emoldurando a silhueta. Camadas: manto na cor de destaque atrás (só a faixa da borda aparece),
+-- manto na cor principal, brilho branco no meio; línguas, pontinhos e lascas por cima. Medido no jogo: os mantos
+-- SOMANDO luz (LightEmission 1) viravam um bloco branco (muitas camadas) ou um véu claro e lavado (poucas); PINTADOS
+-- (LightEmission 0, Brightness 1,6, quase opacos, 2 a 3 vivos por camada) ficam sólidos e na cor, como as referências.
+-- Só o brilho do meio e as línguas somam.
 
-export type AuraOpts = {
-	radius: number?, -- raio da camada de fora (studs; padrão 2)
-	height: number?, -- altura da ponta (padrão 7)
-	rate: number?, -- uma língua a cada `rate` s (padrão 0,1)
-	life: number?, -- vida de cada língua (padrão 0,45)
-	duration: number?, -- para sozinha depois disso (nil = até chamar a função devolvida)
-	inner: boolean?, -- camada de dentro (padrão true)
-	opacity: number?, -- 0 a 1: quanto a camada de fora aparece no auge (padrão 0,65)
-	trail: boolean?, -- cada língua fica onde nasceu (rastro de um projétil rápido; padrão: seguem frameOf)
-}
-
--- Aura presa a `frameOf()`: a BASE da gota (os pés), com o +Y para onde as línguas sobem (nil = some). Devolve a
--- função que para a aura (as línguas que já nasceram terminam a vida delas).
-function Vfx.aura(frameOf: () -> CFrame?, color: Color3, opts: AuraOpts?): () -> ()
-	local o: AuraOpts = opts or {}
-	local radius = o.radius or 2
-	local height = o.height or 7
-	local rate = o.rate or 0.1
-	local life = o.life or 0.45
-	local opacity = o.opacity or 0.65
-	local core, mid = Vfx.tones(color)
-	local alive = true
-	local last = 0
-
-	local function tongue(r: number, h: number, tone: Color3, peak: number)
-		-- nunca a mesma casca duas vezes seguidas (o "pulo" da troca não aparece)
-		local pick = rng:NextInteger(1, #AURAS - 1)
-		if pick >= last then
-			pick += 1
-		end
-		last = pick
-		local fx = Vfx.mesh(AURAS[pick], life + 0.1)
-		if not fx then
-			return
-		end
-		local turn = rng:NextNumber(0, TAU)
-		local w = rng:NextNumber(-1.5, 1.5)
-		local lean = CFrame.Angles(rng:NextNumber(-0.05, 0.05), 0, rng:NextNumber(-0.05, 0.05))
-		local fixed = if o.trail then frameOf() else nil
-		-- no rastro a língua já nasce acesa (o projétil passa rápido demais para um acender suave)
-		local fadeIn = if o.trail then 0.03 else 0.18
-		Vfx.run(life, function(t: number, alpha: number)
-			local frame = fixed or frameOf()
-			if not frame then
-				fx.part.Transparency = 1
-				return
-			end
-			local grow = outCubic(math.min(alpha / 0.3, 1))
-			local rr = r * (0.86 + 0.16 * grow)
-			Vfx.place(
-				fx,
-				frame * CFrame.new(0, h * 0.06 * alpha, 0) * lean * CFrame.Angles(0, turn + w * t, 0),
-				Vector3.new(rr, h * (0.78 + 0.32 * alpha), rr)
-			)
-			local seen = math.min(ramp(alpha, 0, fadeIn), 1 - ramp(alpha, 0.45, 1))
-			Vfx.paint(fx, tone, 1 - peak * seen)
-		end)
+-- Aura no corpo: emissores num Attachment em `root` (centro um pouco acima da raiz) e no próprio `root`. `scale` = 1
+-- num avatar padrão. Devolve as peças (o Attachment primeiro); para apagar: Enabled = false e destruir depois de ~1 s.
+function Vfx.auraBody(root: BasePart, main: Color3, accent: Color3, scale: number): { Instance }
+	local core = WHITE:Lerp(main, 0.3)
+	local anchor = Instance.new("Attachment")
+	anchor.Name = "AuraCorpo"
+	anchor.Position = Vector3.new(0, 0.4 * scale, 0)
+	anchor.Parent = root
+	local items: { Instance } = { anchor }
+	local function add(e: ParticleEmitter, rate: number)
+		e.Rate = rate
+		e.Enabled = true
+		table.insert(items, e)
 	end
-
-	task.spawn(function()
-		local started = os.clock()
-		local count = 0
-		while alive do
-			if not frameOf() or (o.duration and os.clock() - started > o.duration) then
-				break
-			end
-			count += 1
-			tongue(radius, height, if count % 3 == 0 then mid else color, opacity)
-			if o.inner ~= false and count % 2 == 0 then
-				tongue(radius * 0.78, height * 0.86, core, opacity * 0.75)
-			end
-			task.wait(rate)
-		end
-		alive = false
-	end)
-	return function()
-		alive = false
-	end
+	-- o de fora (destaque) aparece só como a faixa da borda: o do meio cobre o resto
+	add(Vfx.emitter(anchor, "manto", accent, { scale = scale * 1.22, color2 = accent }), 2.5)
+	local mid = Vfx.emitter(anchor, "manto", main, { scale = scale, color2 = main })
+	mid.ZOffset = -2.6
+	add(mid, 2.5)
+	local glow = Vfx.emitter(anchor, "auraBrilho", core, { scale = scale * 0.88 })
+	glow.Brightness = 0.6 -- mais forte, o branco lavava a cabeça do personagem
+	add(glow, 5)
+	local tongues = Vfx.emitter(anchor, "linguas", main, { scale = scale, spread = 40, color2 = accent })
+	-- no corpo elas SOMAM luz (pintadas por cima do manto da mesma cor, o mármore escuro sujava o meio)
+	tongues.LightEmission = 1
+	tongues.Brightness = 1.3
+	tongues.LockedToPart = true
+	tongues.ZOffset = -1.6
+	add(tongues, 12)
+	local dots = Vfx.emitter(anchor, "pontos", core, { scale = scale, spread = 75 })
+	dots.LockedToPart = true
+	add(dots, 5)
+	add(Vfx.emitter(anchor, "lasca", accent, { scale = scale, spread = 80, color2 = main }), 7)
+	return items
 end
 
 -- Espiral de vento que segue `frameOf()` (o -Z é o eixo; nil = acabou) girando. `length` em studs.
@@ -1035,8 +1002,15 @@ local function flipbook(e: ParticleEmitter, layout: Enum.ParticleFlipbookLayout,
 	e.FlipbookFramerate = NumberRange.new(24)
 end
 
+-- Cada partícula num quadro sorteado do flipbook, sem trocar (as variações se cruzam pelo fade).
+local function frozenFrame(e: ParticleEmitter)
+	flipbook(e, Enum.ParticleFlipbookLayout.Grid2x2, Enum.ParticleFlipbookMode.Loop)
+	e.FlipbookFramerate = NumberRange.new(0)
+	e.FlipbookStartRandom = true
+end
+
 -- Emissor de um tipo pronto, parado (Rate 0), no `parent`. Tipos: "faisca", "risco", "impacto", "fumaca", "sombra",
--- "fogo", "eletrico", "brilho", "pena".
+-- "fogo", "eletrico", "brilho", "pena" e os da aura: "manto", "linguas", "auraBrilho", "pontos", "lasca".
 function Vfx.emitter(parent: Instance, kind: string, color: Color3, opts: BurstOpts?): ParticleEmitter
 	local o: BurstOpts = opts or {}
 	local s = o.scale or 1
@@ -1044,7 +1018,81 @@ function Vfx.emitter(parent: Instance, kind: string, color: Color3, opts: BurstO
 	local spread = o.spread or 180
 	local c2 = o.color2 or color
 	local e: ParticleEmitter
-	if kind == "risco" then
+	if kind == "manto" then
+		-- o manto atrás do corpo (8 studs na escala 1): preso e empurrado para trás
+		e = kit.emitter(parent, {
+			texture = Vfx.PART.AuraManto,
+			size = kit.seq({ { 0, 6.7 * s }, { 0.5, 7.2 * s }, { 1, 7.5 * s } }),
+			transparency = kit.seq({ { 0, 1 }, { 0.2, 0.1 }, { 0.7, 0.2 }, { 1, 1 } }),
+			life = NumberRange.new(0.8 * (o.life or 1), 1 * (o.life or 1)),
+			speed = NumberRange.new(0),
+			color = ColorSequence.new(color, c2),
+			rotation = NumberRange.new(-5, 5),
+			-- pintado, sem somar luz (ver a seção da aura): a cor fica sólida; o branco do meio é do auraBrilho
+			light = 0,
+			zOffset = -2.9,
+			locked = true,
+		})
+		frozenFrame(e)
+	elseif kind == "linguas" then
+		-- leque de línguas afiadas: VelocityParallel = a ponta vai para onde a partícula anda
+		e = kit.emitter(parent, {
+			texture = Vfx.PART.AuraLinguas,
+			orientation = Enum.ParticleOrientation.VelocityParallel,
+			size = kit.seq({ { 0, 1.4 * s }, { 0.35, 3 * s }, { 1, 2.2 * s } }),
+			transparency = kit.seq({ { 0, 1 }, { 0.15, 0.1 }, { 0.7, 0.3 }, { 1, 1 } }),
+			life = NumberRange.new(0.35 * (o.life or 1), 0.55 * (o.life or 1)),
+			speed = NumberRange.new(4 * v, 7 * v),
+			color = ColorSequence.new(color, c2),
+			spread = Vector2.new(spread, spread),
+			drag = 2,
+			acceleration = Vector3.new(0, 6, 0),
+			light = 0, -- pintadas, sólidas (referência 2); somando luz viravam um pelo claro e lavado
+		})
+		frozenFrame(e)
+	elseif kind == "auraBrilho" then
+		e = kit.emitter(parent, {
+			texture = Vfx.PART.AuraBrilho,
+			size = kit.seq({ { 0, 5 * s }, { 1, 5.6 * s } }),
+			transparency = kit.seq({ { 0, 1 }, { 0.3, 0.45 }, { 0.7, 0.5 }, { 1, 1 } }),
+			life = NumberRange.new(0.6 * (o.life or 1), 0.8 * (o.life or 1)),
+			speed = NumberRange.new(0),
+			color = ColorSequence.new(color),
+			rotation = NumberRange.new(0),
+			light = 1,
+			zOffset = -1.3, -- na frente dos mantos, ainda atrás do corpo
+			locked = true,
+		})
+	elseif kind == "pontos" then
+		-- coluna de pontinhos subindo (alinhada com o movimento)
+		e = kit.emitter(parent, {
+			texture = Vfx.PART.AuraPontos,
+			orientation = Enum.ParticleOrientation.VelocityParallel,
+			size = kit.seq({ { 0, 0.9 * s }, { 1, 0.6 * s } }),
+			transparency = kit.seq({ { 0, 0.1 }, { 0.75, 0.25 }, { 1, 1 } }),
+			life = NumberRange.new(0.5 * (o.life or 1), 0.8 * (o.life or 1)),
+			speed = NumberRange.new(5 * v, 8 * v),
+			color = ColorSequence.new(WHITE, color),
+			spread = Vector2.new(spread, spread),
+			drag = 3,
+			acceleration = Vector3.new(0, 4, 0),
+			light = 1,
+		})
+	elseif kind == "lasca" then
+		e = kit.emitter(parent, {
+			texture = Vfx.PART.AuraLasca,
+			size = kit.seq({ { 0, 0.55 * s }, { 1, 0.3 * s } }),
+			transparency = kit.seq({ { 0, 0 }, { 0.7, 0.2 }, { 1, 1 } }),
+			life = NumberRange.new(0.7 * (o.life or 1), 1.1 * (o.life or 1)),
+			speed = NumberRange.new(4 * v, 8 * v),
+			color = ColorSequence.new(color, c2),
+			spread = Vector2.new(spread, spread),
+			drag = 2.5,
+			acceleration = Vector3.new(0, 4, 0),
+			spin = NumberRange.new(-150, 150),
+			light = 1,
+		})
+	elseif kind == "risco" then
 		e = kit.emitter(parent, {
 			texture = Vfx.PART.Risco,
 			orientation = Enum.ParticleOrientation.VelocityParallel,
@@ -1173,7 +1221,11 @@ function Vfx.emitter(parent: Instance, kind: string, color: Color3, opts: BurstO
 			light = 1,
 		})
 	end
-	e.Brightness = if kind == "fumaca" or kind == "sombra" then 1 else 2.2
+	e.Brightness = if kind == "fumaca" or kind == "sombra"
+		then 1
+		elseif kind == "manto" or kind == "linguas" then 1.6
+		elseif kind == "auraBrilho" then 1
+		else 2.2
 	return e
 end
 
