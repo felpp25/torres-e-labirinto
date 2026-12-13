@@ -243,6 +243,15 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     no commit `5934f45`. Comparar formas no avatar do jogador: `"GearLineup"(player, { formas }, defId?, raridade?)`
     (uma cópia do avatar por forma, em fila). Asset `74872521249804` revisão 6 (bancada de 12 corpos: ok em todos; 2
     "ajustado" pelo limite de escala). v303 = armas finais no cache.
+    **Animações de golpe do Lutador (12/12):** `scripts/animacoes-lutador.py` (Python puro) monta cada golpe como
+    KeyframeSequence em `.rbxmx` (`lobby1-claude-code/modelos/animacoes/`) → Open Cloud com `assetType "Animation"`
+    (POST cria; nova versão = PATCH no mesmo asset) → ids em `client/Controllers/AttackAnimationController`, que o
+    InputController chama junto com o pedido ao servidor (combo de 3, Palma, Chute, Foco, Rajada). "Guarda" (Action,
+    em laço) fica por baixo enquanto o combo está aberto; os golpes (Action2) começam e terminam nela. Pose = Transform
+    da junta em graus (`CFrame.Angles`); as poses que só seguram a hierarquia vão com Weight 0. Conferir o que subiu:
+    `KeyframeSequenceProvider:GetKeyframeSequenceAsync("rbxassetid://id")` no Edit. Gravar para avaliar: câmera presa
+    de LADO (de frente o soco esticado não se lê), `video_capture` + clique/teclas reais e folha de quadros com OpenCV
+    (o vídeo sai a ~15 quadros/s).
   - **Fornax (etapa 4):** o BossService escala o modelo vestido para `modelHeight` (Attribute `Escala` no modelo; o
     cliente escala a subida e descida das poses). Fases, ultimate, janela exposta e sono são dados do BossDef
     (`phases`, `ultimate`, `exposed`, `sleeps`, `comboFromPhase`); Attributes do modelo: `Dormindo`, `Exposto`,

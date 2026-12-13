@@ -19,6 +19,7 @@ local Controllers = script.Parent:WaitForChild("Controllers")
 
 local CONTROLLERS: { [string]: Controller } = {
 	CombatFeedbackController = require(Controllers:WaitForChild("CombatFeedbackController")),
+	AttackAnimationController = require(Controllers:WaitForChild("AttackAnimationController")),
 	InputController = require(Controllers:WaitForChild("InputController")),
 	SpectateController = require(Controllers:WaitForChild("SpectateController")),
 	HudController = require(Controllers:WaitForChild("HudController")),
@@ -55,6 +56,7 @@ local CONTROLLER_ORDER: { string } = {
 	"DialogueController",
 	"MissionController",
 	"CombatFeedbackController",
+	"AttackAnimationController",
 	"InputController",
 	"SpectateController",
 	"BossVisualController",

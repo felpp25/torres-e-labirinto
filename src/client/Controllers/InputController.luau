@@ -27,6 +27,7 @@ local Abilities = require(Balance:WaitForChild("Abilities"))
 local Hotkeys = require(script.Parent.Parent:WaitForChild("Hotkeys"))
 local TouchControls = require(script.Parent.Parent:WaitForChild("TouchControls"))
 local CombatFeedbackController = require(script.Parent.CombatFeedbackController)
+local AttackAnimationController = require(script.Parent.AttackAnimationController)
 
 local localPlayer = Players.LocalPlayer
 
@@ -100,6 +101,7 @@ local function onAttack(_: string, state: Enum.UserInputState, _: InputObject): 
 	face(root, direction)
 	Remotes.get("AttackRequest"):FireServer()
 	CombatFeedbackController.playSwing(root, direction, hit.range, hit.width, hit.isFinisher)
+	AttackAnimationController.combo(comboIndex, hit.recovery + Combat.comboWindow)
 	return Enum.ContextActionResult.Sink
 end
 
@@ -166,12 +168,14 @@ local function makeAbilityHandler(abilityId: string)
 		if def.kind == "Strike" and def.shape == "Circle" then
 			Remotes.get("AbilityRequest"):FireServer(abilityId)
 			CombatFeedbackController.playSpin(root, def.range)
+			AttackAnimationController.ability(abilityId, def.recovery + Combat.comboWindow)
 		elseif def.kind == "Strike" then
 			local range = def.range + Combat.rangeTolerance
 			local direction = aimDirection(root, range)
 			face(root, direction)
 			Remotes.get("AbilityRequest"):FireServer(abilityId)
 			CombatFeedbackController.playSwing(root, direction, def.range, def.width, true)
+			AttackAnimationController.ability(abilityId, def.recovery + Combat.comboWindow)
 		elseif def.kind == "Barrage" then
 			local duration = def.hits * def.hitInterval
 			channelUntil = t + duration
@@ -181,9 +185,11 @@ local function makeAbilityHandler(abilityId: string)
 			face(root, direction)
 			Remotes.get("AbilityRequest"):FireServer(abilityId)
 			CombatFeedbackController.playBarrage(root, direction, def.range, def.width, def.hits, def.hitInterval)
+			AttackAnimationController.ability(abilityId, duration + def.recovery + Combat.comboWindow)
 		else
 			-- Efeito em si mesmo: a cura (número verde) e a aura vêm do servidor.
 			Remotes.get("AbilityRequest"):FireServer(abilityId)
+			AttackAnimationController.ability(abilityId, def.recovery + Combat.comboWindow)
 		end
 		return Enum.ContextActionResult.Sink
 	end
