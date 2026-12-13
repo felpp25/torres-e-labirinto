@@ -420,6 +420,11 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
   assim funcionou em todas. Em 12/12 (armas novas) apagou no Play logo na SEGUNDA posição da câmera presa (a primeira
   saiu boa); ligar e desligar o simulador no Edit resolveu uma vez e, na seguinte, nada resolveu (nem no Edit): tire o
   máximo da primeira foto de cada Play (monte tudo numa cena só). As capturas ficam em disco (`tool-results` da sessão): reaproveite as boas.
+  Em 13/12 apagou na 2ª posição da câmera e fechar e abrir o place pelo MCP (`save_place`, `close_place`, `open_place`)
+  NÃO resolveu, nem o simulador (`SetDeviceAsync` + `StopSimulationAsync`): só reiniciando o Studio. Testes sem imagem
+  continuam valendo (conferir instâncias e Attributes pelo `execute_luau`). Depois de abrir o place, o Rojo pede
+  Connect: clique pelo `user_mouse_input` com o `plugin_gui_id` do widget do Rojo (`list_plugin_guis`) no centro do
+  botão `NotConnectedPage.Buttons.Connect` (posição lida em `PluginGuiService["Rojo 7.7.1"]`).
   Reabrir o Studio resolveu; depois, com o 3D apagado no Edit (captura com timeout), ligar e desligar o simulador
   resolveu de novo. Captura com um pedaço da tela de UMA cor lisa (roxa, rosa) NÃO é o defeito: é a câmera atrás de uma
   peça (o Marco dos Recordes fica em z ≈ 104, atrás do Círculo Rúnico). Lance raios da câmera até o alvo antes.
