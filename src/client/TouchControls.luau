@@ -67,9 +67,14 @@ local function getArea(): Frame
 	return frame
 end
 
+-- Põe o compartimento no lugar dele e cria o botão de toque UMA vez por compartimento. A função é buscada na hora do
+-- toque: trocar de classe troca a função (setHandler de novo) e o compartimento (setView de novo) sem botões repetidos.
 local function place(spotName: string)
 	local view, handler, spot = views[spotName], handlers[spotName], SPOTS[spotName]
 	if not view or not handler or not spot then
+		return
+	end
+	if view.frame:FindFirstChild("Touch") then
 		return
 	end
 	view.key.Visible = false
@@ -86,8 +91,9 @@ local function place(spotName: string)
 	button.Parent = view.frame
 	button.InputBegan:Connect(function(input: InputObject)
 		local kind = input.UserInputType
-		if kind == Enum.UserInputType.Touch or kind == Enum.UserInputType.MouseButton1 then
-			handler(spotName, Enum.UserInputState.Begin, input)
+		local current = handlers[spotName]
+		if current and (kind == Enum.UserInputType.Touch or kind == Enum.UserInputType.MouseButton1) then
+			current(spotName, Enum.UserInputState.Begin, input)
 		end
 	end)
 end

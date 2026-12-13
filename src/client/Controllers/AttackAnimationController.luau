@@ -1,16 +1,22 @@
 --!strict
--- Animações de golpe do Lutador (punho sempre fechado). As animações são montadas por código em
--- scripts/animacoes-lutador.py e sobem pelo Open Cloud como assets de Animação: os ids ficam aqui.
+-- Animações de golpe de cada classe. As animações são montadas por código (Lutador: scripts/animacoes-lutador.py;
+-- Guerreiro, Mago e Arqueiro: scripts/animacoes-classes.py) e sobem pelo Open Cloud como assets de Animação: os ids
+-- ficam aqui.
 --
--- O InputController chama `combo`/`ability` no mesmo instante em que o pedido vai para o servidor (o impacto cai em
--- ~0,09 s nos socos leves e ~0,14 s nos pesados). Animação tocada no Animator do próprio personagem replica sozinha
--- para os outros jogadores, com os marcadores que o AttackFxController usa para os efeitos.
--- "Guarda" (Action, em laço, só do tronco para cima) fica por baixo enquanto o combo está aberto; os golpes (Action2)
--- usam o corpo todo (passo, agachada) e começam e terminam na guarda com as pernas em repouso.
+-- O InputController chama `combo`/`ability` no mesmo instante em que o pedido vai para o servidor. Animação tocada no
+-- Animator do próprio personagem replica sozinha para os outros jogadores, com os marcadores que o AttackFxController
+-- (Lutador) e o ClassFxController (as outras classes) usam para os efeitos.
+-- Cada classe tem:
+--   "Porte" (Idle, em laço, só o braço da arma): fica por cima do andar padrão do Roblox o tempo todo (a arma na mão);
+--   "Guarda" (Action, em laço, do tronco para cima): por baixo enquanto o combo está aberto;
+--   golpes e habilidades (Action2), que começam e terminam na guarda.
 
 local Players: Players = game:GetService("Players")
 
+local ClassState = require(script.Parent.Parent:WaitForChild("ClassState"))
+
 local IDS: { [string]: number } = {
+	-- Lutador
 	Guarda = 79270441906669,
 	Combo1 = 135310710440222, -- jab de esquerda
 	Combo2 = 72605681753357, -- direto de direita
@@ -19,10 +25,47 @@ local IDS: { [string]: number } = {
 	ChuteGiratorio = 70867264471866,
 	RajadaDeCemPunhos = 101337404889752,
 	FocoInterior = 107452736380757,
+	-- Guerreiro
+	PorteEspada = 78571816264553,
+	GuardaEspada = 71294282059878,
+	Espada1 = 71892015100060, -- corte horizontal
+	Espada2 = 70402397817744, -- corte de volta, em diagonal
+	Espada3 = 120136715823565, -- corte vertical (finalizador)
+	TempestadeDeLaminas = 98721238512589,
+	BastiaoDourado = 128473642158160,
+	InvestidaRubra = 115443739979324,
+	JuizoDoDragao = 92743845381220,
+	-- Mago
+	PorteOrbe = 99112987647814,
+	GuardaOrbe = 104169816165744,
+	Orbe1 = 95038207286175,
+	Orbe2 = 127908872173587,
+	Orbe3 = 102351742582329,
+	FeixeDeMana = 71483454126494,
+	CorrentesDeMana = 106451511430023,
+	ProtecaoMagica = 115136409747269,
+	ExplosaoEterea = 80382452247235,
+	-- Arqueiro
+	PorteArco = 118974213524163,
+	GuardaArco = 130811401606037,
+	Tiro1 = 97609563816957,
+	Tiro2 = 128177691956447,
+	Tiro3 = 115317971560792,
+	FlechaPerfurante = 118092772722772,
+	ChuvaDeFlechas = 114558821327164,
+	FlechaVeloz = 98627047114036,
+	FlechaDeIcaro = 129534573985308,
 }
 
--- Um golpe do combo por posição (o combo do Lutador tem 3; se crescer, os extras repetem os primeiros).
-local COMBO_MOVES: { string } = { "Combo1", "Combo2", "Combo3" }
+-- Por classe (Balance/Classes): a guarda, o porte (nil = sem) e um golpe do combo por posição (se o combo crescer, os
+-- extras repetem os primeiros).
+type ClassMoves = { guard: string, carry: string?, combo: { string } }
+local CLASS_MOVES: { [string]: ClassMoves } = {
+	Fighter = { guard = "Guarda", combo = { "Combo1", "Combo2", "Combo3" } },
+	Warrior = { guard = "GuardaEspada", carry = "PorteEspada", combo = { "Espada1", "Espada2", "Espada3" } },
+	Mage = { guard = "GuardaOrbe", carry = "PorteOrbe", combo = { "Orbe1", "Orbe2", "Orbe3" } },
+	Archer = { guard = "GuardaArco", carry = "PorteArco", combo = { "Tiro1", "Tiro2", "Tiro3" } },
+}
 
 -- Habilidade (id do Balance/Abilities) -> animação.
 local ABILITY_MOVES: { [string]: string } = {
@@ -30,7 +73,28 @@ local ABILITY_MOVES: { [string]: string } = {
 	SpinKick = "ChuteGiratorio",
 	HundredFists = "RajadaDeCemPunhos",
 	InnerFocus = "FocoInterior",
+	BladeStorm = "TempestadeDeLaminas",
+	GoldenBastion = "BastiaoDourado",
+	CrimsonRush = "InvestidaRubra",
+	DragonVerdict = "JuizoDoDragao",
+	ManaBeam = "FeixeDeMana",
+	ManaChains = "CorrentesDeMana",
+	ArcaneWard = "ProtecaoMagica",
+	EtherealBlast = "ExplosaoEterea",
+	PiercingArrow = "FlechaPerfurante",
+	ArrowRain = "ChuvaDeFlechas",
+	SwiftArrow = "FlechaVeloz",
+	IcarusArrow = "FlechaDeIcaro",
 }
+
+-- Laços que não são golpes (não têm efeito): guardas e portes.
+local LOOPS: { [string]: boolean } = {}
+for _, moves in CLASS_MOVES do
+	LOOPS[moves.guard] = true
+	if moves.carry then
+		LOOPS[moves.carry] = true
+	end
+end
 
 local MOVE_FADE = 0.04 -- s de mistura na entrada do golpe (curto: o impacto vem em ~0,09 s)
 local GUARD_FADE_IN = 0.08
@@ -44,6 +108,25 @@ local tracks: { [string]: AnimationTrack } = {}
 local current: AnimationTrack? = nil
 local guardUntil = 0
 local loadToken = 0
+
+local function classMoves(): ClassMoves
+	return CLASS_MOVES[ClassState.id()] or CLASS_MOVES.Fighter
+end
+
+-- Porte da classe: toca em laço enquanto a classe estiver ativa; os das outras classes param.
+local function refreshCarry()
+	local wanted = classMoves().carry
+	for name in LOOPS do
+		local track = tracks[name]
+		if track and name ~= wanted and track.IsPlaying and not string.find(name, "^Guarda") then
+			track:Stop(0.2)
+		end
+	end
+	local carry = if wanted then tracks[wanted] else nil
+	if carry and not carry.IsPlaying then
+		carry:Play(0.25)
+	end
+end
 
 local function loadTracks(character: Model)
 	loadToken += 1
@@ -74,12 +157,13 @@ local function loadTracks(character: Model)
 	end
 	if token == loadToken then
 		tracks = loaded
+		refreshCarry()
 	end
 end
 
 -- Mantém a guarda por `holdFor` segundos a partir de agora (o que vier depois só estica).
 local function holdGuard(holdFor: number)
-	local guard = tracks.Guarda
+	local guard = tracks[classMoves().guard]
 	if not guard then
 		return
 	end
@@ -95,7 +179,7 @@ local function holdGuard(holdFor: number)
 	end)
 end
 
-local function play(name: string, holdFor: number)
+local function play(name: string, holdFor: number, speed: number?)
 	local track = tracks[name]
 	if not track then
 		return
@@ -108,6 +192,7 @@ local function play(name: string, holdFor: number)
 	else
 		track:Play(MOVE_FADE)
 	end
+	track:AdjustSpeed(speed or 1)
 	current = track
 	holdGuard(holdFor)
 end
@@ -120,16 +205,18 @@ function AttackAnimationController.moveFromAnimationId(animationId: string): str
 		return nil
 	end
 	for name, known in IDS do
-		if known == id and name ~= "Guarda" then
+		if known == id and not LOOPS[name] then
 			return name
 		end
 	end
 	return nil
 end
 
--- Golpe `index` do combo (1 = primeiro); a guarda fica `holdFor` segundos (recuperação + janela do combo).
-function AttackAnimationController.combo(index: number, holdFor: number)
-	play(COMBO_MOVES[(index - 1) % #COMBO_MOVES + 1], holdFor)
+-- Golpe `index` do combo da classe (1 = primeiro); a guarda fica `holdFor` segundos (recuperação + janela do combo).
+-- `speed` acelera o golpe (Flecha Veloz: a recuperação fica mais curta).
+function AttackAnimationController.combo(index: number, holdFor: number, speed: number?)
+	local combo = classMoves().combo
+	play(combo[(index - 1) % #combo + 1], holdFor, speed)
 end
 
 -- Animação da habilidade `abilityId` (sem animação: não faz nada).
@@ -145,6 +232,16 @@ function AttackAnimationController.init() end
 function AttackAnimationController.start()
 	localPlayer.CharacterAdded:Connect(function(character: Model)
 		loadTracks(character)
+	end)
+	ClassState.onChanged(function()
+		local old = tracks[classMoves().guard]
+		for name in LOOPS do
+			local track = tracks[name]
+			if track and track ~= old and string.find(name, "^Guarda") and track.IsPlaying then
+				track:Stop(0.1)
+			end
+		end
+		refreshCarry()
 	end)
 	local character = localPlayer.Character
 	if character then

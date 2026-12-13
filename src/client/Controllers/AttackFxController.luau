@@ -42,7 +42,7 @@ local COLORS = {
 }
 
 -- main = anéis, estrela, onda no chão e punhos fantasmas; accent = o 2º anel de cada soco, riscos, brilhos e carga.
-type Palette = { main: Color3, accent: Color3 }
+export type Palette = { main: Color3, accent: Color3 }
 local PALETTES: { [string]: Palette } = {
 	Combo1 = { main = COLORS.Azul, accent = COLORS.Branco }, -- jab
 	Combo2 = { main = COLORS.Rosa, accent = COLORS.Branco }, -- direto
@@ -210,7 +210,7 @@ local function shapePart(cframe: CFrame, size: Vector3, life: number): Part
 	return part
 end
 
-type EmitterSpec = {
+export type EmitterSpec = {
 	texture: string,
 	size: NumberSequence,
 	transparency: NumberSequence,
@@ -864,8 +864,8 @@ local trailCache: { [Model]: TrailSet } = setmetatable({}, { __mode = "k" }) :: 
 local function onTrackPlayed(character: Model, track: AnimationTrack, isLocal: boolean)
 	local animation = track.Animation
 	local move = if animation then AttackAnimationController.moveFromAnimationId(animation.AnimationId) else nil
-	if not move then
-		return
+	if not move or not PALETTES[move] then
+		return -- não é golpe do Lutador (as outras classes: ClassFxController)
 	end
 	if not wired[track] then
 		wired[track] = true
@@ -933,6 +933,48 @@ local function watchPlayer(player: Player)
 		task.spawn(watchCharacter, player, player.Character)
 	end
 end
+
+-- Peças de efeito para o ClassFxController (as outras classes usam as mesmas texturas e formas).
+export type Kit = {
+	images: { [string]: string },
+	seq: (points: { { number } }) -> NumberSequence,
+	fade: (color: Color3) -> ColorSequence,
+	towards: (position: Vector3, direction: Vector3) -> CFrame,
+	attachmentAt: (cframe: CFrame, life: number) -> Attachment,
+	shapePart: (cframe: CFrame, size: Vector3, life: number) -> Part,
+	emitter: (parent: Instance, spec: EmitterSpec) -> ParticleEmitter,
+	rings: (cframe: CFrame, colors: { Color3 }, count: number, size: number, speed: number, life: number) -> (),
+	star: (position: Vector3, color: Color3, size: number) -> (),
+	streaks: (cframe: CFrame, color: Color3, count: number, spread: number) -> (),
+	groundWave: (position: Vector3, palette: Palette, size: number, dust: number) -> (),
+	floorBelow: (character: Model, root: BasePart) -> Vector3,
+	animate: (duration: number, step: (alpha: number) -> ()) -> (),
+	screenLines: () -> (),
+	fovKick: () -> (),
+	hitstop: (track: AnimationTrack) -> (),
+	folder: () -> Folder,
+}
+AttackFxController.kit = {
+	images = IMAGES,
+	seq = seq,
+	fade = fade,
+	towards = towards,
+	attachmentAt = attachmentAt,
+	shapePart = shapePart,
+	emitter = emitter,
+	rings = rings,
+	star = star,
+	streaks = streaks,
+	groundWave = groundWave,
+	floorBelow = floorBelow,
+	animate = animate,
+	screenLines = screenLines,
+	fovKick = fovKick,
+	hitstop = hitstop,
+	folder = function(): Folder
+		return folder
+	end,
+} :: Kit
 
 function AttackFxController.init()
 	folder = Instance.new("Folder")
