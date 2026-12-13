@@ -1,0 +1,976 @@
+--!strict
+-- Biblioteca de efeitos de habilidade (VFX), refeita em 13/12 a pedido do designer ("efeitos mais atuais, mais bem
+-- feitos"), com as técnicas dos tutoriais de VFX de anime do canal BlenderBuilder:
+-- * MALHAS de efeito feitas no Blender (scripts/blender/vfx.py -> asset -> scripts/classes-vfx-modelos.luau monta
+--   ReplicatedStorage.ClasseFxModelos.Vfx): lua de corte, onda de choque, parede de luz, tornado, espiral, anel sônico,
+--   esfera, domo, espinho, pedra, placa rúnica, asas, arco, flecha e elo. Cada uma tem a UV feita para a SUA textura
+--   (scripts/vfx-texturas.py, brancas com alfa) numa SurfaceAppearance (a única forma, medida, que recorta pelo alfa e
+--   tinge: TextureID na MeshPart sai branco); o jogo TINGE (`SurfaceAppearance.Color`), escala, gira e apaga por quadro;
+-- * PARTÍCULAS de anime (faísca de 4 pontas, risco de velocidade, estrela de impacto, fumaça e fogo em flipbook, faísca
+--   elétrica, brilho);
+-- * RAIOS por Beam (três desenhos que se revezam), crateras de pedra da cor do chão, tremor de câmera e "impact frame"
+--   (um instante de contraste alto, só para quem está perto).
+-- Tudo só no cliente: cada cliente monta os seus efeitos em workspace.EfeitosDeGolpe (pasta do AttackFxController) e
+-- as peças se apagam sozinhas. Sem a pasta Vfx no ReplicatedStorage, as malhas não aparecem (o resto continua).
+
+local ContentProvider: ContentProvider = game:GetService("ContentProvider")
+local Debris: Debris = game:GetService("Debris")
+local Lighting: Lighting = game:GetService("Lighting")
+local Players: Players = game:GetService("Players")
+local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService: RunService = game:GetService("RunService")
+
+local AttackFxController = require(script.Parent:WaitForChild("Controllers"):WaitForChild("AttackFxController"))
+
+local kit = AttackFxController.kit
+
+local Vfx = {}
+
+-- Texturas das malhas (scripts/vfx-texturas.py e scripts/classes-texturas.py), assetType Image.
+Vfx.TEX = {
+	Corte = "rbxassetid://91801835259021",
+	CorteFio = "rbxassetid://133299943015777",
+	Onda = "rbxassetid://116444683236244",
+	Parede = "rbxassetid://71038675542127",
+	Vento = "rbxassetid://124316406979344",
+	Energia = "rbxassetid://128475874358623",
+	Hex = "rbxassetid://118952678002569",
+	Raio1 = "rbxassetid://110458487818012",
+	Raio2 = "rbxassetid://89482127913645",
+	Raio3 = "rbxassetid://96650596158677",
+	Feixe = "rbxassetid://95331195725062",
+	Runa = "rbxassetid://137658482106772",
+	Pena = "rbxassetid://87871542892257",
+}
+-- Texturas das partículas.
+Vfx.PART = {
+	Faisca = "rbxassetid://119679523006439",
+	Brilho = "rbxassetid://92331925290941",
+	Risco = "rbxassetid://138867504216009",
+	Fumaca = "rbxassetid://121643957110515", -- flipbook 4 x 4
+	Fogo = "rbxassetid://89418647015280", -- flipbook 4 x 4
+	Impacto = "rbxassetid://116915264476576", -- flipbook 2 x 2
+	Eletrico = "rbxassetid://100062141317031", -- flipbook 2 x 2
+	Pena = "rbxassetid://87871542892257",
+}
+
+local WHITE = Color3.new(1, 1, 1)
+local FLIP_Y = CFrame.Angles(0, math.pi, 0) -- o importador gira a malha 180° em Y (ver scripts/classes-vfx-modelos)
+local RAIOS = { Vfx.TEX.Raio1, Vfx.TEX.Raio2, Vfx.TEX.Raio3 }
+
+local rng = Random.new()
+local localPlayer = Players.LocalPlayer
+
+-- ===== Tempo e curvas =====
+
+-- `step(t, alpha)` a cada quadro por `duration` segundos (t em segundos, alpha de 0 a 1).
+function Vfx.run(duration: number, step: (t: number, alpha: number) -> ())
+	kit.animate(duration, function(alpha: number)
+		step(alpha * duration, alpha)
+	end)
+end
+
+function Vfx.outCubic(x: number): number
+	local k = 1 - math.clamp(x, 0, 1)
+	return 1 - k * k * k
+end
+
+function Vfx.outQuint(x: number): number
+	local k = 1 - math.clamp(x, 0, 1)
+	return 1 - k * k * k * k * k
+end
+
+function Vfx.inQuad(x: number): number
+	local k = math.clamp(x, 0, 1)
+	return k * k
+end
+
+-- 0 -> 1 entre `a` e `b` (fora disso, preso).
+function Vfx.ramp(x: number, a: number, b: number): number
+	return math.clamp((x - a) / math.max(b - a, 1e-4), 0, 1)
+end
+
+local outCubic, ramp = Vfx.outCubic, Vfx.ramp
+
+-- ===== Malhas =====
+
+export type MeshFx = {
+	part: MeshPart,
+	base: Vector3, -- tamanho da malha na escala 1
+	center: Vector3, -- centro da caixa no espaço do .py (Attribute "Centro")
+	sa: SurfaceAppearance?, -- a textura (nil = Neon liso da cor da peça)
+}
+
+-- textura (id) -> chave da SurfaceAppearance pronta em Vfx/Texturas
+local TEXTURE_KEY: { [string]: string } = {}
+for key: string, id: string in Vfx.TEX :: { [string]: string } do
+	TEXTURE_KEY[id] = key
+end
+
+local templates: Instance? = nil
+
+local function template(name: string): MeshPart?
+	if not templates or not templates.Parent then
+		local root = ReplicatedStorage:FindFirstChild("ClasseFxModelos")
+		templates = if root then root:FindFirstChild("Vfx") else nil
+	end
+	local folder = templates
+	local found = if folder then folder:FindFirstChild(name) else nil
+	return if found and found:IsA("MeshPart") then found else nil
+end
+
+-- SurfaceAppearance pronta de uma textura (os mapas só se gravam no Edit: aqui só se clona).
+local function surfaceOf(texture: string): SurfaceAppearance?
+	local key = TEXTURE_KEY[texture]
+	local folder = templates
+	local textures = if folder and key then folder:FindFirstChild("Texturas") else nil
+	local found = if textures and key then textures:FindFirstChild(key) else nil
+	return if found and found:IsA("SurfaceAppearance") then found else nil
+end
+
+function Vfx.has(name: string): boolean
+	return template(name) ~= nil
+end
+
+-- Cópia de uma malha de efeito (invisível até o 1º `paint`). `texture` troca a textura da malha (um id de Vfx.TEX;
+-- nil = a dela; "" = sem textura: Neon liso da cor).
+function Vfx.mesh(name: string, life: number, texture: string?): MeshFx?
+	local source = template(name)
+	if not source then
+		return nil
+	end
+	local part = source:Clone()
+	local sa = part:FindFirstChildOfClass("SurfaceAppearance")
+	if texture == "" then
+		if sa then
+			sa:Destroy()
+			sa = nil
+		end
+		part.Material = Enum.Material.Neon
+	elseif texture then
+		local other = surfaceOf(texture)
+		if other and (not sa or sa.Name ~= other.Name) then
+			if sa then
+				sa:Destroy()
+			end
+			local copy = other:Clone()
+			copy.Parent = part
+			sa = copy
+			part.Material = Enum.Material.SmoothPlastic
+		end
+	end
+	part.Transparency = 1
+	local center = part:GetAttribute("Centro")
+	local fx: MeshFx = {
+		part = part,
+		base = source.Size,
+		center = if typeof(center) == "Vector3" then center else Vector3.zero,
+		sa = sa,
+	}
+	part.Parent = kit.folder()
+	Debris:AddItem(part, life)
+	return fx
+end
+
+-- Põe a ORIGEM da malha (a do .py) em `cframe`, escalada por eixo.
+function Vfx.place(fx: MeshFx, cframe: CFrame, scale: Vector3)
+	local s = Vector3.new(math.max(scale.X, 0.002), math.max(scale.Y, 0.002), math.max(scale.Z, 0.002))
+	fx.part.Size = fx.base * s
+	fx.part.CFrame = cframe * CFrame.new(fx.center * s) * FLIP_Y
+end
+
+function Vfx.paint(fx: MeshFx, color: Color3, transparency: number)
+	local sa = fx.sa
+	if sa then
+		sa.Color = color -- com a SurfaceAppearance, a cor da peça não conta
+	else
+		fx.part.Color = color
+	end
+	fx.part.Transparency = math.clamp(transparency, 0, 1)
+end
+
+-- Força do brilho da textura (padrão do cache: 3).
+function Vfx.glow(fx: MeshFx, strength: number)
+	local sa = fx.sa
+	if sa then
+		sa.EmissiveStrength = strength
+	end
+end
+
+-- ===== Peças prontas =====
+
+local function uniform(x: number): Vector3
+	return Vector3.new(x, x, x)
+end
+
+export type SlashOpts = {
+	life: number?,
+	sweep: number?, -- quanto a lua gira enquanto aparece (radianos)
+	thick: number?, -- escala da grossura (Y da malha)
+	mirror: boolean?, -- varre para o outro lado
+	heavy: boolean?, -- 4ª camada e mais brilho
+	core: Color3?, -- cor do fio (padrão: branco puxado para a cor)
+}
+
+-- Lua de corte em camadas: corpo na cor, aura de destaque maior e atrasada, fio branco por cima. `cframe` = centro do
+-- arco; a lua fica no plano XZ dele, passando pela frente (-Z) a `radius` studs e varrendo da esquerda para a direita
+-- (ou ao contrário com `mirror`).
+function Vfx.slash(cframe: CFrame, radius: number, main: Color3, accent: Color3, opts: SlashOpts?)
+	local o: SlashOpts = opts or {}
+	local life = o.life or 0.36
+	local sweep = o.sweep or math.rad(75)
+	local thick = o.thick or 1
+	local base = if o.mirror then cframe * CFrame.Angles(0, 0, math.pi) else cframe
+	type Layer = { tex: string, color: Color3, r: number, t0: number, delay: number, speed: number }
+	local layers: { Layer } = {
+		{ tex = Vfx.TEX.Corte, color = main, r = 1, t0 = 0, delay = 0, speed = 1 },
+		-- miolo mais para dentro: a lua fica mais grossa (a malha tem a largura fixa em relação ao raio)
+		{ tex = Vfx.TEX.Corte, color = main:Lerp(WHITE, 0.25), r = 0.84, t0 = 0.1, delay = 0, speed = 1.1 },
+		{ tex = Vfx.TEX.Corte, color = accent, r = 1.16, t0 = 0.35, delay = 0.035, speed = 0.9 },
+		{
+			tex = Vfx.TEX.CorteFio,
+			color = o.core or WHITE:Lerp(main, 0.2),
+			r = 0.99,
+			t0 = 0,
+			delay = 0,
+			speed = 1.25,
+		},
+	}
+	if o.heavy then
+		table.insert(layers, { tex = Vfx.TEX.Corte, color = main, r = 1.34, t0 = 0.55, delay = 0.07, speed = 0.8 })
+	end
+	for _, layer in layers do
+		local fx = Vfx.mesh("Corte", life + 0.15, layer.tex)
+		if not fx then
+			return
+		end
+		local span = math.max(life - layer.delay, 0.05)
+		Vfx.run(life, function(t: number)
+			local lt = t - layer.delay
+			if lt < 0 then
+				return
+			end
+			local p = math.clamp(lt / span, 0, 1)
+			local swing = outCubic(math.min(lt * layer.speed / (life * 0.4), 1))
+			local r = radius * layer.r * (1 + 0.16 * outCubic(p))
+			Vfx.place(fx, base * CFrame.Angles(0, sweep * (1 - swing), 0), Vector3.new(r, r * thick, r))
+			local fade = ramp(p, 0.45, 1) ^ 1.3
+			Vfx.paint(fx, layer.color, layer.t0 + (1 - layer.t0) * fade)
+		end)
+	end
+end
+
+export type RingOpts = {
+	thick: number?, -- grossura da malha (a onda é quase chata)
+	spin: number?, -- giro em radianos por segundo
+	tilt: CFrame?,
+	texture: string?,
+	start: number?, -- transparência no começo
+	mesh: string?, -- outra malha (padrão "Onda")
+}
+
+-- Onda de choque: anel que cresce de `from` a `to` (raio) e some. `cframe`: o Y é a normal do anel.
+function Vfx.shockwave(cframe: CFrame, from: number, to: number, color: Color3, life: number, opts: RingOpts?)
+	local o: RingOpts = opts or {}
+	local fx = Vfx.mesh(o.mesh or "Onda", life + 0.1, o.texture)
+	if not fx then
+		return
+	end
+	local spin = o.spin or rng:NextNumber(-2, 2)
+	local start = o.start or 0
+	local thick = o.thick or 1
+	local turn = rng:NextNumber(0, math.pi * 2)
+	Vfx.run(life, function(t: number, alpha: number)
+		local r = from + (to - from) * Vfx.outQuint(alpha)
+		Vfx.place(fx, cframe * CFrame.Angles(0, turn + spin * t, 0), Vector3.new(r, thick * (0.5 + r * 0.1), r))
+		Vfx.paint(fx, color, start + (1 - start) * ramp(alpha, 0.25, 1) ^ 1.2)
+	end)
+end
+
+-- Parede de luz: cilindro aberto que sobe do chão (raio de `radius * 0.7` a `radius`, altura até `height`) e some.
+function Vfx.wall(base: CFrame, radius: number, height: number, color: Color3, life: number, spin: number?)
+	local fx = Vfx.mesh("Parede", life + 0.1)
+	if not fx then
+		return
+	end
+	local turn = rng:NextNumber(0, math.pi * 2)
+	local w = spin or rng:NextNumber(-3, 3)
+	Vfx.run(life, function(t: number, alpha: number)
+		local grow = outCubic(math.min(t / math.min(0.18, life * 0.5), 1))
+		local r = radius * (0.7 + 0.3 * outCubic(alpha))
+		local h = height * grow * (1 - 0.35 * ramp(alpha, 0.6, 1))
+		Vfx.place(fx, base * CFrame.Angles(0, turn + w * t, 0), Vector3.new(r, h, r))
+		Vfx.paint(fx, color, 0.05 + 0.95 * ramp(alpha, 0.35, 1) ^ 1.3)
+	end)
+end
+
+-- Pilar de luz vertical (feixe) de `height` studs a partir de `position`, largura 2 x `radius`.
+function Vfx.pillar(position: Vector3, radius: number, height: number, color: Color3, life: number)
+	local a0 = kit.attachmentAt(CFrame.new(position), life + 0.1)
+	local a1 = kit.attachmentAt(CFrame.new(position + Vector3.new(0, height, 0)), life + 0.1)
+	local beams: { Beam } = {}
+	type BeamSpec = { width: number, color: Color3, base: number }
+	local specs: { BeamSpec } = {
+		{ width = radius * 2.4, color = color, base = 0.35 },
+		{ width = radius * 0.9, color = WHITE:Lerp(color, 0.35), base = 0.05 },
+	}
+	for index, spec in specs do
+		local beam = Instance.new("Beam")
+		beam.Attachment0 = a0
+		beam.Attachment1 = a1
+		beam.Texture = Vfx.TEX.Feixe
+		beam.TextureMode = Enum.TextureMode.Stretch
+		beam.TextureSpeed = if index == 1 then 1.5 else 3
+		beam.Color = ColorSequence.new(spec.color)
+		beam.LightEmission = 1
+		beam.LightInfluence = 0
+		beam.Brightness = 3
+		beam.FaceCamera = true
+		beam.Segments = 2
+		beam.Transparency = NumberSequence.new(1)
+		beam:SetAttribute("Base", spec.base)
+		beam:SetAttribute("Largura", spec.width)
+		beam.Parent = a0
+		table.insert(beams, beam)
+	end
+	Vfx.run(life, function(t: number, alpha: number)
+		local open = outCubic(math.min(t / 0.1, 1))
+		local close = ramp(alpha, 0.45, 1)
+		for _, beam in beams do
+			local width = (beam:GetAttribute("Largura") :: number) * open * (1 - 0.8 * close)
+			beam.Width0 = width
+			beam.Width1 = width * 0.6
+			local baseT = beam:GetAttribute("Base") :: number
+			beam.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, baseT + (1 - baseT) * close),
+				NumberSequenceKeypoint.new(0.75, math.min(baseT + 0.2 + (1 - baseT) * close, 1)),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+		end
+	end)
+	Vfx.wall(CFrame.new(position), radius * 1.3, math.min(height * 0.25, radius * 3), color, life * 0.8)
+end
+
+export type SphereOpts = { texture: string?, spin: number?, start: number?, hold: number? }
+
+-- Esfera de energia que cresce de `from` a `to` (raio) girando e some. `hold`: fração da vida em que ela fica cheia.
+function Vfx.sphere(position: Vector3, from: number, to: number, color: Color3, life: number, opts: SphereOpts?)
+	local o: SphereOpts = opts or {}
+	local fx = Vfx.mesh("Esfera", life + 0.1, o.texture)
+	if not fx then
+		return
+	end
+	local spin = o.spin or rng:NextNumber(-3, 3)
+	local start = o.start or 0.05
+	local hold = o.hold or 0.2
+	local tilt = CFrame.Angles(rng:NextNumber(0, math.pi), rng:NextNumber(0, math.pi), 0)
+	Vfx.run(life, function(t: number, alpha: number)
+		local r = from + (to - from) * Vfx.outQuint(math.min(alpha / math.max(1 - hold, 0.05), 1))
+		Vfx.place(fx, CFrame.new(position) * tilt * CFrame.Angles(0, spin * t, 0), uniform(r))
+		Vfx.paint(fx, color, start + (1 - start) * ramp(alpha, hold, 1) ^ 1.4)
+	end)
+end
+
+-- Domo (meia esfera de colmeia) que abre do chão e some.
+function Vfx.dome(position: Vector3, radius: number, color: Color3, life: number, texture: string?)
+	local fx = Vfx.mesh("Domo", life + 0.1, texture)
+	if not fx then
+		return
+	end
+	local turn = rng:NextNumber(0, math.pi * 2)
+	Vfx.run(life, function(t: number, alpha: number)
+		local r = radius * (0.25 + 0.75 * Vfx.outQuint(math.min(alpha / 0.4, 1)))
+		Vfx.place(fx, CFrame.new(position) * CFrame.Angles(0, turn + t * 0.8, 0), uniform(r))
+		Vfx.paint(fx, color, 0.1 + 0.9 * ramp(alpha, 0.35, 1) ^ 1.2)
+	end)
+end
+
+export type TornadoOpts = { spin: number?, layers: number?, rise: number?, fade: number? }
+
+-- Tornado de vento: três funis torcidos girando em sentidos diferentes, em volta de `base` (Y para cima).
+function Vfx.tornado(base: CFrame, radius: number, height: number, color: Color3, life: number, opts: TornadoOpts?)
+	local o: TornadoOpts = opts or {}
+	local spin = o.spin or 10
+	local count = o.layers or 3
+	local rise = o.rise or 0.2
+	local fadeOut = o.fade or 0.3
+	local layers = {
+		-- camadas bem transparentes: três funis somados viravam um cone sólido
+		{ r = 1, w = spin, t0 = 0.3, h = 1 },
+		{ r = 0.72, w = -spin * 1.35, t0 = 0.5, h = 0.85 },
+		{ r = 1.22, w = spin * 0.7, t0 = 0.7, h = 1.12 },
+	}
+	for index = 1, math.min(count, #layers) do
+		local layer = layers[index]
+		local fx = Vfx.mesh("Tornado", life + 0.1)
+		if not fx then
+			return
+		end
+		local turn = rng:NextNumber(0, math.pi * 2)
+		local tint = if index == 2 then WHITE:Lerp(color, 0.55) else color
+		Vfx.run(life, function(t: number)
+			local up = outCubic(math.min(t / rise, 1))
+			local outFade = ramp(t, life - fadeOut, life)
+			local r = radius * layer.r * (0.6 + 0.4 * up)
+			local h = height * layer.h * up
+			Vfx.place(fx, base * CFrame.Angles(0, turn + layer.w * t, 0), Vector3.new(r, h, r))
+			Vfx.paint(fx, tint, layer.t0 + (1 - layer.t0) * math.max(1 - up, outFade))
+		end)
+	end
+end
+
+-- Espiral de vento que segue `frameOf()` (o -Z é o eixo; nil = acabou) girando. `length` em studs.
+function Vfx.spiral(frameOf: () -> CFrame?, radius: number, length: number, color: Color3, life: number, spin: number?)
+	local fx = Vfx.mesh("Espiral", life + 0.1)
+	if not fx then
+		return
+	end
+	local w = spin or 14
+	local turn = rng:NextNumber(0, math.pi * 2)
+	Vfx.run(life, function(t: number, alpha: number)
+		local frame = frameOf()
+		if not frame then
+			fx.part.Transparency = 1
+			return
+		end
+		local grow = outCubic(math.min(t / 0.12, 1))
+		Vfx.place(fx, frame * CFrame.Angles(0, 0, turn + w * t), Vector3.new(radius * grow, radius * grow, length))
+		Vfx.paint(fx, color, 0.1 + 0.9 * math.max(1 - grow, ramp(alpha, 0.75, 1)))
+	end)
+end
+
+-- Anel sônico: sino que nasce na frente de `cframe` (-Z), abre e recua, sumindo.
+function Vfx.boom(cframe: CFrame, radius: number, color: Color3, life: number, texture: string?)
+	local fx = Vfx.mesh("Sino", life + 0.1, texture)
+	if not fx then
+		return
+	end
+	local turn = rng:NextNumber(0, math.pi * 2)
+	Vfx.run(life, function(_t: number, alpha: number)
+		local grow = Vfx.outQuint(alpha)
+		local r = radius * (0.35 + 0.65 * grow)
+		Vfx.place(
+			fx,
+			cframe * CFrame.new(0, 0, radius * 0.9 * grow) * CFrame.Angles(0, 0, turn),
+			Vector3.new(r, r, r * (0.6 + 0.8 * grow))
+		)
+		Vfx.paint(fx, color, 0.05 + 0.95 * ramp(alpha, 0.2, 1) ^ 1.1)
+	end)
+end
+
+-- Espinhos de luz em roda que saem do chão, ficam um instante e afundam.
+function Vfx.spikes(position: Vector3, count: number, radius: number, height: number, color: Color3, life: number)
+	local start = rng:NextNumber(0, math.pi * 2)
+	for i = 1, count do
+		local fx = Vfx.mesh("Espinho", life + 0.1, "")
+		if not fx then
+			return
+		end
+		local angle = start + (i - 1) / count * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
+		local dist = radius * rng:NextNumber(0.75, 1.1)
+		local h = height * rng:NextNumber(0.6, 1.15)
+		local lean = math.rad(rng:NextNumber(18, 38))
+		local spot = position + Vector3.new(math.cos(angle) * dist, 0, math.sin(angle) * dist)
+		local frame = CFrame.lookAt(spot, spot + Vector3.new(math.cos(angle), 0, math.sin(angle)))
+			* CFrame.Angles(-lean, 0, 0)
+		local width = h * rng:NextNumber(0.28, 0.4)
+		local delay = rng:NextNumber(0, 0.06)
+		Vfx.run(life, function(t: number, alpha: number)
+			local up = outCubic(ramp(t, delay, delay + 0.1))
+			local down = ramp(alpha, 0.65, 1)
+			Vfx.place(fx, frame * CFrame.new(0, -h * (1 - up) - h * 0.6 * down, 0), Vector3.new(width, h, width))
+			Vfx.paint(fx, color, if up <= 0 then 1 else 0.05 + 0.6 * down)
+		end)
+	end
+end
+
+-- ===== Chão: crateras e destroços =====
+
+local function rayParams(): RaycastParams
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore: { Instance } = { kit.folder() }
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(ignore, player.Character)
+		end
+	end
+	params.FilterDescendantsInstances = ignore
+	return params
+end
+
+-- Material e cor do chão embaixo de `position` (Terrain ou peça); sem chão, pedra cinza.
+local function groundLook(position: Vector3): (Enum.Material, Color3, Vector3?)
+	local hit = workspace:Raycast(position + Vector3.new(0, 4, 0), Vector3.new(0, -14, 0), rayParams())
+	if not hit then
+		return Enum.Material.Slate, Color3.fromRGB(110, 104, 112), nil
+	end
+	local instance = hit.Instance
+	if instance:IsA("Terrain") then
+		local ok, color = pcall(function()
+			return instance:GetMaterialColor(hit.Material)
+		end)
+		return hit.Material, if ok then color else Color3.fromRGB(110, 104, 112), hit.Position
+	end
+	if instance:IsA("BasePart") then
+		return instance.Material, instance.Color, hit.Position
+	end
+	return Enum.Material.Slate, Color3.fromRGB(110, 104, 112), hit.Position
+end
+
+-- Cratera: pedras da cor do chão que saltam em roda, inclinadas para fora, e afundam no fim; `flying` pedras voam.
+function Vfx.crater(position: Vector3, radius: number, count: number, life: number, flying: number?)
+	local material, color, ground = groundLook(position)
+	local floorY = if ground then ground.Y else position.Y
+	local start = rng:NextNumber(0, math.pi * 2)
+	for i = 1, count do
+		local fx = Vfx.mesh("Pedra", life + 0.1, "")
+		if not fx then
+			return
+		end
+		-- pedra opaca no material do chão (o Neon da malha viraria luz)
+		fx.part.Material = if material == Enum.Material.Air or material == Enum.Material.Water
+			then Enum.Material.Slate
+			else material
+		local angle = start + (i - 1) / count * math.pi * 2 + rng:NextNumber(-0.15, 0.15)
+		local dist = radius * rng:NextNumber(0.85, 1.1)
+		local size = radius * rng:NextNumber(0.22, 0.36)
+		local spot = Vector3.new(position.X + math.cos(angle) * dist, floorY, position.Z + math.sin(angle) * dist)
+		local frame = CFrame.lookAt(spot, spot + Vector3.new(math.cos(angle), 0, math.sin(angle)))
+			* CFrame.Angles(math.rad(rng:NextNumber(35, 60)), rng:NextNumber(-0.4, 0.4), rng:NextNumber(-0.4, 0.4))
+		local tint = color:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.2))
+		Vfx.run(life, function(t: number, alpha: number)
+			local up = outCubic(ramp(t, 0, 0.09))
+			local down = ramp(alpha, 0.7, 1)
+			Vfx.place(fx, frame * CFrame.new(0, -size * 0.9 * (1 - up) - size * down, 0), uniform(size * 1.6))
+			Vfx.paint(fx, tint, 0)
+		end)
+	end
+	for _ = 1, flying or 0 do
+		local fx = Vfx.mesh("Pedra", 1.3, "")
+		if not fx then
+			return
+		end
+		fx.part.Material = Enum.Material.Slate
+		local angle = rng:NextNumber(0, math.pi * 2)
+		local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local speed = rng:NextNumber(14, 30)
+		local up = rng:NextNumber(18, 34)
+		local size = rng:NextNumber(0.35, 0.8)
+		local spinAxis = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-1, 1), rng:NextNumber(-1, 1))
+		local from = Vector3.new(position.X, floorY + 0.5, position.Z) + dir * radius * 0.3
+		local flight = 1.2
+		Vfx.run(flight, function(t: number, alpha: number)
+			local p = from + dir * speed * t + Vector3.new(0, up * t - 0.5 * 70 * t * t, 0)
+			if p.Y < floorY - 1 then
+				p = Vector3.new(p.X, floorY - 1, p.Z)
+			end
+			local axis = if spinAxis.Magnitude > 0.1 then spinAxis.Unit else Vector3.xAxis
+			Vfx.place(fx, CFrame.new(p) * CFrame.fromAxisAngle(axis, t * 9), uniform(size))
+			Vfx.paint(fx, color, ramp(alpha, 0.75, 1))
+		end)
+	end
+end
+
+-- ===== Raio por Beam =====
+
+-- Raio de `a` até `b`: um feixe largo na cor e um miolo branco, trocando o desenho e a curva a cada ~50 ms.
+function Vfx.lightning(a: Vector3, b: Vector3, color: Color3, width: number, life: number)
+	local a0 = kit.attachmentAt(CFrame.new(a), life + 0.1)
+	local a1 = kit.attachmentAt(CFrame.new(b), life + 0.1)
+	local beams: { Beam } = {}
+	type BeamSpec = { width: number, color: Color3, base: number }
+	-- o desenho do raio é uma linha fina dentro da textura: a largura do Beam precisa ser bem maior que a do raio
+	local specs: { BeamSpec } = {
+		{ width = width * 5, color = color, base = 0.15 },
+		{ width = width * 2.4, color = WHITE:Lerp(color, 0.25), base = 0 },
+	}
+	-- brilho macio por baixo (o raio lê de longe)
+	local glow = Instance.new("Beam")
+	glow.Attachment0 = a0
+	glow.Attachment1 = a1
+	glow.Texture = Vfx.TEX.Feixe
+	glow.TextureMode = Enum.TextureMode.Stretch
+	glow.Color = ColorSequence.new(color)
+	glow.LightEmission = 1
+	glow.LightInfluence = 0
+	glow.Brightness = 2
+	glow.FaceCamera = true
+	glow.Width0 = width * 2.2
+	glow.Width1 = width * 2.2
+	glow.Transparency = NumberSequence.new(0.35)
+	glow.Parent = a0
+	for index, spec in specs do
+		local beam = Instance.new("Beam")
+		beam.Attachment0 = a0
+		beam.Attachment1 = a1
+		beam.Texture = RAIOS[rng:NextInteger(1, #RAIOS)]
+		beam.TextureMode = Enum.TextureMode.Stretch
+		beam.Color = ColorSequence.new(spec.color)
+		beam.LightEmission = 1
+		beam.LightInfluence = 0
+		beam.Brightness = if index == 1 then 2.5 else 4
+		beam.FaceCamera = true
+		beam.Segments = 12
+		beam.Width0 = spec.width
+		beam.Width1 = spec.width
+		beam:SetAttribute("Base", spec.base)
+		beam.Parent = a0
+		table.insert(beams, beam)
+	end
+	local nextSwap = 0
+	local length = (b - a).Magnitude
+	Vfx.run(life, function(t: number, alpha: number)
+		if t >= nextSwap then
+			nextSwap = t + 0.05
+			local curve0 = rng:NextNumber(-1, 1) * math.min(length * 0.12, 3)
+			local curve1 = rng:NextNumber(-1, 1) * math.min(length * 0.12, 3)
+			for _, beam in beams do
+				beam.Texture = RAIOS[rng:NextInteger(1, #RAIOS)]
+				beam.CurveSize0 = curve0
+				beam.CurveSize1 = curve1
+			end
+		end
+		local flicker = if rng:NextNumber() < 0.2 then 0.4 else 0
+		glow.Transparency = NumberSequence.new(0.35 + 0.65 * ramp(alpha, 0.4, 1))
+		for _, beam in beams do
+			local baseT = beam:GetAttribute("Base") :: number
+			beam.Transparency = NumberSequence.new(math.min(baseT + flicker + (1 - baseT) * ramp(alpha, 0.5, 1), 1))
+		end
+	end)
+end
+
+-- Feixe contínuo de `a0` a `a1` (Attachments) com textura que corre; devolve o Beam para quem quiser animar.
+function Vfx.beam(a0: Attachment, a1: Attachment, texture: string, width: number, color: Color3, speed: number): Beam
+	local beam = Instance.new("Beam")
+	beam.Attachment0 = a0
+	beam.Attachment1 = a1
+	beam.Texture = texture
+	beam.TextureMode = Enum.TextureMode.Wrap
+	beam.TextureLength = math.max(width * 3, 2)
+	beam.TextureSpeed = speed
+	beam.Color = ColorSequence.new(color)
+	beam.LightEmission = 1
+	beam.LightInfluence = 0
+	beam.Brightness = 3
+	beam.FaceCamera = true
+	beam.Segments = 8
+	beam.Width0 = width
+	beam.Width1 = width
+	beam.Parent = a0
+	return beam
+end
+
+-- ===== Partículas =====
+
+export type BurstOpts = { scale: number?, speed: number?, life: number?, spread: number?, color2: Color3? }
+
+local function flipbook(e: ParticleEmitter, layout: Enum.ParticleFlipbookLayout, mode: Enum.ParticleFlipbookMode)
+	e.FlipbookLayout = layout
+	e.FlipbookMode = mode
+	e.FlipbookFramerate = NumberRange.new(24)
+end
+
+-- Emissor de um tipo pronto, parado (Rate 0), no `parent`. Tipos: "faisca", "risco", "impacto", "fumaca", "fogo",
+-- "eletrico", "brilho", "pena".
+function Vfx.emitter(parent: Instance, kind: string, color: Color3, opts: BurstOpts?): ParticleEmitter
+	local o: BurstOpts = opts or {}
+	local s = o.scale or 1
+	local v = o.speed or 1
+	local spread = o.spread or 180
+	local c2 = o.color2 or color
+	local e: ParticleEmitter
+	if kind == "risco" then
+		e = kit.emitter(parent, {
+			texture = Vfx.PART.Risco,
+			orientation = Enum.ParticleOrientation.VelocityParallel,
+			size = kit.seq({ { 0, 2.6 * s }, { 1, 0.3 * s } }),
+			transparency = kit.seq({ { 0, 0 }, { 0.7, 0.2 }, { 1, 1 } }),
+			life = NumberRange.new(0.14 * (o.life or 1), 0.28 * (o.life or 1)),
+			speed = NumberRange.new(45 * v, 80 * v),
+			color = ColorSequence.new(WHITE, c2),
+			spread = Vector2.new(spread, spread),
+			drag = 9,
+			light = 1,
+		})
+	elseif kind == "impacto" then
+		e = kit.emitter(parent, {
+			texture = Vfx.PART.Impacto,
+			size = kit.seq({ { 0, 3 * s }, { 1, 6.5 * s } }),
+			transparency = kit.seq({ { 0, 0 }, { 0.8, 0.1 }, { 1, 1 } }),
+			life = NumberRange.new(0.18 * (o.life or 1)),
+			speed = NumberRange.new(0),
+			color = ColorSequence.new(WHITE:Lerp(color, 0.35), color),
+			light = 1,
+			zOffset = 1,
+		})
+		flipbook(e, Enum.ParticleFlipbookLayout.Grid2x2, Enum.ParticleFlipbookMode.OneShot)
+	elseif kind == "fumaca" then
+		e = kit.emitter(parent, {
+			texture = Vfx.PART.Fumaca,
+			-- leve e pequena: grande e opaca virava um algodão cobrindo o golpe
+			size = kit.seq({ { 0, 1.5 * s }, { 1, 3.4 * s } }),
+			transparency = kit.seq({ { 0, 0.35 }, { 0.6, 0.5 }, { 1, 1 } }),
+			life = NumberRange.new(0.5 * (o.life or 1), 0.85 * (o.life or 1)),
+			speed = NumberRange.new(5 * v, 14 * v),
+			color = ColorSequence.new(color, c2),
+			spread = Vector2.new(spread, spread),
+			drag = 4,
+			rotation = NumberRange.new(-30, 30),
+			spin = NumberRange.new(-40, 40),
+			light = 0,
+			lightInfluence = 0.5,
+			acceleration = Vector3.new(0, 2, 0),
+		})
+		flipbook(e, Enum.ParticleFlipbookLayout.Grid4x4, Enum.ParticleFlipbookMode.OneShot)
+	elseif kind == "fogo" then
+		e = kit.emitter(parent, {
+			texture = Vfx.PART.Fogo,
+			orientation = Enum.ParticleOrientation.FacingCameraWorldUp,
+			size = kit.seq({ { 0, 1.1 * s }, { 0.3, 1.9 * s }, { 1, 0.3 * s } }),
+			transparency = kit.seq({ { 0, 0.1 }, { 0.75, 0.2 }, { 1, 1 } }),
+			life = NumberRange.new(0.35 * (o.life or 1), 0.65 * (o.life or 1)),
+			speed = NumberRange.new(2 * v, 6 * v),
+			-- cor forte: com 60% de branco a chama virava um pingo creme
+			color = ColorSequence.new(WHITE:Lerp(color, 0.75), c2),
+			spread = Vector2.new(spread, spread),
+			acceleration = Vector3.new(0, 9, 0),
+			rotation = NumberRange.new(-10, 10),
+			light = 0.85,
+		})
+		flipbook(e, Enum.ParticleFlipbookLayout.Grid4x4, Enum.ParticleFlipbookMode.Loop)
+		e.FlipbookStartRandom = true
+	elseif kind == "eletrico" then
+		e = kit.emitter(parent, {
+			texture = Vfx.PART.Eletrico,
+			size = kit.seq({ { 0, 1.8 * s }, { 1, 2.4 * s } }),
+			transparency = kit.seq({ { 0, 0 }, { 1, 0.6 } }),
+			life = NumberRange.new(0.07, 0.13),
+			speed = NumberRange.new(0),
+			color = ColorSequence.new(WHITE:Lerp(color, 0.3), color),
+			light = 1,
+		})
+		flipbook(e, Enum.ParticleFlipbookLayout.Grid2x2, Enum.ParticleFlipbookMode.Random)
+		e.FlipbookStartRandom = true
+	elseif kind == "brilho" then
+		e = kit.emitter(parent, {
+			texture = Vfx.PART.Brilho,
+			size = kit.seq({ { 0, 5 * s }, { 1, 8 * s } }),
+			transparency = kit.seq({ { 0, 0.15 }, { 1, 1 } }),
+			life = NumberRange.new(0.14 * (o.life or 1)),
+			speed = NumberRange.new(0),
+			color = ColorSequence.new(color),
+			light = 1,
+		})
+	elseif kind == "pena" then
+		e = kit.emitter(parent, {
+			texture = Vfx.PART.Pena,
+			size = kit.seq({ { 0, 0.55 * s }, { 1, 0.4 * s } }),
+			transparency = kit.seq({ { 0, 0.05 }, { 0.7, 0.2 }, { 1, 1 } }),
+			life = NumberRange.new(0.9, 1.5),
+			speed = NumberRange.new(1 * v, 3 * v),
+			color = ColorSequence.new(color, c2),
+			spread = Vector2.new(spread, spread),
+			spin = NumberRange.new(-90, 90),
+			acceleration = Vector3.new(0, -3, 0),
+			drag = 1,
+			light = 0.8,
+		})
+	else -- "faisca"
+		e = kit.emitter(parent, {
+			texture = Vfx.PART.Faisca,
+			size = kit.seq({ { 0, 0.9 * s }, { 1, 0 } }),
+			transparency = kit.seq({ { 0, 0 }, { 1, 0.3 } }),
+			life = NumberRange.new(0.25 * (o.life or 1), 0.5 * (o.life or 1)),
+			speed = NumberRange.new(16 * v, 38 * v),
+			color = ColorSequence.new(WHITE, c2),
+			spread = Vector2.new(spread, spread),
+			drag = 6,
+			spin = NumberRange.new(-260, 260),
+			light = 1,
+		})
+	end
+	e.Brightness = if kind == "fumaca" then 1 else 2.2
+	return e
+end
+
+-- Rajada de `count` partículas do tipo `kind` saindo do +Y de `cframe`.
+function Vfx.burst(cframe: CFrame, kind: string, count: number, color: Color3, opts: BurstOpts?)
+	local attachment = kit.attachmentAt(cframe, 2.2)
+	Vfx.emitter(attachment, kind, color, opts):Emit(count)
+end
+
+-- ===== Luz, câmera e "impact frame" =====
+
+function Vfx.flash(position: Vector3, color: Color3, range: number, brightness: number, life: number)
+	local attachment = kit.attachmentAt(CFrame.new(position), life + 0.05)
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = range
+	light.Brightness = brightness
+	light.Shadows = false
+	light.Parent = attachment
+	Vfx.run(life, function(_t: number, alpha: number)
+		light.Brightness = brightness * (1 - alpha) ^ 2
+	end)
+end
+
+-- O efeito está perto da câmera deste cliente?
+function Vfx.near(position: Vector3, distance: number): boolean
+	local camera = workspace.CurrentCamera
+	return camera ~= nil and (camera.CFrame.Position - position).Magnitude <= distance
+end
+
+local shakeUntil = 0
+local shakePower = 0
+local shakeBound = false
+
+-- Tremor de câmera (só quem chama vê): `power` em graus.
+function Vfx.shake(power: number, duration: number)
+	local now = os.clock()
+	if now + duration > shakeUntil then
+		shakeUntil = now + duration
+	end
+	shakePower = math.max(shakePower * ramp(shakeUntil - now, 0, 0.3), power)
+	if shakeBound then
+		return
+	end
+	shakeBound = true
+	RunService:BindToRenderStep("VfxTremor", Enum.RenderPriority.Camera.Value + 1, function()
+		local camera = workspace.CurrentCamera
+		local left = shakeUntil - os.clock()
+		if left <= 0 or not camera then
+			RunService:UnbindFromRenderStep("VfxTremor")
+			shakeBound = false
+			shakePower = 0
+			return
+		end
+		local k = math.rad(shakePower) * math.clamp(left / 0.25, 0, 1)
+		camera.CFrame = camera.CFrame
+			* CFrame.Angles(rng:NextNumber(-k, k), rng:NextNumber(-k, k), rng:NextNumber(-k, k) * 0.5)
+	end)
+end
+
+local frameToken = 0
+
+-- "Impact frame" de anime: dois quadros de contraste alto e sem cor (puxado para `tint`) e volta suave.
+function Vfx.impactFrame(tint: Color3?)
+	frameToken += 1
+	local token = frameToken
+	local old = Lighting:FindFirstChild("VfxImpacto")
+	if old then
+		old:Destroy()
+	end
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Name = "VfxImpacto"
+	cc.Brightness = 0.25
+	cc.Contrast = 1.2
+	cc.Saturation = -1
+	cc.TintColor = if tint then WHITE:Lerp(tint, 0.35) else WHITE
+	cc.Parent = Lighting
+	task.delay(0.06, function()
+		if token ~= frameToken or not cc.Parent then
+			return
+		end
+		cc.Saturation = 0.3
+		cc.Contrast = 0.3
+		cc.Brightness = 0.08
+		cc.TintColor = WHITE
+		Vfx.run(0.25, function(_t: number, alpha: number)
+			if not cc.Parent then
+				return
+			end
+			cc.Saturation = 0.3 * (1 - alpha)
+			cc.Contrast = 0.3 * (1 - alpha)
+			cc.Brightness = 0.08 * (1 - alpha)
+			if alpha >= 1 then
+				cc:Destroy()
+			end
+		end)
+	end)
+	Debris:AddItem(cc, 1)
+end
+
+-- ===== Personagem =====
+
+-- Silhueta brilhante do personagem que fica no lugar e some (rastro de avanço).
+function Vfx.afterimage(character: Model, color: Color3, life: number, startTransparency: number?)
+	local start = startTransparency or 0.35
+	local ghosts: { BasePart } = {}
+	for _, item in character:GetChildren() do
+		if item:IsA("BasePart") and item.Name ~= "HumanoidRootPart" and item.Transparency < 0.9 then
+			local ghost: BasePart
+			if item:IsA("MeshPart") then
+				local copy = item:Clone()
+				copy:ClearAllChildren()
+				copy.TextureID = ""
+				ghost = copy
+			else
+				local copy = Instance.new("Part")
+				copy.Size = item.Size
+				ghost = copy
+			end
+			ghost.Anchored = true
+			ghost.CanCollide = false
+			ghost.CanQuery = false
+			ghost.CanTouch = false
+			ghost.CastShadow = false
+			ghost.Massless = true
+			ghost.Material = Enum.Material.Neon
+			ghost.Color = color
+			ghost.Transparency = start
+			ghost.CFrame = item.CFrame
+			ghost.Parent = kit.folder()
+			Debris:AddItem(ghost, life + 0.1)
+			table.insert(ghosts, ghost)
+		end
+	end
+	Vfx.run(life, function(_t: number, alpha: number)
+		for _, ghost in ghosts do
+			ghost.Transparency = start + (1 - start) * alpha
+		end
+	end)
+end
+
+-- Placa rúnica deitada (círculo mágico) que abre, gira e some; `tilt` deita em outro plano.
+function Vfx.rune(cframe: CFrame, radius: number, color: Color3, life: number, spin: number, open: number?)
+	local fx = Vfx.mesh("Placa", life + 0.1)
+	if not fx then
+		return
+	end
+	local turn = rng:NextNumber(0, math.pi * 2)
+	local opening = open or 0.2
+	Vfx.run(life, function(t: number, alpha: number)
+		local grow = outCubic(math.min(t / opening, 1))
+		local size = radius * 2 * (0.5 + 0.5 * grow)
+		Vfx.place(fx, cframe * CFrame.Angles(0, turn + spin * t, 0), Vector3.new(size, 1, size))
+		Vfx.paint(fx, color, math.max((1 - grow) * 0.8, ramp(alpha, 0.8, 1)))
+	end)
+end
+
+-- Carrega as texturas antes do primeiro golpe (sem isso, as primeiras partículas saem como quadrados brancos).
+function Vfx.preload()
+	task.spawn(function()
+		local decals: { Instance } = {}
+		for _, group in { Vfx.TEX, Vfx.PART } :: { { [string]: string } } do
+			for _, image in group do
+				local decal = Instance.new("Decal")
+				decal.Texture = image
+				table.insert(decals, decal)
+			end
+		end
+		local root = ReplicatedStorage:WaitForChild("ClasseFxModelos", 30)
+		local folder = if root then root:WaitForChild("Vfx", 10) else nil
+		if folder then
+			table.insert(decals, folder)
+		end
+		pcall(function()
+			ContentProvider:PreloadAsync(decals)
+		end)
+	end)
+end
+
+Vfx.WHITE = WHITE
+Vfx.localPlayer = localPlayer
+
+return Vfx

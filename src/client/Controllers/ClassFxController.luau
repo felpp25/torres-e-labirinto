@@ -1,19 +1,18 @@
 --!strict
--- Efeitos e sons das habilidades do Guerreiro, do Mago e do Arqueiro (pedido do designer em 13/12), em TODOS os
--- clientes. Quatro fontes:
--- * marcadores das animações (scripts/animacoes-classes.py): "Corte" (lua crescente de aura no arco da lâmina),
---   "Carga", "Aura", "Invoca", "Disparo" (orbe) e "Solta" (flecha);
+-- Efeitos e sons das habilidades do Guerreiro, do Mago e do Arqueiro, em TODOS os clientes. Refeitos em 13/12 (pedido
+-- do designer: "efeitos mais atuais, mais bem feitos") com a biblioteca client/Vfx: malhas de efeito do Blender
+-- tingidas (lua de corte em camadas, ondas de choque, paredes e pilares de luz, tornado, espiral, anel sônico,
+-- espinhos, cratera de pedras, esfera e domo de energia, asas e arco de Ícaro, flecha e elos), raios por Beam,
+-- partículas de anime com flipbook (fumaça, fogo, impacto, faísca elétrica), tremor de câmera e "impact frame".
+-- Quatro fontes, como antes:
+-- * marcadores das animações (scripts/animacoes-classes.py): "Corte", "Carga", "Aura", "Invoca", "Disparo", "Solta";
 -- * Remote SkillFx (servidor): tudo o que tem posição (projéteis, feixe, correntes, áreas, espada colossal, flechas de
 --   Ícaro). O campo `at` (relógio do servidor) acerta o tempo dos impactos pelo atraso da rede;
--- * Attributes do jogador: Aura/AuraUntil (Bastião = chama amarela translúcida; Veloz = chamas verde e azul em volta)
---   e Shield/ShieldMax/ShieldUntil (bolha da Proteção Mágica, que estoura quando o escudo acaba);
+-- * Attributes do jogador: Aura/AuraUntil (Bastião = chamas douradas; Veloz = vento verde e azul) e
+--   Shield/ShieldMax/ShieldUntil (bolha de colmeia da Proteção Mágica, que se estilhaça quando o escudo acaba);
 -- * Attribute StunUntil dos mobs (Correntes de Mana e Juízo do Dragão): estrelinhas de atordoado.
--- As peças de efeito (anéis, estrela, riscos, onda no chão, emissores) são as do AttackFxController.kit; as texturas
--- novas saem de scripts/classes-texturas.py. Sons: client/AttackSounds (Pro Sound Effects).
--- Peças grandes das ultimates (espada colossal, asas, arco espiritual): ReplicatedStorage.ClasseFxModelos quando
--- existir o modelo; senão, montadas aqui com peças simples (mesmo tamanho e mesma origem).
+-- Sons: client/AttackSounds (Pro Sound Effects). Espada colossal: ReplicatedStorage.ClasseFxModelos.EspadaColossal.
 
-local ContentProvider: ContentProvider = game:GetService("ContentProvider")
 local Debris: Debris = game:GetService("Debris")
 local Players: Players = game:GetService("Players")
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,16 +25,10 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local AttackAnimationController = require(script.Parent.AttackAnimationController)
 local AttackFxController = require(script.Parent.AttackFxController)
 local AttackSounds = require(script.Parent.Parent:WaitForChild("AttackSounds"))
+local Vfx = require(script.Parent.Parent:WaitForChild("Vfx"))
 
 local kit = AttackFxController.kit
-type Palette = AttackFxController.Palette
-
-local IMAGES = {
-	Lua = "rbxassetid://138531057074945", -- corte em lua crescente (simétrica)
-	Runa = "rbxassetid://137658482106772", -- círculo mágico
-	Pena = "rbxassetid://87871542892257",
-	Chama = "rbxassetid://115427814400646", -- língua de fogo (auras)
-}
+type MeshFx = Vfx.MeshFx
 
 -- Paleta da ART BIBLE (a mesma do Lutador) e os tons próprios de cada classe.
 local COLORS = {
@@ -54,10 +47,14 @@ local COLORS = {
 	Indigo = Color3.fromHex("6A5BFF"),
 }
 local WHITE = COLORS.Branco
+local DUST = Color3.fromRGB(214, 196, 168)
+local UP = Vector3.yAxis
 local VISUAL_NAME = "EquipamentoVisual" -- peça no corpo (GearVisualService)
 local GRIP = Vector3.new(0.04, -0.25, -0.12) -- meio da mão fechada a partir do pulso (scripts/animacoes-classes.py)
+local FLIP_Y = CFrame.Angles(0, math.pi, 0)
 
--- Golpes de espada: cores do corte (dominante, destaque) e se o golpe deixa rastro na lâmina.
+type Palette = { main: Color3, accent: Color3 }
+-- Golpes de espada: cores do corte (dominante, destaque).
 local SWORD_MOVES: { [string]: Palette } = {
 	Espada1 = { main = COLORS.Azul, accent = COLORS.Rosa },
 	Espada2 = { main = COLORS.Rosa, accent = COLORS.Azul },
@@ -99,8 +96,8 @@ local SWING_SOUNDS: { [string]: string } = {
 	InvestidaRubra = "Avanco",
 }
 
--- Lua crescente de cada forma de corte: giro do plano em volta da frente (0 = deitado) e o sentido da varredura
--- (+1 = para a direita do personagem no plano girado). Formas do scripts/animacoes-classes.py.
+-- Lua de corte de cada forma: giro do plano em volta da frente (0 = deitado), sentido da varredura (+1 = para a direita
+-- do personagem no plano girado) e altura do centro do arco. Formas do scripts/animacoes-classes.py.
 type CutShape = { roll: number, dir: number, height: number }
 local CUT_SHAPES: { [string]: CutShape } = {
 	h = { roll = 0, dir = -1, height = 0.4 }, -- da direita para a esquerda
@@ -108,6 +105,7 @@ local CUT_SHAPES: { [string]: CutShape } = {
 	r = { roll = -math.rad(38), dir = -1, height = 0.6 }, -- de baixo à direita para cima à esquerda
 	v = { roll = math.rad(90), dir = -1, height = 0.9 }, -- de cima para baixo
 }
+local CROSS_SECOND: CutShape = { roll = math.rad(38), dir = -1, height = 0.6 } -- 2º corte do "x"
 
 local localPlayer = Players.LocalPlayer
 local rng = Random.new()
@@ -141,7 +139,7 @@ local function numberAttr(instance: Instance, name: string): number
 	return if typeof(value) == "number" then value else 0
 end
 
--- Peça solta, ancorada e sem colisão, que some sozinha.
+-- Peça solta, ancorada e sem colisão, que some sozinha (para o que não tem malha).
 local function piece(
 	size: Vector3,
 	cframe: CFrame,
@@ -168,20 +166,6 @@ local function piece(
 	part.Parent = kit.folder()
 	Debris:AddItem(part, life)
 	return part
-end
-
--- Luz que pisca no ponto e some.
-local function flash(position: Vector3, color: Color3, range: number, brightness: number, life: number)
-	local attachment = kit.attachmentAt(CFrame.new(position), life + 0.05)
-	local light = Instance.new("PointLight")
-	light.Color = color
-	light.Range = range
-	light.Brightness = brightness
-	light.Shadows = false
-	light.Parent = attachment
-	kit.animate(life, function(alpha: number)
-		light.Brightness = brightness * (1 - alpha) ^ 2
-	end)
 end
 
 -- Peças que seguem uma peça do corpo (ou um mob) por um tempo; o CFrame é refeito a cada quadro.
@@ -244,156 +228,17 @@ local function weaponTip(character: Model, side: string, reach: number): Vector3
 	return gripOf(hand) + hand.CFrame.LookVector * reach
 end
 
--- ===== Placas com imagem que brilha =====
--- SurfaceGui sem luz numa placa invisível. Medido em 13/12: na face de cima, a direita da imagem fica no -Z da peça e o
--- alto da imagem no -X. Duas placas costas com costas (a de trás girada meia volta no X: a imagem aparece certa dos
--- dois lados; só a varredura troca de sentido).
-
--- Numa base com frente = -Z, normal = +Y e direita = +X: o alto da imagem aponta para a frente e a direita para +X.
-local PLATE_ROT = CFrame.fromMatrix(Vector3.zero, Vector3.new(0, 0, 1), Vector3.new(0, 1, 0), Vector3.new(-1, 0, 0))
-local FLIP = CFrame.Angles(math.pi, 0, 0)
--- Varredura (UIGradient): metade opaca, metade transparente; o Offset anda de -0,6 a 0,6 (ou o contrário).
-local REVEAL_TO_RIGHT = kit.seq({ { 0, 0 }, { 0.42, 0 }, { 0.58, 1 }, { 1, 1 } })
-local REVEAL_TO_LEFT = kit.seq({ { 0, 1 }, { 0.42, 1 }, { 0.58, 0 }, { 1, 0 } })
-
-type Plate = { parts: { Part }, labels: { ImageLabel }, gradients: { UIGradient }, dirs: { number } }
-
-local function plate(
-	cframe: CFrame,
-	width: number,
-	height: number,
-	image: string,
-	color: Color3,
-	brightness: number,
-	life: number,
-	sweep: number?
-): Plate
-	local result: Plate = { parts = {}, labels = {}, gradients = {}, dirs = {} }
-	for side = 1, 2 do
-		local part = Instance.new("Part")
-		part.Name = "Placa"
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.CastShadow = false
-		part.Transparency = 1
-		part.Size = Vector3.new(height, 0.05, width)
-		part.CFrame = if side == 1 then cframe else cframe * FLIP
-		local gui = Instance.new("SurfaceGui")
-		gui.Face = Enum.NormalId.Top
-		gui.LightInfluence = 0
-		gui.Brightness = brightness
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-		gui.CanvasSize = Vector2.new(512, math.max(512 * height / width, 8))
-		gui.Parent = part
-		local label = Instance.new("ImageLabel")
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundTransparency = 1
-		label.Image = image
-		label.ImageColor3 = color
-		label.Parent = gui
-		if sweep then
-			local dir = if side == 1 then sweep else -sweep
-			local gradient = Instance.new("UIGradient")
-			gradient.Transparency = if dir > 0 then REVEAL_TO_RIGHT else REVEAL_TO_LEFT
-			gradient.Offset = Vector2.new(-0.6 * dir, 0)
-			gradient.Parent = label
-			table.insert(result.gradients, gradient)
-			table.insert(result.dirs, dir)
-		end
-		part.Parent = kit.folder()
-		Debris:AddItem(part, life)
-		table.insert(result.parts, part)
-		table.insert(result.labels, label)
+local function floorOf(character: Model?, fallback: Vector3): Vector3
+	local root = if character then partOf(character, "HumanoidRootPart") else nil
+	if character and root then
+		return kit.floorBelow(character, root)
 	end
-	return result
+	return fallback - Vector3.new(0, 3, 0)
 end
 
-local function placePlate(item: Plate, cframe: CFrame, width: number, height: number)
-	for index, part in item.parts do
-		part.Size = Vector3.new(height, 0.05, width)
-		part.CFrame = if index == 1 then cframe else cframe * FLIP
-	end
-end
-
-local function fadePlate(item: Plate, transparency: number)
-	for _, label in item.labels do
-		label.ImageTransparency = transparency
-	end
-end
-
-local function revealPlate(item: Plate, amount: number)
-	for index, gradient in item.gradients do
-		gradient.Offset = Vector2.new(item.dirs[index] * (-0.6 + 1.2 * amount), 0)
-	end
-end
-
--- Placa deitada no chão (círculo mágico): o alto da imagem gira com `spin`.
-local function groundCFrame(position: Vector3, spin: number): CFrame
-	return CFrame.new(position) * CFrame.Angles(0, spin, 0)
-end
-
--- Círculo mágico no chão que aparece, gira e some. Devolve a placa (para quem quiser mexer mais).
-local function runeCircle(
-	position: Vector3,
-	radius: number,
-	color: Color3,
-	life: number,
-	spinSpeed: number,
-	brightness: number?
-): Plate
-	local base = position + Vector3.new(0, 0.12, 0)
-	local start = rng:NextNumber(0, math.pi * 2)
-	local circle = plate(groundCFrame(base, start), radius * 2, radius * 2, IMAGES.Runa, color, brightness or 1.6, life)
-	kit.animate(life, function(alpha: number)
-		local t = alpha * life
-		local grow = math.min(t / 0.2, 1)
-		local size = radius * 2 * (0.6 + 0.4 * grow)
-		placePlate(circle, groundCFrame(base, start + spinSpeed * t), size, size)
-		local fadeIn = 1 - grow
-		local fadeOut = math.clamp((alpha - 0.8) / 0.2, 0, 1)
-		fadePlate(circle, math.max(fadeIn * 0.8, fadeOut))
-	end)
-	return circle
-end
-
--- ===== Corte em lua crescente =====
-
--- Lua crescente no plano do corte, centrada no peito do personagem: aparece varrendo no sentido do golpe, cresce um
--- pouco e some. `colors`: a 1ª é o fio (forte); as outras, a aura por fora (maiores e mais transparentes).
-local function crescent(root: BasePart, shape: CutShape, radius: number, colors: { Color3 }, life: number)
-	local frame = root.CFrame.Rotation * CFrame.Angles(0, 0, shape.roll)
-	local forward = root.CFrame.LookVector
-	local pivot = root.Position + Vector3.new(0, shape.height, 0)
-	for layer, color in colors do
-		local outer = radius * (1 + (layer - 1) * 0.16)
-		local unit = outer / 0.9825 -- raio de fora da lua = 0,9825 da largura/2 (scripts/classes-texturas.py)
-		local delay = (layer - 1) * 0.035
-		-- brilho baixo de propósito: acima de ~2 o Bloom estoura a cor em branco (a lua some como cor)
-		local base = if layer == 1 then 0 else 0.28
-		local item = plate(
-			CFrame.new(pivot + forward * (0.5225 * unit)) * frame * PLATE_ROT,
-			2 * unit,
-			unit,
-			IMAGES.Lua,
-			color,
-			if layer == 1 then 1.6 else 1.25,
-			life + 0.1,
-			shape.dir
-		)
-		fadePlate(item, base)
-		kit.animate(life, function(alpha: number)
-			local t = alpha * life
-			local fade = math.clamp((t - 0.1) / math.max(life - 0.1, 0.01), 0, 1)
-			local grow = 1 + 0.2 * fade
-			local u = unit * grow
-			local center = pivot + forward * (0.5225 * u + 0.9 * fade)
-			placePlate(item, CFrame.new(center) * frame * PLATE_ROT, 2 * u, u)
-			revealPlate(item, math.clamp((t - delay) / 0.07, 0, 1))
-			fadePlate(item, base + (1 - base) * fade ^ 1.2)
-		end)
-	end
+-- O efeito é do próprio jogador ou está perto da câmera dele (tremor, FOV, "impact frame").
+local function feels(caster: Player, position: Vector3, distance: number): boolean
+	return caster == localPlayer or Vfx.near(position, distance)
 end
 
 -- ===== Rastro na lâmina =====
@@ -436,110 +281,20 @@ local function bladeTrailOf(character: Model): Trail?
 	trail.Name = "RastroDaLamina"
 	trail.Attachment0 = a0
 	trail.Attachment1 = a1
-	trail.Lifetime = 0.17
+	trail.Lifetime = 0.2
 	trail.MinLength = 0.05
 	trail.FaceCamera = false
 	trail.LightEmission = 1
 	trail.LightInfluence = 0
-	trail.Transparency = kit.seq({ { 0, 0.1 }, { 0.6, 0.55 }, { 1, 1 } })
-	trail.WidthScale = kit.seq({ { 0, 1 }, { 1, 0.6 } })
+	trail.Brightness = 2.5
+	trail.Texture = Vfx.TEX.Vento
+	trail.TextureMode = Enum.TextureMode.Stretch
+	trail.Transparency = kit.seq({ { 0, 0 }, { 0.5, 0.45 }, { 1, 1 } })
+	trail.WidthScale = kit.seq({ { 0, 1 }, { 1, 0.5 } })
 	trail.Enabled = false
 	trail.Parent = hand
 	bladeTrails[character] = { trail = trail }
 	return trail
-end
-
--- ===== Raio (Investida Rubra) =====
-
--- Raio em zigue-zague de `a` até `b`: peças Neon finas, que piscam e somem.
-local function bolt(a: Vector3, b: Vector3, color: Color3, width: number, jitter: number, life: number)
-	local delta = b - a
-	local length = delta.Magnitude
-	if length < 0.2 then
-		return
-	end
-	local dir = delta.Unit
-	local side = dir:Cross(Vector3.yAxis)
-	if side.Magnitude < 0.1 then
-		side = dir:Cross(Vector3.xAxis)
-	end
-	side = side.Unit
-	local up = side:Cross(dir).Unit
-	local count = math.max(math.floor(length / 1.5), 2)
-	local points: { Vector3 } = { a }
-	for i = 1, count - 1 do
-		local offset = side * rng:NextNumber(-jitter, jitter) + up * rng:NextNumber(-jitter, jitter) * 0.7
-		table.insert(points, a + delta * (i / count) + offset)
-	end
-	table.insert(points, b)
-	local segments: { Part } = {}
-	for i = 1, #points - 1 do
-		local p0, p1 = points[i], points[i + 1]
-		local segment = piece(
-			Vector3.new(width, width, (p1 - p0).Magnitude + width),
-			CFrame.lookAt((p0 + p1) / 2, p1),
-			color,
-			0,
-			life + 0.05
-		)
-		table.insert(segments, segment)
-	end
-	kit.animate(life, function(alpha: number)
-		local flicker = if rng:NextNumber() < 0.22 then 0.55 else 0
-		for _, segment in segments do
-			segment.Transparency = math.min(alpha ^ 1.4 + flicker, 1)
-		end
-	end)
-end
-
--- ===== Emissores prontos =====
-
-local function sparks(parent: Instance, color: Color3, size: number, speed: number): ParticleEmitter
-	return kit.emitter(parent, {
-		texture = kit.images.Faisca,
-		size = kit.seq({ { 0, size }, { 1, 0 } }),
-		transparency = kit.seq({ { 0, 0 }, { 1, 0.4 } }),
-		life = NumberRange.new(0.35, 0.7),
-		speed = NumberRange.new(speed * 0.5, speed),
-		color = kit.fade(color),
-		spread = Vector2.new(180, 180),
-		drag = 3,
-		spin = NumberRange.new(-200, 200),
-		light = 0.8,
-	})
-end
-
-local function flameEmitter(
-	parent: Instance,
-	color: Color3,
-	rate: number,
-	size: number,
-	transparency: number
-): ParticleEmitter
-	local e = kit.emitter(parent, {
-		texture = IMAGES.Chama,
-		orientation = Enum.ParticleOrientation.FacingCameraWorldUp,
-		size = kit.seq({ { 0, size * 0.45 }, { 0.35, size }, { 1, size * 0.25 } }),
-		transparency = kit.seq({
-			{ 0, 1 },
-			{ 0.15, transparency },
-			{ 0.7, math.min(transparency + 0.15, 1) },
-			{ 1, 1 },
-		}),
-		life = NumberRange.new(0.45, 0.75),
-		speed = NumberRange.new(1.5, 3.5),
-		-- pouco branco e LightEmission < 1: muitas chamas somadas estouravam em branco (a aura tem de ser translúcida)
-		color = ColorSequence.new(color:Lerp(WHITE, 0.12), color),
-		spread = Vector2.new(12, 12),
-		rotation = NumberRange.new(-12, 12),
-		acceleration = Vector3.new(0, 7, 0),
-		light = 0.65,
-		lightInfluence = 0,
-	})
-	e.EmissionDirection = Enum.NormalId.Top
-	e.Rate = rate
-	e.Enabled = true
-	return e
 end
 
 -- ===== Estrelinhas de atordoado nos mobs =====
@@ -569,14 +324,14 @@ local function markStun(model: Model)
 	Debris:AddItem(ring, remaining + 0.6)
 	follow(ring, primary, CFrame.new(0, size.Y / 2 + 0.6, 0), remaining)
 	local e = kit.emitter(ring, {
-		texture = kit.images.Faisca,
-		size = kit.seq({ { 0, 0 }, { 0.2, 0.55 }, { 0.8, 0.55 }, { 1, 0 } }),
+		texture = Vfx.PART.Faisca,
+		size = kit.seq({ { 0, 0 }, { 0.2, 0.6 }, { 0.8, 0.6 }, { 1, 0 } }),
 		transparency = kit.seq({ { 0, 0 }, { 1, 0.2 } }),
 		life = NumberRange.new(0.5, 0.7),
 		speed = NumberRange.new(0),
 		color = ColorSequence.new(COLORS.Amarelo),
 		spin = NumberRange.new(-180, 180),
-		light = 0.7,
+		light = 0.8,
 	})
 	e.Shape = Enum.ParticleEmitterShape.Cylinder
 	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
@@ -643,6 +398,7 @@ local function fly(
 	end)
 end
 
+-- Rastro de vento (textura VfxVento) entre dois pontos de `part` (±half no Y dela).
 local function addTrail(part: BasePart, half: number, colors: ColorSequence, life: number, width: number?): Trail
 	local a0 = Instance.new("Attachment")
 	a0.Position = Vector3.new(0, half, 0)
@@ -658,9 +414,12 @@ local function addTrail(part: BasePart, half: number, colors: ColorSequence, lif
 	trail.FaceCamera = true
 	trail.LightEmission = 1
 	trail.LightInfluence = 0
+	trail.Brightness = 2.5
+	trail.Texture = Vfx.TEX.Vento
+	trail.TextureMode = Enum.TextureMode.Stretch
 	trail.Color = colors
-	trail.Transparency = kit.seq({ { 0, 0.1 }, { 1, 1 } })
-	trail.WidthScale = kit.seq({ { 0, width or 1 }, { 1, 0.1 } })
+	trail.Transparency = kit.seq({ { 0, 0 }, { 1, 1 } })
+	trail.WidthScale = kit.seq({ { 0, width or 1 }, { 1, 0.15 } })
 	trail.Parent = part
 	return trail
 end
@@ -676,57 +435,127 @@ local function dropTrail(trail: Trail, after: number)
 	Debris:AddItem(trail, after)
 end
 
--- Flecha simples (haste, ponta brilhando, penas). O -Z aponta para onde ela vai.
-local function arrowModel(scale: number, head: Color3, glow: Color3, life: number): (Model, BasePart)
-	local model = Instance.new("Model")
-	model.Name = "Flecha"
-	local function part(
-		size: Vector3,
-		offset: CFrame,
-		color: Color3,
-		material: Enum.Material,
-		transparency: number
-	): Part
-		local p = Instance.new("Part")
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.CastShadow = false
-		p.Material = material
-		p.Color = color
-		p.Transparency = transparency
-		p.Size = size * scale
-		p.CFrame = offset
-		p.Parent = model
-		return p
+-- Peça invisível que leva emissores, rastro e luz junto de um projétil.
+local function carrier(life: number): Part
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Transparency = 1
+	part.Size = Vector3.new(0.4, 0.4, 0.4)
+	part.Parent = kit.folder()
+	Debris:AddItem(part, life)
+	return part
+end
+
+-- Flecha de malha (haste de madeira, ponta e penas brilhando; o -Z aponta para onde ela vai). Sem as malhas, de peças.
+type Arrow = {
+	set: (cframe: CFrame) -> (),
+	fade: (amount: number) -> (),
+	destroy: () -> (),
+	body: BasePart, -- leva rastro, emissores e luz
+	tip: BasePart,
+}
+
+local function arrowModel(scale: number, head: Color3, glow: Color3, life: number): Arrow
+	type PartSpec = { fx: MeshFx?, part: BasePart, color: Color3, base: number }
+	local specs: { PartSpec } = {}
+	local function add(name: string, color: Color3, base: number, material: Enum.Material?): PartSpec?
+		local fx = Vfx.mesh(name, life, "")
+		if not fx then
+			return nil
+		end
+		fx.part.Material = material or Enum.Material.Neon
+		local spec: PartSpec = { fx = fx, part = fx.part, color = color, base = base }
+		table.insert(specs, spec)
+		return spec
 	end
-	local shaft = part(Vector3.new(0.12, 0.12, 2.6), CFrame.new(), Color3.fromRGB(122, 84, 52), Enum.Material.Wood, 0)
-	shaft.Name = "Haste"
-	local tip = part(
-		Vector3.new(0.34, 0.34, 0.34),
-		CFrame.new(0, 0, -1.4 * scale) * CFrame.Angles(0, 0, math.rad(45)) * CFrame.Angles(math.rad(45), 0, 0),
-		head,
-		Enum.Material.Neon,
-		0
-	)
-	tip.Name = "Ponta"
-	for _, angle in { 0, 90 } do
-		local fletch = part(
-			Vector3.new(0.04, 0.32, 0.6),
-			CFrame.new(0, 0, 1.05 * scale) * CFrame.Angles(0, 0, math.rad(angle)),
-			glow,
-			Enum.Material.Neon,
-			0.15
-		)
-		fletch.Name = "Pena"
+	local shaft = add("Flecha_Haste", Color3.fromRGB(122, 84, 52), 0, Enum.Material.Wood)
+	local tipSpec = add("Flecha_Ponta", head, 0)
+	add("Flecha_Penas", glow, 0.1)
+	if not shaft or not tipSpec then
+		for _, spec in specs do
+			spec.part:Destroy()
+		end
+		table.clear(specs)
+		local fallbackShaft: BasePart =
+			piece(Vector3.new(0.12, 0.12, 2.6) * scale, CFrame.new(), Color3.fromRGB(122, 84, 52), 0, life)
+		fallbackShaft.Material = Enum.Material.Wood
+		local fallbackTip: BasePart = piece(Vector3.new(0.34, 0.34, 0.5) * scale, CFrame.new(), head, 0, life)
+		table.insert(specs, { fx = nil, part = fallbackShaft, color = fallbackShaft.Color, base = 0 })
+		table.insert(specs, { fx = nil, part = fallbackTip, color = head, base = 0 })
 	end
-	local core = part(Vector3.new(0.3, 0.3, 2.4), CFrame.new(), glow, Enum.Material.Neon, 0.7)
-	core.Name = "Brilho"
-	model.PrimaryPart = shaft
-	model.Parent = kit.folder()
-	Debris:AddItem(model, life)
-	return model, tip
+	local body = carrier(life)
+	local tipPart = specs[2].part
+	local arrow: Arrow
+	arrow = {
+		body = body,
+		tip = tipPart,
+		set = function(cframe: CFrame)
+			for index, spec in specs do
+				local fx = spec.fx
+				if fx then
+					Vfx.place(fx, cframe, Vector3.new(scale, scale, scale))
+				elseif index == 1 then
+					spec.part.CFrame = cframe
+				else
+					spec.part.CFrame = cframe * CFrame.new(0, 0, -1.45 * scale)
+				end
+			end
+			body.CFrame = cframe
+		end,
+		fade = function(amount: number)
+			for _, spec in specs do
+				spec.part.Transparency = spec.base + (1 - spec.base) * amount
+			end
+		end,
+		destroy = function()
+			for _, spec in specs do
+				spec.part:Destroy()
+			end
+			body:Destroy()
+		end,
+	}
+	for _, spec in specs do
+		spec.part.Color = spec.color
+		spec.part.Transparency = spec.base
+	end
+	-- brilho em volta da ponta
+	local glowEmitter = Vfx.emitter(body, "brilho", glow, { scale = 0.35 * scale })
+	glowEmitter.LockedToPart = true
+	glowEmitter.Lifetime = NumberRange.new(0.08)
+	glowEmitter.Rate = 40
+	glowEmitter.Enabled = true
+	return arrow
+end
+
+-- Estilhaços de cristal saindo de um ponto (escudo que quebra, impacto mágico).
+local function shatter(position: Vector3, radius: number, color: Color3, count: number, life: number)
+	for _ = 1, count do
+		local fx = Vfx.mesh("Espinho", life + 0.1, "")
+		if not fx then
+			return
+		end
+		local dir = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-0.3, 1), rng:NextNumber(-1, 1))
+		dir = if dir.Magnitude > 0.05 then dir.Unit else UP
+		local size = rng:NextNumber(0.5, 1.1)
+		local speed = rng:NextNumber(10, 22)
+		local spin = rng:NextNumber(4, 12)
+		local axis = dir:Cross(UP)
+		axis = if axis.Magnitude > 0.05 then axis.Unit else Vector3.xAxis
+		local start = position + dir * radius * 0.8
+		Vfx.run(life, function(t: number, alpha: number)
+			local p = start + dir * speed * t * (1 - alpha * 0.5) + Vector3.new(0, -20 * t * t, 0)
+			Vfx.place(
+				fx,
+				CFrame.lookAt(p, p + dir) * CFrame.Angles(-math.pi / 2, 0, 0) * CFrame.fromAxisAngle(axis, spin * t),
+				Vector3.new(size * 0.45, size, size * 0.45)
+			)
+			Vfx.paint(fx, color, 0.1 + 0.9 * Vfx.ramp(alpha, 0.4, 1))
+		end)
+	end
 end
 
 -- ===== Guerreiro =====
@@ -749,42 +578,69 @@ local function onCut(character: Model, track: AnimationTrack, move: string, valu
 		accent = TEMPEST_CYCLE[step % #TEMPEST_CYCLE + 1]
 	end
 	local heavy = strength == "final"
-	local radius = if move == "JuizoDoDragao" then 8.5 elseif heavy then 6.6 elseif strength == "rubro" then 6 else 5.3
-	local life = if heavy then 0.36 else 0.27
-	local colors = { main, accent, WHITE }
-	if not heavy then
-		-- a Tempestade ganha uma 3ª camada de aura (mais larga) em cada corte
-		colors = if move == "TempestadeDeLaminas" then { main, accent, main } else { main, accent }
+	local radius = if move == "JuizoDoDragao" then 8.5 elseif heavy then 6.8 elseif strength == "rubro" then 6.2 else 5.4
+	local life = if heavy then 0.44 else 0.34
+	local function cut(shape: CutShape, a: Color3, b: Color3)
+		local frame = CFrame.new(root.Position + Vector3.new(0, shape.height, 0))
+			* root.CFrame.Rotation
+			* CFrame.Angles(0, 0, shape.roll)
+		Vfx.slash(frame, radius, a, b, {
+			life = life,
+			mirror = shape.dir < 0,
+			heavy = heavy or move == "TempestadeDeLaminas",
+			thick = if heavy then 1.5 else 1,
+		})
 	end
 	if shapeText == "x" then
-		crescent(root, CUT_SHAPES.d, radius, colors, life)
-		crescent(root, { roll = math.rad(38), dir = -1, height = 0.6 }, radius, { accent, main, WHITE }, life)
+		cut(CUT_SHAPES.d, main, accent)
+		cut(CROSS_SECOND, accent, main)
 	else
 		local shape = CUT_SHAPES[shapeText]
 		if not shape then
 			return
 		end
-		crescent(root, shape, radius, colors, life)
+		cut(shape, main, accent)
 	end
 	local forward = root.CFrame.LookVector
-	local hitPoint = root.Position + forward * (radius * 0.8) + Vector3.new(0, 0.3, 0)
+	local hitPoint = root.Position + forward * (radius * 0.85) + Vector3.new(0, 0.3, 0)
 	AttackSounds.play("EspadaCorte", hitPoint, rng:NextNumber(0.95, 1.08))
-	kit.streaks(kit.towards(hitPoint, forward), accent, if heavy then 14 else 6, 30)
+	Vfx.burst(kit.towards(hitPoint, forward), "faisca", if heavy then 16 else 8, main, { scale = 0.8, spread = 70 })
+	Vfx.burst(kit.towards(hitPoint, forward), "risco", if heavy then 10 else 5, accent, { spread = 35 })
 	if strength == "rubro" then
 		AttackSounds.play("Raio", hitPoint, rng:NextNumber(1, 1.15))
+		Vfx.burst(CFrame.new(hitPoint), "eletrico", 3, COLORS.Vermelho, { scale = 1.4 })
 	end
 	if heavy then
 		AttackSounds.play("EspadaFinal", hitPoint)
 		AttackSounds.play("HitPesado", hitPoint, 0.9)
-		kit.star(hitPoint, main, 6)
-		kit.groundWave(kit.floorBelow(character, root), { main = main, accent = accent }, radius * 1.8, 16)
-		flash(hitPoint, main, 16, 4, 0.3)
+		Vfx.burst(CFrame.new(hitPoint), "impacto", 1, main, { scale = 1.3 })
+		local floor = kit.floorBelow(character, root)
+		local slam = floor + forward * radius * 0.55
+		Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.2, 0)), 1, radius * 1.7, main, 0.45)
+		Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.25, 0)), 0.5, radius * 1.1, accent, 0.35, { start = 0.3 })
+		Vfx.crater(slam, 2.2, 7, 1.1, 4)
+		Vfx.burst(kit.towards(slam, UP), "fumaca", 5, DUST, { spread = 70, scale = 0.7 })
+		Vfx.flash(hitPoint, main, 16, 4, 0.3)
 		if isLocal then
 			kit.screenLines()
 			kit.fovKick()
 			kit.hitstop(track)
+			Vfx.shake(1.1, 0.25)
 		end
 	end
+end
+
+-- Tempestade de Lâminas: furacão de vento em volta do Guerreiro durante a sequência de cortes.
+local function onTempestStart(character: Model, track: AnimationTrack)
+	local root = partOf(character, "HumanoidRootPart")
+	if not root then
+		return
+	end
+	local length = if track.Length > 0 then track.Length else 1.2
+	local floor = kit.floorBelow(character, root)
+	Vfx.tornado(CFrame.new(floor), 5.2, 6.5, COLORS.Azul, length + 0.2, { spin = 12, rise = 0.15 })
+	Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.2, 0)), 2, 8, COLORS.Rosa, 0.5)
+	Vfx.burst(kit.towards(floor, UP), "fumaca", 5, DUST, { spread = 80, scale = 0.6 })
 end
 
 local function onSwordCharge(character: Model, value: string)
@@ -795,53 +651,58 @@ local function onSwordCharge(character: Model, value: string)
 	end
 	if value == "D" then
 		AttackSounds.play("Carga", tip)
-		kit.star(tip, COLORS.Amarelo, 2.5)
+		Vfx.burst(CFrame.new(tip), "brilho", 1, COLORS.Amarelo, { scale = 0.45 })
+		Vfx.burst(CFrame.new(tip), "faisca", 6, COLORS.Amarelo, { scale = 0.6, speed = 0.5 })
 	elseif value == "bastiao" then
 		AttackSounds.play("Brilho", tip)
-		local attachment = kit.attachmentAt(kit.towards(tip, Vector3.yAxis), 1.2)
-		sparks(attachment, COLORS.Ouro, 0.7, 10):Emit(14)
-		flash(tip, COLORS.Ouro, 12, 3, 0.5)
+		Vfx.burst(CFrame.new(tip), "brilho", 1, COLORS.Ouro, { scale = 0.8 })
+		Vfx.burst(kit.towards(tip, UP), "faisca", 14, COLORS.Ouro, { scale = 0.7, spread = 50 })
+		Vfx.flash(tip, COLORS.Ouro, 12, 3, 0.5)
 	elseif value == "rubro" then
-		local attachment = kit.attachmentAt(CFrame.new(tip), 1)
-		sparks(attachment, COLORS.Vermelho, 0.6, 14):Emit(12)
-		bolt(tip, tip + Vector3.new(rng:NextNumber(-2, 2), 2.5, rng:NextNumber(-2, 2)), COLORS.Vermelho, 0.12, 0.5, 0.2)
+		Vfx.burst(CFrame.new(tip), "eletrico", 4, COLORS.Vermelho, { scale = 1.2 })
+		Vfx.lightning(
+			tip,
+			tip + Vector3.new(rng:NextNumber(-2, 2), 3, rng:NextNumber(-2, 2)),
+			COLORS.Vermelho,
+			0.35,
+			0.2
+		)
 	end
 end
 
--- Bastião: a espada finca no chão (aura que sobe do chão; a chama em volta do corpo vem do Attribute Aura).
+-- Bastião: a espada finca no chão. Parede de luz dourada, domo de colmeia, espinhos, círculo e pedras; a chama em volta
+-- do corpo vem do Attribute Aura.
 local function onBastionPlant(character: Model)
 	local root = partOf(character, "HumanoidRootPart")
 	if not root then
 		return
 	end
 	local floor = kit.floorBelow(character, root)
+	local base = CFrame.new(floor)
 	AttackSounds.play("Bastiao", floor)
-	kit.groundWave(floor, { main = COLORS.Ouro, accent = COLORS.Amarelo }, 14, 14)
-	kit.rings(
-		kit.towards(floor + Vector3.new(0, 0.5, 0), Vector3.yAxis),
-		{ COLORS.Ouro, COLORS.Amarelo },
-		3,
-		10,
-		2,
-		0.45
-	)
-	runeCircle(floor, 5.5, COLORS.Ouro, 1.2, 1.5, 1.4)
-	flash(root.Position, COLORS.Ouro, 18, 4, 0.6)
+	Vfx.wall(base, 4.4, 7, COLORS.Ouro, 0.8, 2)
+	Vfx.wall(base, 3.2, 9.5, COLORS.Amarelo, 0.6, -3)
+	Vfx.dome(floor, 5.5, COLORS.Ouro, 0.75)
+	Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.2, 0)), 1, 9, COLORS.Ouro, 0.5)
+	Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.25, 0)), 1, 6, COLORS.Amarelo, 0.4, { start = 0.3 })
+	Vfx.spikes(floor, 8, 4.4, 2.6, COLORS.Amarelo, 0.9)
+	Vfx.rune(CFrame.new(floor + Vector3.new(0, 0.15, 0)), 5.5, COLORS.Ouro, 1.3, 1.5)
+	Vfx.crater(floor + root.CFrame.LookVector * 1.5, 1.4, 5, 1.2)
+	Vfx.burst(kit.towards(floor, UP), "faisca", 20, COLORS.Ouro, { spread = 40 })
+	Vfx.burst(kit.towards(floor, UP), "fumaca", 5, DUST, { spread = 80, scale = 0.7 })
+	Vfx.flash(root.Position, COLORS.Ouro, 18, 4, 0.6)
 end
 
--- Juízo do Dragão: a espada sobe e chama a colossal (raio de luz para o céu).
+-- Juízo do Dragão: a espada sobe e chama a colossal (pilar de luz para o céu).
 local function onInvoke(character: Model)
 	local tip = weaponTip(character, "D", 3.5)
 	if not tip then
 		return
 	end
 	AttackSounds.play("Invoca", tip)
-	local beam = piece(Vector3.new(0.5, 60, 0.5), CFrame.new(tip + Vector3.new(0, 30, 0)), COLORS.Ouro, 0.2, 0.7)
-	kit.animate(0.6, function(alpha: number)
-		beam.Transparency = 0.2 + 0.8 * alpha
-		beam.Size = Vector3.new(0.5 + 1.5 * alpha, 60, 0.5 + 1.5 * alpha)
-	end)
-	kit.star(tip, COLORS.Ouro, 4)
+	Vfx.pillar(tip, 0.5, 70, COLORS.Ouro, 0.7)
+	Vfx.burst(CFrame.new(tip), "brilho", 1, COLORS.Ouro, { scale = 1 })
+	Vfx.burst(CFrame.new(tip), "faisca", 12, COLORS.Amarelo, { scale = 0.8 })
 end
 
 -- Espada colossal: modelo do ReplicatedStorage.ClasseFxModelos.EspadaColossal (origem na ponta, lâmina para +Y) ou
@@ -881,24 +742,10 @@ local function colossalSword(): Model
 		p.Parent = model
 		return p
 	end
-	-- ponta em losango, lâmina com aura, sulco dourado, guarda com asas, cabo e pomo
-	local tip =
-		part(Vector3.new(0.7, 3.2, 3.2), CFrame.new(0, 2.3, 0) * CFrame.Angles(math.rad(45), 0, 0), COLORS.Azul, 0.25)
-	tip.Name = "PontaDaLamina"
+	part(Vector3.new(0.7, 3.2, 3.2), CFrame.new(0, 2.3, 0) * CFrame.Angles(math.rad(45), 0, 0), COLORS.Azul, 0.25).Name =
+		"PontaDaLamina"
 	part(Vector3.new(0.7, 20, 4.4), CFrame.new(0, 14, 0), COLORS.Azul, 0.3).Name = "Lamina"
-	part(Vector3.new(1.2, 21, 5.6), CFrame.new(0, 14, 0), COLORS.Rosa, 0.7).Name = "Aura"
-	part(Vector3.new(0.9, 18, 0.7), CFrame.new(0, 14.5, 0), COLORS.Amarelo, 0.15).Name = "Sulco"
 	part(Vector3.new(1.6, 1.4, 12), CFrame.new(0, 24.6, 0), COLORS.Ouro, 0.1).Name = "Guarda"
-	for _, side in { -1, 1 } do
-		part(
-			Vector3.new(0.8, 1.2, 5.5),
-			CFrame.new(0, 26.2, side * 6.2) * CFrame.Angles(math.rad(side * 35), 0, 0),
-			COLORS.Lilas,
-			0.2
-		).Name =
-			"Asa"
-	end
-	part(Vector3.new(2, 2, 2), CFrame.new(0, 24.6, 0), COLORS.Vermelho, 0, Enum.PartType.Ball).Name = "Gema"
 	part(Vector3.new(1.3, 6, 1.3), CFrame.new(0, 28.4, 0), COLORS.Mana, 0.2).Name = "Cabo"
 	part(Vector3.new(2.4, 2.4, 2.4), CFrame.new(0, 32.4, 0), COLORS.Ouro, 0.1, Enum.PartType.Ball).Name = "Pomo"
 	model.WorldPivot = CFrame.new() -- origem na ponta, lâmina para +Y
@@ -929,9 +776,18 @@ local function onDragonVerdict(payload: Remotes.SkillFxPayload, lag: number)
 	local stay = 1.6
 	local fadeTime = 0.6
 	Debris:AddItem(sword, delay + stay + fadeTime + 0.2)
-	-- aviso no chão: círculo rúnico dourado do tamanho da área
-	runeCircle(target, radius, COLORS.Ouro, delay + 0.5, 0.8, 1.8)
+	-- aviso: dois círculos rúnicos, a borda da área subindo e um feixe do céu
+	Vfx.rune(CFrame.new(target + Vector3.new(0, 0.15, 0)), radius, COLORS.Ouro, delay + 0.5, 0.8)
+	Vfx.rune(CFrame.new(target + Vector3.new(0, 0.2, 0)), radius * 0.6, COLORS.Rosa, delay + 0.5, -1.4)
+	Vfx.wall(CFrame.new(target), radius, 2.5, COLORS.Ouro, delay + 0.3, 1)
+	Vfx.pillar(target, 2, 80, COLORS.Ouro, delay + 0.15)
 	AttackSounds.play("Avanco", target + Vector3.new(0, 20, 0), 0.7)
+	-- riscos de velocidade subindo da espada enquanto ela cai
+	local streak = carrier(delay + 0.3)
+	local streakEmitter = Vfx.emitter(streak, "risco", COLORS.Amarelo, { scale = 2.2, spread = 6, speed = 0.6 })
+	streakEmitter.EmissionDirection = Enum.NormalId.Top
+	streakEmitter.Rate = 70
+	streakEmitter.Enabled = true
 	local appear = math.min(0.3, delay * 0.4)
 	local impacted = false
 	local function setFade(amount: number)
@@ -944,10 +800,11 @@ local function onDragonVerdict(payload: Remotes.SkillFxPayload, lag: number)
 	kit.animate(total, function(alpha: number)
 		local t = alpha * total
 		if t < delay then
-			-- aparece no céu e cai acelerando
 			setFade(1 - math.clamp(t / appear, 0, 1))
 			local fall = math.clamp((t - appear) / math.max(delay - appear, 0.05), 0, 1)
-			sword:PivotTo(sky:Lerp(planted, fall ^ 2.3))
+			local at = sky:Lerp(planted, fall ^ 2.3)
+			sword:PivotTo(at)
+			streak.CFrame = CFrame.new(at.Position + Vector3.new(0, 10, 0))
 		elseif t < delay + stay then
 			sword:PivotTo(planted)
 			setFade(0)
@@ -958,29 +815,30 @@ local function onDragonVerdict(payload: Remotes.SkillFxPayload, lag: number)
 		end
 		if t >= delay and not impacted then
 			impacted = true
+			streakEmitter.Enabled = false
 			AttackSounds.play("ImpactoMetal", target)
 			AttackSounds.play("ImpactoMagico", target)
 			AttackSounds.play("Estrondo", target)
-			local palette: Palette = { main = COLORS.Ouro, accent = COLORS.Rosa }
-			kit.groundWave(target, palette, radius * 2.2, 30)
-			kit.groundWave(target, { main = COLORS.Azul, accent = COLORS.Menta }, radius * 1.4, 0)
-			kit.rings(
-				kit.towards(target + Vector3.new(0, 1, 0), Vector3.yAxis),
-				{ COLORS.Ouro, COLORS.Rosa, COLORS.Azul, COLORS.Menta },
-				4,
-				radius * 2,
-				1.5,
-				0.5
-			)
-			kit.star(target + Vector3.new(0, 3, 0), COLORS.Ouro, 14)
-			kit.streaks(kit.towards(target + Vector3.new(0, 1, 0), Vector3.yAxis), COLORS.Amarelo, 26, 60)
-			flash(target + Vector3.new(0, 4, 0), COLORS.Ouro, 40, 6, 0.8)
-			local burst = kit.attachmentAt(kit.towards(target + Vector3.new(0, 2, 0), Vector3.yAxis), 1.5)
-			sparks(burst, COLORS.Rosa, 1.1, 30):Emit(24)
-			sparks(burst, COLORS.Azul, 1.1, 30):Emit(24)
+			local ground = CFrame.new(target + Vector3.new(0, 0.3, 0))
+			Vfx.shockwave(ground, 2, radius * 2.3, COLORS.Ouro, 0.7)
+			Vfx.shockwave(ground, 1, radius * 1.6, COLORS.Rosa, 0.55, { start = 0.2 })
+			Vfx.shockwave(ground, 1, radius * 1.1, COLORS.Azul, 0.45, { start = 0.35 })
+			-- o sino abre para trás (+Z): olhando para baixo, ele sobe do chão
+			Vfx.boom(CFrame.lookAt(target + Vector3.new(0, 2, 0), target), 7, COLORS.Amarelo, 0.5)
+			Vfx.sphere(target, 2, radius * 1.05, COLORS.Ouro, 0.6, { hold = 0.15 })
+			Vfx.wall(CFrame.new(target), radius * 0.85, 11, COLORS.Amarelo, 0.75, 4)
+			Vfx.spikes(target, 12, radius * 0.72, 5.5, COLORS.Ouro, 1.4)
+			Vfx.crater(target, radius * 0.5, 12, 2.4, 10)
+			Vfx.burst(kit.towards(target, UP), "fumaca", 14, DUST, { scale = 1.4, speed = 1.6, spread = 85 })
+			Vfx.burst(CFrame.new(target + Vector3.new(0, 3, 0)), "impacto", 1, COLORS.Ouro, { scale = 3 })
+			Vfx.burst(kit.towards(target + UP, UP), "faisca", 30, COLORS.Rosa, { scale = 1.2, speed = 1.3 })
+			Vfx.burst(kit.towards(target + UP, UP), "faisca", 30, COLORS.Azul, { scale = 1.2, speed = 1.3 })
+			Vfx.burst(kit.towards(target + UP, UP), "risco", 24, COLORS.Amarelo, { spread = 80, speed = 1.4 })
+			Vfx.flash(target + Vector3.new(0, 4, 0), COLORS.Ouro, 40, 6, 0.8)
 			stunCheck(target, radius, 0.25)
-			local camera = workspace.CurrentCamera
-			if camera and (camera.CFrame.Position - target).Magnitude < 60 then
+			if feels(payload.caster, target, 70) then
+				Vfx.impactFrame(COLORS.Ouro)
+				Vfx.shake(2.4, 0.5)
 				kit.fovKick()
 				if payload.caster == localPlayer then
 					kit.screenLines()
@@ -997,22 +855,33 @@ local function onCrimsonRush(payload: Remotes.SkillFxPayload, _lag: number)
 	end
 	AttackSounds.play("Raio", origin)
 	AttackSounds.play("Avanco", origin, 1.15)
-	local low = Vector3.new(0, -0.6, 0)
-	bolt(origin + low, target + low, COLORS.Vermelho, 0.22, 0.9, 0.45)
-	bolt(origin, target, COLORS.Brasa, 0.14, 1.1, 0.4)
-	bolt(origin + Vector3.new(0, 0.6, 0), target + Vector3.new(0, 0.6, 0), WHITE, 0.07, 0.6, 0.3)
+	local direction = if (target - origin).Magnitude > 0.1 then (target - origin).Unit else Vector3.zAxis
+	local low = Vector3.new(0, -0.7, 0)
+	Vfx.lightning(origin + low, target + low, COLORS.Vermelho, 0.7, 0.45)
+	Vfx.lightning(origin, target, COLORS.Brasa, 0.5, 0.4)
+	Vfx.lightning(origin + Vector3.new(0, 0.7, 0), target + Vector3.new(0, 0.7, 0), COLORS.Vermelho, 0.35, 0.3)
+	Vfx.boom(CFrame.lookAt(origin, origin + direction), 3.2, COLORS.Vermelho, 0.35)
+	Vfx.boom(CFrame.lookAt(target, target + direction), 4.2, COLORS.Brasa, 0.4)
 	for _, point in { origin, target } do
-		local attachment = kit.attachmentAt(CFrame.new(point), 1)
-		sparks(attachment, COLORS.Vermelho, 0.7, 18):Emit(14)
+		Vfx.burst(CFrame.new(point), "eletrico", 4, COLORS.Vermelho, { scale = 1.6 })
+		Vfx.burst(CFrame.new(point), "faisca", 12, COLORS.Vermelho, { scale = 0.8 })
 	end
-	flash(origin, COLORS.Vermelho, 14, 3, 0.35)
-	-- rastro vermelho no corpo durante o avanço
+	Vfx.flash(origin, COLORS.Vermelho, 14, 3, 0.35)
+	-- silhuetas vermelhas ao longo do avanço e rastro no corpo
 	local caster = payload.caster
 	local character = caster.Character
 	local root = if character then partOf(character, "HumanoidRootPart") else nil
-	if root then
+	if character and root then
+		local duration = payload.duration or 0.2
+		for k = 0, 2 do
+			task.delay(duration * k / 3, function()
+				if character.Parent then
+					Vfx.afterimage(character, if k % 2 == 0 then COLORS.Vermelho else COLORS.Brasa, 0.35, 0.4)
+				end
+			end)
+		end
 		local trail = addTrail(root, 1.6, ColorSequence.new(COLORS.Vermelho, COLORS.Brasa), 0.3, 1)
-		task.delay((payload.duration or 0.2) + 0.15, function()
+		task.delay(duration + 0.15, function()
 			dropTrail(trail, 0.4)
 		end)
 	end
@@ -1020,42 +889,84 @@ end
 
 -- ===== Mago =====
 
+-- Orbe arcano (técnica da bola de fogo): miolo branco, casca de energia girando, espiral de vento atrás, brilho,
+-- faíscas e rastro; no fim, estrela de impacto, esfera que estoura e anel.
 local function onOrb(payload: Remotes.SkillFxPayload, lag: number)
 	local origin, target = payload.origin, payload.target
 	if not origin or not target then
 		return
 	end
 	local final = payload.index == 3
-	local size = if final then 1.7 else 1.05
+	local radius = if final then 1.3 else 0.85
 	local colors = if final then { COLORS.Rosa, COLORS.Mana } else { COLORS.Mana, COLORS.Ciano }
 	AttackSounds.play("Orbe", origin, if final then 0.85 else rng:NextNumber(0.98, 1.1))
-	local orb = piece(Vector3.one * size, CFrame.new(origin), colors[1], 0.15, 5, Enum.PartType.Ball)
-	local core = piece(Vector3.one * size * 0.55, CFrame.new(origin), WHITE, 0, 5, Enum.PartType.Ball)
-	addTrail(orb, size * 0.4, ColorSequence.new(colors[1], colors[2]), 0.22)
-	local glitter = sparks(orb, colors[2], 0.35, 2)
-	glitter.Rate = 30
+	local core = Vfx.mesh("Esfera", 5, "")
+	local shell = Vfx.mesh("Esfera", 5)
+	local body = carrier(5)
+	local glow = Vfx.emitter(body, "brilho", colors[1], { scale = radius * 0.9 })
+	glow.LockedToPart = true
+	glow.Lifetime = NumberRange.new(0.1)
+	glow.Rate = 40
+	glow.Enabled = true
+	local glitter = Vfx.emitter(body, "faisca", colors[2], { scale = 0.45, speed = 0.12, life = 1.2 })
+	glitter.Rate = 40
 	glitter.Enabled = true
+	local trail = addTrail(body, radius * 0.8, ColorSequence.new(colors[1], colors[2]), 0.25, 1)
+	trail.FaceCamera = true
 	local light = Instance.new("PointLight")
 	light.Color = colors[1]
-	light.Range = 8
-	light.Brightness = 2
-	light.Parent = orb
-	fly(origin, target, payload.value or 110, lag, function(position: Vector3)
-		orb.CFrame = CFrame.new(position)
-		core.CFrame = CFrame.new(position)
-	end, function(position: Vector3, direction: Vector3)
-		orb:Destroy()
-		core:Destroy()
-		AttackSounds.play("OrbeAcerta", position, rng:NextNumber(0.95, 1.1))
-		kit.star(position, colors[2], if final then 5 else 3)
-		kit.rings(kit.towards(position, -direction), colors, if final then 3 else 2, if final then 7 else 4, 6, 0.25)
+	light.Range = 10
+	light.Brightness = 2.5
+	light.Parent = body
+	local position, direction = origin, (target - origin).Unit
+	local alive = true
+	Vfx.spiral(function(): CFrame?
+		if not alive then
+			return nil
+		end
+		return CFrame.lookAt(position, position - direction)
+	end, radius * 1.5, if final then 4.5 else 3, colors[2], 5, 16)
+	local spin = 0
+	fly(origin, target, payload.value or 110, lag, function(p: Vector3, d: Vector3)
+		position, direction = p, d
+		spin += 0.25
+		local frame = CFrame.new(p) * CFrame.Angles(spin, spin * 0.7, 0)
+		if core then
+			Vfx.place(core, frame, Vector3.one * radius * 0.55)
+			Vfx.paint(core, WHITE:Lerp(colors[1], 0.15), 0)
+		end
+		if shell then
+			Vfx.place(shell, frame, Vector3.one * radius)
+			Vfx.paint(shell, colors[1], 0.1)
+		end
+		body.CFrame = CFrame.new(p)
+	end, function(p: Vector3, d: Vector3)
+		alive = false
+		if core then
+			core.part:Destroy()
+		end
+		if shell then
+			shell.part:Destroy()
+		end
+		glow.Enabled = false
+		glitter.Enabled = false
+		light:Destroy()
+		dropTrail(trail, 0.3)
+		AttackSounds.play("OrbeAcerta", p, rng:NextNumber(0.95, 1.1))
+		Vfx.burst(CFrame.new(p), "impacto", 1, colors[2], { scale = if final then 1.3 else 0.75 })
+		Vfx.sphere(p, radius, if final then 5.5 else 3.4, colors[1], 0.34)
+		Vfx.shockwave(kit.towards(p, -d), 0.5, if final then 6 else 4, colors[2], 0.32)
+		Vfx.burst(kit.towards(p, -d), "faisca", if final then 16 else 8, colors[2], { scale = 0.7, spread = 70 })
 		if final then
-			kit.rings(kit.towards(position, Vector3.yAxis), colors, 2, 9, 2, 0.35)
-			flash(position, colors[1], 14, 3, 0.3)
+			Vfx.shockwave(kit.towards(p, UP), 0.5, 6, colors[1], 0.4, { start = 0.2 })
+			Vfx.burst(kit.towards(p, -d), "risco", 10, colors[1], { spread = 60 })
+			Vfx.flash(p, colors[1], 14, 3, 0.3)
 		end
 	end)
 end
 
+-- Feixe de Mana (técnica do raio-laser): miolo branco e feixe largo que correm, raio que pisca em volta, duas espirais
+-- girando no eixo do feixe, círculos rúnicos nas mãos e no alvo e anéis que nascem nas mãos.
 local function onManaBeam(payload: Remotes.SkillFxPayload, lag: number)
 	local origin, target = payload.origin, payload.target
 	if not origin or not target then
@@ -1063,93 +974,106 @@ local function onManaBeam(payload: Remotes.SkillFxPayload, lag: number)
 	end
 	local duration = math.max((payload.duration or 1.5) - lag, 0.2)
 	local life = duration + 0.25
-	local direction = (target - origin).Unit
+	local length = (target - origin).Magnitude
+	local direction = if length > 0.1 then (target - origin).Unit else Vector3.zAxis
+	local axis = CFrame.lookAt(origin, origin + direction)
 	AttackSounds.play("Feixe", origin)
-	local a0 = kit.attachmentAt(CFrame.new(origin), life)
-	local a1 = kit.attachmentAt(CFrame.new(target), life)
-	local function beam(width: number, color: ColorSequence, transparency: number): Beam
-		local b = Instance.new("Beam")
-		b.Attachment0 = a0
-		b.Attachment1 = a1
-		b.Width0 = width
-		b.Width1 = width
-		b.Color = color
-		b.Transparency = NumberSequence.new(transparency)
-		b.LightEmission = 1
-		b.LightInfluence = 0
-		b.FaceCamera = true
-		b.Segments = 1
-		b.Parent = a0
-		return b
+	local a0 = kit.attachmentAt(axis, life)
+	local a1 = kit.attachmentAt(CFrame.lookAt(target, target + direction), life)
+	local OUTER, CORE, BOLT = 4.8, 1.8, 4.2
+	local outer = Vfx.beam(a0, a1, Vfx.TEX.Feixe, OUTER, COLORS.Mana, 2.5)
+	local core = Vfx.beam(a0, a1, Vfx.TEX.Feixe, CORE, WHITE:Lerp(COLORS.Ciano, 0.25), 6)
+	local bolt = Vfx.beam(a0, a1, Vfx.TEX.Raio1, BOLT, COLORS.Ciano, 0)
+	bolt.TextureMode = Enum.TextureMode.Stretch
+	bolt.Segments = 12
+	local spiralFrame = function(): CFrame?
+		return axis
 	end
-	local outer = beam(3.4, ColorSequence.new(COLORS.Mana, COLORS.Ciano), 0.45)
-	local core = beam(1.1, ColorSequence.new(WHITE, COLORS.Ciano), 0.05)
-	-- círculo mágico na frente das mãos, de frente para o feixe, e outro menor no fim
-	local front = CFrame.lookAt(origin, origin + direction) * CFrame.Angles(-math.pi / 2, 0, 0)
-	local circle = plate(front, 4.4, 4.4, IMAGES.Runa, COLORS.Mana, 1.8, life)
-	local back = CFrame.lookAt(target, target + direction) * CFrame.Angles(-math.pi / 2, 0, 0)
-	local endCircle = plate(back, 3, 3, IMAGES.Runa, COLORS.Ciano, 1.6, life)
+	Vfx.spiral(spiralFrame, 1.9, length, COLORS.Ciano, life, 13)
+	Vfx.spiral(spiralFrame, 1.4, length, COLORS.Lilas, life, -17)
+	-- círculo mágico de frente para o feixe (a placa deita no plano normal à direção)
+	local facing = CFrame.Angles(-math.pi / 2, 0, 0)
+	Vfx.rune(axis * CFrame.new(0, 0, -0.6) * facing, 2.4, COLORS.Mana, life, 4)
+	Vfx.rune(CFrame.lookAt(target, target + direction) * facing, 1.6, COLORS.Ciano, life, -5)
 	local impact = kit.attachmentAt(kit.towards(target, -direction), life)
-	local spray = sparks(impact, COLORS.Ciano, 0.6, 16)
+	local spray = Vfx.emitter(impact, "faisca", COLORS.Ciano, { scale = 0.7, spread = 70 })
 	spray.Rate = 40
 	spray.Enabled = true
+	local crackle = Vfx.emitter(impact, "eletrico", COLORS.Ciano, { scale = 1.4 })
+	crackle.Rate = 12
+	crackle.Enabled = true
+	local textures = { Vfx.TEX.Raio1, Vfx.TEX.Raio2, Vfx.TEX.Raio3 }
+	local nextSwap = 0
 	local pulses = 0
-	kit.animate(life, function(alpha: number)
-		local t = alpha * life
+	Vfx.run(life, function(t: number)
 		local on = math.clamp(t / 0.08, 0, 1)
 		local off = math.clamp((t - duration) / 0.2, 0, 1)
-		local wave = 1 + 0.18 * math.sin(t * 30)
-		outer.Width0 = 3.4 * on * wave * (1 - off)
-		outer.Width1 = outer.Width0
-		core.Width0 = 1.1 * on * (1 - off)
+		local wave = 1 + 0.15 * math.sin(t * 30)
+		outer.Width0 = OUTER * on * wave * (1 - off)
+		outer.Width1 = outer.Width0 * 0.85
+		core.Width0 = CORE * on * (1 - off)
 		core.Width1 = core.Width0
-		placePlate(circle, front * CFrame.Angles(0, t * 4, 0), 4.4, 4.4)
-		placePlate(endCircle, back * CFrame.Angles(0, -t * 5, 0), 3, 3)
-		fadePlate(circle, off)
-		fadePlate(endCircle, off)
+		bolt.Width0 = BOLT * on * (1 - off)
+		bolt.Width1 = bolt.Width0
+		if t >= nextSwap then
+			nextSwap = t + 0.05
+			bolt.Texture = textures[rng:NextInteger(1, #textures)]
+			bolt.CurveSize0 = rng:NextNumber(-1.2, 1.2)
+			bolt.CurveSize1 = rng:NextNumber(-1.2, 1.2)
+		end
 		if t >= duration then
 			spray.Enabled = false
+			crackle.Enabled = false
 		end
-		local due = math.floor(t / 0.25)
+		local due = math.floor(t / 0.2)
 		if due > pulses and t < duration then
 			pulses = due
-			kit.rings(kit.towards(target, -direction), { COLORS.Mana, COLORS.Ciano }, 1, 4.5, 5, 0.22)
-			kit.star(target, COLORS.Ciano, 2.2)
+			local step = math.min(1.5 + (pulses % 3) * 2.5, length)
+			Vfx.shockwave(kit.towards(origin + direction * step, direction), 0.6, 2.8, COLORS.Ciano, 0.28)
+			Vfx.sphere(target, 0.4, 1.8, COLORS.Mana, 0.25)
 		end
 	end)
 end
 
-local function chainLinks(from: Vector3, to: Vector3, life: number, grow: number): { Part }
+-- Correntes de elos (malha) que voam do cajado até o mob, com um brilho por baixo; seguram e se partem.
+local function chainLinks(from: Vector3, to: Vector3, life: number, grow: number)
 	local delta = to - from
 	local length = delta.Magnitude
-	local links: { Part } = {}
 	if length < 0.5 then
-		return links
+		return
 	end
-	local count = math.floor(length / 0.62)
+	local LINK = 1.9 -- escala do elo
+	local step = 0.56 * LINK * 0.8
+	local count = math.floor(length / step)
 	local look = CFrame.lookAt(from, to)
+	local links: { MeshFx } = {}
 	for i = 0, count do
-		local link = piece(
-			Vector3.new(0.18, 0.42, 0.7),
-			look * CFrame.new(0, 0, -i * 0.62) * CFrame.Angles(0, 0, if i % 2 == 0 then 0 else math.pi / 2),
-			if i % 2 == 0 then COLORS.Mana else COLORS.Lilas,
-			1,
-			life
-		)
-		table.insert(links, link)
+		local fx = Vfx.mesh("Elo", life + 0.1, "")
+		if fx then
+			Vfx.place(
+				fx,
+				look * CFrame.new(0, 0, -i * step) * CFrame.Angles(0, 0, if i % 2 == 0 then 0 else math.pi / 2),
+				Vector3.one * LINK
+			)
+			fx.part.Transparency = 1
+			table.insert(links, fx)
+		end
 	end
-	-- os elos aparecem do começo para o fim (a corrente "voa"), seguram e somem
-	kit.animate(life, function(alpha: number)
-		local t = alpha * life
+	local a0 = kit.attachmentAt(look, life)
+	local a1 = kit.attachmentAt(CFrame.lookAt(to, to + delta), life)
+	local glow = Vfx.beam(a0, a1, Vfx.TEX.Feixe, 1.8, COLORS.Lilas, 4)
+	Vfx.run(life, function(t: number)
 		local shown = math.clamp(t / grow, 0, 1) * #links
 		local out = math.clamp((t - (life - 0.25)) / 0.25, 0, 1)
-		for index, link in links do
-			link.Transparency = if index <= shown then 0.1 + 0.9 * out else 1
+		for index, fx in links do
+			local color = if index % 2 == 0 then COLORS.Mana else COLORS.Lilas
+			Vfx.paint(fx, color, if index <= shown then 0.05 + 0.95 * out else 1)
 		end
+		glow.Transparency = NumberSequence.new(0.35 + 0.65 * math.max(1 - math.clamp(t / grow, 0, 1), out))
 	end)
-	return links
 end
 
+-- Algemas: anéis de energia girando no mob e um círculo rúnico embaixo dele.
 local function shackles(model: Model, duration: number)
 	local primary = model.PrimaryPart
 	if not primary then
@@ -1158,39 +1082,29 @@ local function shackles(model: Model, duration: number)
 	local _, size = model:GetBoundingBox()
 	local radius = math.max(size.X, size.Z) * 0.6 + 0.4
 	for index, height in { -0.15, 0.2 } do
-		local ring = Instance.new("Part")
-		ring.Anchored = true
-		ring.CanCollide = false
-		ring.CanQuery = false
-		ring.CanTouch = false
-		ring.Transparency = 1
-		ring.Size = Vector3.new(radius * 2, 0.2, radius * 2)
-		ring.Parent = kit.folder()
-		Debris:AddItem(ring, duration + 0.3)
+		local fx = Vfx.mesh("Onda", duration + 0.2)
+		if not fx then
+			break
+		end
 		local spin = if index == 1 then 3 else -4
-		local offset = CFrame.new(0, size.Y * height, 0)
-		follow(ring, primary, offset, duration)
-		local e = kit.emitter(ring, {
-			texture = kit.images.Anel,
-			orientation = Enum.ParticleOrientation.VelocityPerpendicular,
-			size = NumberSequence.new(radius * 2),
-			transparency = kit.seq({ { 0, 0.15 }, { 1, 0.35 } }),
-			life = NumberRange.new(0.12),
-			speed = NumberRange.new(0.01),
-			color = ColorSequence.new(if index == 1 then COLORS.Mana else COLORS.Ciano),
-			light = 0.8,
-			locked = true,
-		})
-		e.EmissionDirection = Enum.NormalId.Top
-		e.Rate = 12
-		e.Enabled = true
-		e.RotSpeed = NumberRange.new(spin * 40)
-		task.delay(duration, function()
-			e.Enabled = false
+		local color = if index == 1 then COLORS.Mana else COLORS.Ciano
+		Vfx.run(duration, function(t: number, alpha: number)
+			if not primary.Parent then
+				fx.part.Transparency = 1
+				return
+			end
+			local grow = Vfx.outCubic(math.min(t / 0.15, 1))
+			local r = radius * (1.6 - 0.6 * grow)
+			Vfx.place(
+				fx,
+				primary.CFrame * CFrame.new(0, size.Y * height, 0) * CFrame.Angles(0, spin * t, 0),
+				Vector3.new(r, 1, r)
+			)
+			Vfx.paint(fx, color, 0.1 + 0.9 * Vfx.ramp(alpha, 0.85, 1))
 		end)
 	end
 	local floor = primary.Position - Vector3.new(0, size.Y / 2 - 0.1, 0)
-	runeCircle(floor, radius + 1.2, COLORS.Mana, duration, 1.2, 1.4)
+	Vfx.rune(CFrame.new(floor), radius + 1.2, COLORS.Mana, duration, 1.2)
 end
 
 local function onManaChains(payload: Remotes.SkillFxPayload, lag: number)
@@ -1203,6 +1117,7 @@ local function onManaChains(payload: Remotes.SkillFxPayload, lag: number)
 	local from = (if caster then weaponTip(caster, "D", 1.2) else nil) or origin
 	local duration = math.max((payload.duration or 2) - lag, 0.3)
 	local targets: { Model } = payload.targets or {}
+	Vfx.burst(CFrame.new(from), "brilho", 1, COLORS.Lilas, { scale = 0.6 })
 	if #targets == 0 then
 		if target then
 			chainLinks(from, target, 0.55, 0.12)
@@ -1217,7 +1132,8 @@ local function onManaChains(payload: Remotes.SkillFxPayload, lag: number)
 			stunned[model] = math.max(stunned[model] or 0, serverNow() + duration) -- as algemas já mostram o atordoado
 			task.delay(0.12, function()
 				if primary.Parent then
-					kit.star(primary.Position, COLORS.Lilas, 3)
+					Vfx.burst(CFrame.new(primary.Position), "impacto", 1, COLORS.Lilas, { scale = 0.8 })
+					Vfx.burst(CFrame.new(primary.Position), "eletrico", 3, COLORS.Mana, { scale = 1.4 })
 				end
 			end)
 		end
@@ -1233,33 +1149,26 @@ local function onArcaneWard(payload: Remotes.SkillFxPayload, _lag: number)
 		return
 	end
 	local radius = payload.radius or 16
-	local caster = payload.caster.Character
-	local root = if caster then partOf(caster, "HumanoidRootPart") else nil
-	local floor = if caster and root then kit.floorBelow(caster, root) else origin - Vector3.new(0, 3, 0)
+	local floor = floorOf(payload.caster.Character, origin)
 	AttackSounds.play("Protecao", origin)
-	local circle = runeCircle(floor, radius, COLORS.Mana, 1.1, 1, 1.4)
-	kit.animate(0.35, function(alpha: number)
-		local size = radius * 2 * (0.15 + 0.85 * alpha)
-		placePlate(circle, groundCFrame(floor + Vector3.new(0, 0.12, 0), alpha), size, size)
-	end)
-	kit.rings(
-		kit.towards(floor + Vector3.new(0, 0.5, 0), Vector3.yAxis),
-		{ COLORS.Mana, COLORS.Ciano },
-		3,
-		radius * 2,
-		1,
-		0.5
-	)
-	flash(origin, COLORS.Ciano, 20, 3, 0.5)
+	Vfx.dome(floor, radius * 0.55, COLORS.Ciano, 0.9)
+	Vfx.rune(CFrame.new(floor + Vector3.new(0, 0.15, 0)), radius, COLORS.Mana, 1.2, 1, 0.3)
+	Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.2, 0)), 1, radius, COLORS.Ciano, 0.55)
+	Vfx.wall(CFrame.new(floor), radius * 0.45, 5, COLORS.Mana, 0.7)
+	Vfx.burst(kit.towards(floor, UP), "faisca", 20, COLORS.Ciano, { spread = 35 })
+	Vfx.flash(origin, COLORS.Ciano, 20, 3, 0.5)
 	local targets: { Model } = payload.targets or {}
 	for _, model in targets do
 		local primary = model.PrimaryPart
 		if primary then
-			kit.rings(kit.towards(primary.Position, Vector3.yAxis), { COLORS.Ciano, COLORS.Mana }, 2, 7, 1, 0.4)
+			Vfx.shockwave(kit.towards(primary.Position, UP), 1, 4, COLORS.Ciano, 0.4)
+			Vfx.burst(kit.towards(primary.Position, UP), "faisca", 8, COLORS.Mana, { scale = 0.6, spread = 40 })
 		end
 	end
 end
 
+-- Explosão Etérea: dois círculos que giram ao contrário, vórtice puxando para dentro e coluna fina enquanto carrega;
+-- depois esfera, domo, pilar de luz, três ondas, cratera, fumaça e "impact frame".
 local function onEtherealBlast(payload: Remotes.SkillFxPayload, lag: number)
 	local target = payload.target
 	if not target then
@@ -1267,19 +1176,22 @@ local function onEtherealBlast(payload: Remotes.SkillFxPayload, lag: number)
 	end
 	local delay = math.max((payload.value or 1) - lag, 0.15)
 	local radius = payload.radius or 15
-	runeCircle(target, radius, COLORS.Mana, delay + 0.4, 0.9, 1.8)
-	runeCircle(target, radius * 0.55, COLORS.Ciano, delay + 0.4, -1.6, 1.8)
+	Vfx.rune(CFrame.new(target + Vector3.new(0, 0.15, 0)), radius, COLORS.Mana, delay + 0.4, 0.9)
+	Vfx.rune(CFrame.new(target + Vector3.new(0, 0.2, 0)), radius * 0.55, COLORS.Ciano, delay + 0.4, -1.6)
+	Vfx.tornado(CFrame.new(target), radius * 0.45, 14, COLORS.Lilas, delay + 0.15, { spin = 7, rise = 0.3 })
+	Vfx.pillar(target, 0.7, 50, COLORS.Mana, delay)
 	-- brilhos subindo da área enquanto ela carrega
 	local area = kit.shapePart(
 		CFrame.new(target + Vector3.new(0, 0.3, 0)),
 		Vector3.new(radius * 1.6, 0.3, radius * 1.6),
 		delay + 1
 	)
-	local motes = sparks(area, COLORS.Lilas, 0.6, 6)
+	local motes = Vfx.emitter(area, "faisca", COLORS.Lilas, { scale = 0.6, speed = 0.2 })
 	motes.Shape = Enum.ParticleEmitterShape.Cylinder
 	motes.EmissionDirection = Enum.NormalId.Top
 	motes.SpreadAngle = Vector2.new(10, 10)
 	motes.Acceleration = Vector3.new(0, 8, 0)
+	motes.Lifetime = NumberRange.new(0.6, 1)
 	motes.Rate = 40
 	motes.Enabled = true
 	task.delay(delay, function()
@@ -1287,41 +1199,23 @@ local function onEtherealBlast(payload: Remotes.SkillFxPayload, lag: number)
 		AttackSounds.play("EtereoImpacto", target)
 		AttackSounds.play("Estrondo", target)
 		local center = target + Vector3.new(0, 1, 0)
-		-- esfera de energia que cresce até a área e some
-		local sphere =
-			piece(Vector3.one, CFrame.new(center), COLORS.Mana, 0.2, 1.2, Enum.PartType.Ball, Enum.Material.ForceField)
-		local glow = piece(Vector3.one, CFrame.new(center), WHITE, 0, 1.2, Enum.PartType.Ball)
-		local pillar = piece(
-			Vector3.new(40, 6, 6),
-			CFrame.new(target + Vector3.new(0, 20, 0)) * CFrame.Angles(0, 0, math.pi / 2),
-			COLORS.Ciano,
-			0.2,
-			1.2,
-			Enum.PartType.Cylinder
-		)
-		kit.animate(0.9, function(alpha: number)
-			local grow = 1 - (1 - math.min(alpha / 0.45, 1)) ^ 3
-			sphere.Size = Vector3.one * (radius * 2 * grow + 1)
-			sphere.Transparency = 0.2 + 0.8 * alpha
-			glow.Size = Vector3.one * (radius * 0.9 * grow + 1)
-			glow.Transparency = math.min(alpha * 1.6, 1)
-			pillar.Size = Vector3.new(40, 6 * (1 - alpha) + 0.5, 6 * (1 - alpha) + 0.5)
-			pillar.Transparency = 0.2 + 0.8 * alpha
-		end)
-		kit.rings(
-			kit.towards(center, Vector3.yAxis),
-			{ COLORS.Mana, COLORS.Ciano, COLORS.Rosa },
-			4,
-			radius * 2.2,
-			1.2,
-			0.55
-		)
-		kit.groundWave(target, { main = COLORS.Mana, accent = COLORS.Ciano }, radius * 2.2, 24)
-		kit.star(center + Vector3.new(0, 2, 0), COLORS.Ciano, 12)
-		kit.streaks(kit.towards(center, Vector3.yAxis), COLORS.Lilas, 24, 70)
-		flash(center, COLORS.Mana, 40, 6, 0.8)
-		local camera = workspace.CurrentCamera
-		if camera and (camera.CFrame.Position - target).Magnitude < 60 then
+		Vfx.sphere(center, 1, radius * 1.05, COLORS.Mana, 0.8, { hold = 0.2 })
+		Vfx.sphere(center, 0.5, radius * 0.5, WHITE:Lerp(COLORS.Ciano, 0.3), 0.45, { texture = "", start = 0.15 })
+		Vfx.dome(target, radius * 1.1, COLORS.Ciano, 0.8)
+		Vfx.pillar(target, radius * 0.3, 60, COLORS.Ciano, 0.8)
+		local ground = CFrame.new(target + Vector3.new(0, 0.3, 0))
+		Vfx.shockwave(ground, 2, radius * 2.2, COLORS.Mana, 0.7)
+		Vfx.shockwave(ground, 1, radius * 1.5, COLORS.Ciano, 0.55, { start = 0.2 })
+		Vfx.shockwave(ground, 1, radius * 1.05, COLORS.Rosa, 0.45, { start = 0.35 })
+		Vfx.crater(target, radius * 0.45, 10, 2, 8)
+		Vfx.burst(CFrame.new(center + Vector3.new(0, 2, 0)), "impacto", 1, COLORS.Ciano, { scale = 3 })
+		Vfx.burst(kit.towards(center, UP), "faisca", 40, COLORS.Lilas, { scale = 1.2, speed = 1.4 })
+		Vfx.burst(kit.towards(center, UP), "risco", 24, COLORS.Ciano, { spread = 85, speed = 1.4 })
+		Vfx.burst(kit.towards(target, UP), "fumaca", 10, COLORS.Lilas:Lerp(DUST, 0.5), { scale = 1.3, spread = 85 })
+		Vfx.flash(center, COLORS.Mana, 40, 6, 0.8)
+		if feels(payload.caster, target, 70) then
+			Vfx.impactFrame(COLORS.Mana)
+			Vfx.shake(2.2, 0.45)
 			kit.fovKick()
 			if payload.caster == localPlayer then
 				kit.screenLines()
@@ -1337,36 +1231,30 @@ local function onMageMarker(character: Model, name: string, value: string)
 	end
 	if name == "Disparo" then
 		if value == "etereo" then
-			local beam = piece(
-				Vector3.new(60, 0.8, 0.8),
-				CFrame.new(tip + Vector3.new(0, 30, 0)) * CFrame.Angles(0, 0, math.pi / 2),
-				COLORS.Mana,
-				0.15,
-				0.6,
-				Enum.PartType.Cylinder
-			)
-			kit.animate(0.5, function(alpha: number)
-				beam.Transparency = 0.15 + 0.85 * alpha
-			end)
-			kit.star(tip, COLORS.Ciano, 5)
+			Vfx.pillar(tip, 0.4, 60, COLORS.Mana, 0.5)
+			Vfx.burst(CFrame.new(tip), "brilho", 1, COLORS.Ciano, { scale = 1 })
 		else
-			kit.star(tip, if value == "final" then COLORS.Rosa else COLORS.Ciano, if value == "final" then 3 else 1.8)
+			local color = if value == "final" then COLORS.Rosa else COLORS.Ciano
+			Vfx.burst(CFrame.new(tip), "brilho", 1, color, { scale = if value == "final" then 0.7 else 0.45 })
+			Vfx.burst(CFrame.new(tip), "faisca", 5, color, { scale = 0.5, speed = 0.4 })
 		end
 	elseif name == "Carga" then
 		if value == "etereo" then
 			AttackSounds.play("EtereoCarga", tip)
+			Vfx.sphere(tip, 2.6, 0.3, COLORS.Lilas, 0.6, { hold = 0.9, start = 0.3 })
 			local ball = kit.shapePart(CFrame.new(tip), Vector3.one * 5, 1)
-			local gather = sparks(ball, COLORS.Lilas, 0.5, 6)
+			local gather = Vfx.emitter(ball, "faisca", COLORS.Lilas, { scale = 0.5 })
 			gather.Shape = Enum.ParticleEmitterShape.Sphere
 			gather.ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward
 			gather.Speed = NumberRange.new(6, 9)
 			gather.Lifetime = NumberRange.new(0.35, 0.5)
 			gather:Emit(30)
 		elseif value == "puxa" then
-			kit.star(tip, COLORS.Lilas, 2)
+			Vfx.burst(CFrame.new(tip), "brilho", 1, COLORS.Lilas, { scale = 0.6 })
 		end
 	elseif name == "Aura" and value == "protecao" then
-		kit.star(tip, COLORS.Ciano, 3)
+		Vfx.burst(CFrame.new(tip), "brilho", 1, COLORS.Ciano, { scale = 0.8 })
+		Vfx.shockwave(kit.towards(tip, UP), 0.5, 2.5, COLORS.Ciano, 0.3)
 	end
 end
 
@@ -1387,33 +1275,31 @@ local function onArrow(payload: Remotes.SkillFxPayload, lag: number)
 	local head = if swift then COLORS.Verde elseif final then COLORS.Amarelo else COLORS.Menta
 	local glow = if swift then COLORS.Azul else COLORS.Menta
 	AttackSounds.play("Flecha", origin, rng:NextNumber(0.95, 1.1))
-	local model, tip = arrowModel(if final then 1.3 else 1, head, glow, 5)
-	local primary = model.PrimaryPart
-	if primary then
-		addTrail(primary, 0.18, ColorSequence.new(head, glow), 0.18, 0.8)
-	end
-	fly(origin, target, payload.value or 160, lag, function(position: Vector3, direction: Vector3)
-		model:PivotTo(CFrame.lookAt(position, position + direction))
-	end, function(position: Vector3, direction: Vector3)
+	local direction = if (target - origin).Magnitude > 0.1 then (target - origin).Unit else Vector3.zAxis
+	Vfx.boom(CFrame.lookAt(origin, origin + direction), if final then 2.2 else 1.6, glow, 0.28)
+	local arrow = arrowModel(if final then 1.9 else 1.5, head, glow, 5)
+	local trail = addTrail(arrow.body, 0.35, ColorSequence.new(head, glow), 0.22, 1)
+	fly(origin, target, payload.value or 160, lag, function(position: Vector3, d: Vector3)
+		arrow.set(CFrame.lookAt(position, position + d))
+	end, function(position: Vector3, d: Vector3)
 		AttackSounds.play("FlechaAcerta", position, rng:NextNumber(0.95, 1.1))
-		kit.star(position, head, if final then 3.5 else 2)
-		kit.streaks(kit.towards(position, -direction), glow, if final then 8 else 4, 35)
+		Vfx.burst(CFrame.new(position), "impacto", 1, head, { scale = if final then 1.1 else 0.75 })
+		Vfx.burst(kit.towards(position, -d), "faisca", if final then 14 else 8, glow, { scale = 0.75, spread = 60 })
+		Vfx.shockwave(kit.towards(position, -d), 0.4, if final then 3.6 else 2.4, glow, 0.3)
+		dropTrail(trail, 0.25)
 		-- a flecha fica um instante cravada e some
-		model:PivotTo(CFrame.lookAt(position - direction * 0.6, position + direction))
-		kit.animate(0.4, function(alpha: number)
-			for _, item in model:GetDescendants() do
-				if item:IsA("BasePart") and item ~= tip then
-					item.Transparency = math.max(item.Transparency, alpha)
-				end
-			end
-			tip.Transparency = alpha
+		arrow.set(CFrame.lookAt(position - d * 0.6, position + d))
+		Vfx.run(0.4, function(_t: number, alpha: number)
+			arrow.fade(alpha)
 			if alpha >= 1 then
-				model:Destroy()
+				arrow.destroy()
 			end
 		end)
 	end)
 end
 
+-- Flecha Perfurante (técnica da bola de fogo): flecha em chamas com espiral de fogo girando em volta, rastro e luz; no
+-- fim, explosão de fogo com fumaça.
 local function onPiercingArrow(payload: Remotes.SkillFxPayload, lag: number)
 	local origin, target = payload.origin, payload.target
 	if not origin or not target then
@@ -1421,39 +1307,53 @@ local function onPiercingArrow(payload: Remotes.SkillFxPayload, lag: number)
 	end
 	AttackSounds.play("Flecha", origin, 0.9)
 	AttackSounds.play("Fogo", origin)
-	local model, tip = arrowModel(1.5, COLORS.Brasa, COLORS.Amarelo, 5)
-	local primary = model.PrimaryPart
-	if primary then
-		addTrail(primary, 0.5, ColorSequence.new(COLORS.Amarelo, COLORS.Vermelho), 0.35, 1.2)
-		local fire = flameEmitter(primary, COLORS.Brasa, 70, 2.2, 0.2)
-		fire.LockedToPart = false
-		fire.Speed = NumberRange.new(0.5, 2)
-		local embers = sparks(primary, COLORS.Amarelo, 0.4, 4)
-		embers.Rate = 40
-		embers.Enabled = true
-		local light = Instance.new("PointLight")
-		light.Color = COLORS.Brasa
-		light.Range = 14
-		light.Brightness = 3
-		light.Parent = tip
-	end
-	fly(origin, target, payload.value or 150, lag, function(position: Vector3, direction: Vector3)
-		model:PivotTo(CFrame.lookAt(position, position + direction))
-	end, function(position: Vector3, direction: Vector3)
-		model:Destroy()
-		AttackSounds.play("FlechaAcerta", position, 0.85)
-		kit.star(position, COLORS.Brasa, 5)
-		kit.rings(kit.towards(position, -direction), { COLORS.Brasa, COLORS.Amarelo }, 3, 6, 6, 0.3)
-		local burst = kit.attachmentAt(kit.towards(position, -direction), 1.2)
-		local fire = flameEmitter(burst, COLORS.Brasa, 0, 3, 0.15)
-		fire.Speed = NumberRange.new(6, 12)
-		fire.SpreadAngle = Vector2.new(60, 60)
-		fire:Emit(18)
-		flash(position, COLORS.Brasa, 16, 4, 0.4)
+	local direction = if (target - origin).Magnitude > 0.1 then (target - origin).Unit else Vector3.zAxis
+	Vfx.boom(CFrame.lookAt(origin, origin + direction), 2, COLORS.Brasa, 0.3)
+	Vfx.boom(CFrame.lookAt(origin + direction, origin + direction * 2), 2.8, COLORS.Amarelo, 0.35)
+	local arrow = arrowModel(2.2, COLORS.Brasa, COLORS.Amarelo, 5)
+	local trail = addTrail(arrow.body, 0.8, ColorSequence.new(COLORS.Amarelo, COLORS.Vermelho), 0.35, 1.2)
+	local fire = Vfx.emitter(arrow.body, "fogo", COLORS.Brasa, { scale = 1.6, speed = 0.3, color2 = COLORS.Vermelho })
+	fire.Rate = 70
+	fire.Enabled = true
+	local embers = Vfx.emitter(arrow.body, "faisca", COLORS.Amarelo, { scale = 0.4, speed = 0.15 })
+	embers.Rate = 30
+	embers.Enabled = true
+	local light = Instance.new("PointLight")
+	light.Color = COLORS.Brasa
+	light.Range = 14
+	light.Brightness = 3
+	light.Parent = arrow.body
+	local position = origin
+	local alive = true
+	Vfx.spiral(function(): CFrame?
+		if not alive then
+			return nil
+		end
+		return CFrame.lookAt(position, position - direction)
+	end, 1.3, 5, COLORS.Brasa, 5, 18)
+	fly(origin, target, payload.value or 150, lag, function(p: Vector3, d: Vector3)
+		position = p
+		arrow.set(CFrame.lookAt(p, p + d))
+	end, function(p: Vector3, d: Vector3)
+		alive = false
+		fire.Enabled = false
+		embers.Enabled = false
+		light:Destroy()
+		dropTrail(trail, 0.4)
+		arrow.fade(1)
+		task.delay(0.5, arrow.destroy)
+		AttackSounds.play("FlechaAcerta", p, 0.85)
+		Vfx.burst(CFrame.new(p), "impacto", 1, COLORS.Brasa, { scale = 1.4 })
+		Vfx.sphere(p, 0.6, 4, COLORS.Brasa, 0.4, { hold = 0.1 })
+		Vfx.shockwave(kit.towards(p, -d), 0.5, 5, COLORS.Amarelo, 0.35)
+		Vfx.burst(kit.towards(p, -d), "fogo", 18, COLORS.Brasa, { scale = 1.6, speed = 2.2, spread = 70 })
+		Vfx.burst(kit.towards(p, UP), "fumaca", 8, Color3.fromRGB(90, 70, 70), { scale = 1.1, spread = 70 })
+		Vfx.burst(kit.towards(p, -d), "faisca", 14, COLORS.Amarelo, { scale = 0.7, spread = 70 })
+		Vfx.flash(p, COLORS.Brasa, 16, 4, 0.4)
 	end)
 end
 
--- Chuva de Flechas: círculo verde no chão, anéis que puxam para dentro (gravidade) e flechas caindo do céu.
+-- Chuva de Flechas: círculo e borda verdes no chão, anéis que se fecham (gravidade) e flechas caindo do céu.
 local function onArrowRain(payload: Remotes.SkillFxPayload, lag: number)
 	local target = payload.target
 	if not target then
@@ -1463,115 +1363,93 @@ local function onArrowRain(payload: Remotes.SkillFxPayload, lag: number)
 	local duration = payload.duration or 1.5
 	local radius = payload.radius or 9
 	local life = delay + duration + 0.5
-	runeCircle(target, radius, COLORS.Menta, life, 0.7, 1.6)
-	local flat = kit.attachmentAt(kit.towards(target + Vector3.new(0, 0.3, 0), Vector3.yAxis), life)
-	local well = kit.emitter(flat, {
-		texture = kit.images.Anel,
-		orientation = Enum.ParticleOrientation.VelocityPerpendicular,
-		size = kit.seq({ { 0, radius * 2 }, { 1, 0.5 } }),
-		transparency = kit.seq({ { 0, 1 }, { 0.2, 0.35 }, { 1, 0.9 } }),
-		life = NumberRange.new(0.5),
-		speed = NumberRange.new(0.01),
-		color = ColorSequence.new(COLORS.Indigo, COLORS.Menta),
-		light = 0.6,
-	})
-	well.Rate = 4
-	well.Enabled = true
-	task.delay(delay + duration, function()
-		well.Enabled = false
-	end)
+	local ground = CFrame.new(target + Vector3.new(0, 0.2, 0))
+	Vfx.rune(ground, radius, COLORS.Menta, life, 0.7)
+	Vfx.wall(CFrame.new(target), radius, 2.5, COLORS.Menta, life, 0.6)
+	for k = 0, math.floor((delay + duration) / 0.35) do
+		task.delay(k * 0.35, function()
+			Vfx.shockwave(
+				ground,
+				radius,
+				1.5,
+				if k % 2 == 0 then COLORS.Indigo else COLORS.Menta,
+				0.45,
+				{ start = 0.2 }
+			)
+		end)
+	end
 	local count = 22
 	for i = 1, count do
 		local at = delay + (i - 1) / count * duration + rng:NextNumber(-0.05, 0.05)
 		task.delay(math.max(at - 0.22, 0), function()
 			local angle = rng:NextNumber(0, math.pi * 2)
 			local distance = radius * math.sqrt(rng:NextNumber())
-			local ground = target + Vector3.new(math.cos(angle) * distance, 0.2, math.sin(angle) * distance)
-			local from = ground + Vector3.new(rng:NextNumber(-3, 3), 32, rng:NextNumber(-3, 3))
-			local model = arrowModel(1.2, COLORS.Indigo, COLORS.Menta, 2)
-			local primary = model.PrimaryPart
-			if primary then
-				addTrail(primary, 0.2, ColorSequence.new(COLORS.Menta, COLORS.Indigo), 0.15)
-			end
+			local spot = target + Vector3.new(math.cos(angle) * distance, 0.2, math.sin(angle) * distance)
+			local from = spot + Vector3.new(rng:NextNumber(-3, 3), 32, rng:NextNumber(-3, 3))
+			local arrow = arrowModel(1.8, COLORS.Indigo, COLORS.Menta, 2.5)
+			local trail = addTrail(arrow.body, 0.3, ColorSequence.new(COLORS.Menta, COLORS.Indigo), 0.18)
 			if i % 4 == 1 then
 				AttackSounds.play("Flecha", from, rng:NextNumber(1.05, 1.25))
 			end
-			fly(from, ground, 150, 0, function(position: Vector3, direction: Vector3)
-				model:PivotTo(CFrame.lookAt(position, position + direction))
+			fly(from, spot, 150, 0, function(position: Vector3, direction: Vector3)
+				arrow.set(CFrame.lookAt(position, position + direction))
 			end, function(position: Vector3, direction: Vector3)
 				if i % 3 == 0 then
 					AttackSounds.play("FlechaAcerta", position, rng:NextNumber(1, 1.2))
 				end
-				kit.star(position, COLORS.Menta, 1.6)
-				kit.rings(kit.towards(position, Vector3.yAxis), { COLORS.Indigo, COLORS.Menta }, 1, 2.4, 1, 0.2)
-				model:PivotTo(CFrame.lookAt(position - direction * 0.8, position + direction))
+				dropTrail(trail, 0.2)
+				Vfx.burst(kit.towards(position, UP), "faisca", 5, COLORS.Menta, { scale = 0.6, spread = 50 })
+				Vfx.shockwave(kit.towards(position, UP), 0.4, 2.6, COLORS.Menta, 0.3)
+				if i % 2 == 0 then
+					Vfx.burst(kit.towards(position, UP), "fumaca", 2, DUST, { scale = 0.45, spread = 60 })
+				end
+				arrow.set(CFrame.lookAt(position - direction * 0.8, position + direction))
 				task.delay(0.5, function()
-					model:Destroy()
+					Vfx.run(0.25, function(_t: number, alpha: number)
+						arrow.fade(alpha)
+						if alpha >= 1 then
+							arrow.destroy()
+						end
+					end)
 				end)
 			end)
 		end)
 	end
 end
 
--- Ícaro: asas de penas nas costas e um arco espiritual gigante à frente, enquanto ele paira e atira.
-local WING_FEATHERS: { { angle: number, length: number } } = {
-	{ angle = 12, length = 3 },
-	{ angle = 26, length = 3.8 },
-	{ angle = 40, length = 4.4 },
-	{ angle = 54, length = 4.7 },
-	{ angle = 68, length = 4.4 },
-	{ angle = 82, length = 3.7 },
-	{ angle = 96, length = 2.8 },
-}
-
-type Feather = { plate: Plate, side: number, angle: number, length: number }
-
+-- Ícaro: asas de penas (malha) nas costas batendo, arco espiritual dourado à frente com a corda de luz e penas caindo.
 local function icarusWings(character: Model, life: number)
 	local torso = partOf(character, "UpperTorso")
 	if not torso then
 		return
 	end
-	local feathers: { Feather } = {}
-	for _, side in { -1, 1 } do
-		for index, spec in WING_FEATHERS do
-			local color = COLORS.Ouro:Lerp(COLORS.Ciano, (index - 1) / (#WING_FEATHERS - 1))
-			local item = plate(CFrame.new(), spec.length * 0.45, spec.length, IMAGES.Pena, color, 1.8, life + 0.1)
-			table.insert(feathers, { plate = item, side = side, angle = spec.angle, length = spec.length })
+	type Wing = { fx: MeshFx, side: number }
+	local wings: { Wing } = {}
+	for _, side in { 1, -1 } do
+		local fx = Vfx.mesh(if side > 0 then "AsaD" else "AsaE", life + 0.2)
+		if fx then
+			table.insert(wings, { fx = fx, side = side })
 		end
 	end
-	local drift = kit.shapePart(torso.CFrame, Vector3.new(6, 2, 1), life + 1)
+	local drift = kit.shapePart(torso.CFrame, Vector3.new(6, 2, 1), life + 1.5)
 	follow(drift, torso, CFrame.new(0, 1.2, 1.2), life)
-	local falling = kit.emitter(drift, {
-		texture = IMAGES.Pena,
-		size = kit.seq({ { 0, 0.5 }, { 1, 0.35 } }),
-		transparency = kit.seq({ { 0, 0.1 }, { 1, 1 } }),
-		life = NumberRange.new(0.9, 1.4),
-		speed = NumberRange.new(0.5, 1.5),
-		color = ColorSequence.new(COLORS.Amarelo, COLORS.Ciano),
-		spin = NumberRange.new(-90, 90),
-		acceleration = Vector3.new(0, -3, 0),
-		light = 0.8,
-	})
-	falling.Rate = 10
+	local falling = Vfx.emitter(drift, "pena", COLORS.Amarelo, { color2 = COLORS.Ciano })
+	falling.Rate = 12
 	falling.Enabled = true
-	kit.animate(life, function(alpha: number)
+	Vfx.run(life, function(t: number)
 		if not torso.Parent then
 			return
 		end
-		local t = alpha * life
-		local open = 1 - (1 - math.min(t / 0.3, 1)) ^ 3
+		local open = Vfx.outCubic(math.min(t / 0.3, 1))
 		local close = math.clamp((t - (life - 0.3)) / 0.3, 0, 1)
-		local flap = math.sin(t * 7) * 10
-		for _, feather in feathers do
-			local angle = math.rad((feather.angle + flap) * open)
-			local tip = Vector3.new(feather.side * math.cos(angle), math.sin(angle), 0.25).Unit
-			local normal = (Vector3.zAxis - tip * tip:Dot(Vector3.zAxis)).Unit
-			local length = feather.length * (0.3 + 0.7 * open)
-			local base = Vector3.new(feather.side * 0.35, 0.35, 0.55)
-			local center = base + tip * (length / 2 + 0.2)
-			local localFrame = CFrame.fromMatrix(center, -tip, normal, (-tip):Cross(normal))
-			placePlate(feather.plate, torso.CFrame * localFrame, length * 0.45, length)
-			fadePlate(feather.plate, close)
+		local flap = math.sin(t * 7) * math.rad(14)
+		for _, wing in wings do
+			local scale = 0.25 + 0.75 * open * (1 - 0.6 * close)
+			local frame = torso.CFrame
+				* CFrame.new(wing.side * 0.3, 0.35, 0.55)
+				* CFrame.Angles(0, -wing.side * math.rad(18), wing.side * (flap - math.rad(10) * (1 - open)))
+			Vfx.place(wing.fx, frame, Vector3.one * scale)
+			Vfx.paint(wing.fx, COLORS.Ouro:Lerp(COLORS.Amarelo, 0.4), 0.05 + 0.95 * close)
 		end
 		if close > 0 then
 			falling.Enabled = false
@@ -1584,48 +1462,37 @@ local function spiritBow(character: Model, life: number)
 	if not root then
 		return
 	end
-	local height = 10
-	local maxAngle = math.rad(70)
-	local radius = (height / 2) / math.sin(maxAngle)
-	local center = Vector3.new(-0.4, 1.3, -2.4) -- à frente e um pouco à esquerda (mão do arco)
-	local count = 12
-	local pieces: { Part } = {}
-	local function point(theta: number): Vector3
-		return center + Vector3.new(0, radius * math.sin(theta), -radius * (math.cos(theta) - math.cos(maxAngle)))
+	local bow = Vfx.mesh("Arco", life + 0.2, "")
+	local blades = Vfx.mesh("ArcoLaminas", life + 0.2, "")
+	if not bow then
+		return
 	end
-	for i = 0, count - 1 do
-		local a = -maxAngle + (i / count) * 2 * maxAngle
-		local b = -maxAngle + ((i + 1) / count) * 2 * maxAngle
-		local p0, p1 = point(a), point(b)
-		local mid = (p0 + p1) / 2
-		local thickness = 0.5 - 0.25 * math.abs((a + b) / 2) / maxAngle
-		for layer = 1, 2 do
-			local width = if layer == 1 then thickness else thickness * 2.4
-			local part = piece(
-				Vector3.new(width, width, (p1 - p0).Magnitude + 0.1),
-				root.CFrame,
-				if layer == 1 then COLORS.Ouro else COLORS.Ciano,
-				1,
-				life + 0.2
-			)
-			follow(part, root, CFrame.lookAt(mid, p1), life)
-			part:SetAttribute("Base", if layer == 1 then 0.05 else 0.55)
-			table.insert(pieces, part)
+	-- corda de luz entre as pontas (Attachments presos na própria malha do arco: pontas em (0, ±5, 2,2) da origem)
+	local stringAttachments: { Attachment } = {}
+	for _, y in { 5, -5 } do
+		local attachment = Instance.new("Attachment")
+		attachment.Position = FLIP_Y:PointToObjectSpace(Vector3.new(0, y, 2.2) - bow.center)
+		attachment.Parent = bow.part
+		table.insert(stringAttachments, attachment)
+	end
+	local cord = Vfx.beam(stringAttachments[1], stringAttachments[2], Vfx.TEX.Feixe, 0.25, WHITE, 0)
+	cord.Segments = 1
+	local offset = CFrame.new(-0.6, 1.4, -3.4)
+	Vfx.run(life, function(t: number)
+		if not root.Parent then
+			return
 		end
-	end
-	local top, bottom = point(maxAngle), point(-maxAngle)
-	local bowString = piece(Vector3.new(0.08, 0.08, height), root.CFrame, WHITE, 1, life + 0.2)
-	follow(bowString, root, CFrame.lookAt((top + bottom) / 2, top), life)
-	bowString:SetAttribute("Base", 0.1)
-	table.insert(pieces, bowString)
-	kit.animate(life, function(alpha: number)
-		local t = alpha * life
 		local show = math.clamp(t / 0.25, 0, 1)
 		local hide = math.clamp((t - (life - 0.3)) / 0.3, 0, 1)
-		for _, part in pieces do
-			local base = numberAttr(part, "Base")
-			part.Transparency = base + (1 - base) * math.max(1 - show, hide)
+		local fade = math.max(1 - show, hide)
+		local frame = root.CFrame * offset
+		Vfx.place(bow, frame, Vector3.one * (0.7 + 0.3 * show))
+		Vfx.paint(bow, COLORS.Ouro, 0.05 + 0.95 * fade)
+		if blades then
+			Vfx.place(blades, frame, Vector3.one * (0.7 + 0.3 * show))
+			Vfx.paint(blades, COLORS.Ciano, 0.25 + 0.75 * fade)
 		end
+		cord.Transparency = NumberSequence.new(0.1 + 0.9 * fade)
 	end)
 end
 
@@ -1641,16 +1508,12 @@ local function onIcarus(payload: Remotes.SkillFxPayload, lag: number)
 	local root = partOf(character, "HumanoidRootPart")
 	if root then
 		local floor = kit.floorBelow(character, root)
-		kit.rings(
-			kit.towards(floor + Vector3.new(0, 0.4, 0), Vector3.yAxis),
-			{ COLORS.Ouro, COLORS.Ciano },
-			3,
-			14,
-			1,
-			0.5
-		)
-		kit.groundWave(floor, { main = COLORS.Ouro, accent = COLORS.Ciano }, 12, 14)
-		flash(root.Position, COLORS.Ouro, 20, 4, 0.6)
+		Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.3, 0)), 1, 14, COLORS.Ouro, 0.55)
+		Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.35, 0)), 1, 9, COLORS.Ciano, 0.45, { start = 0.25 })
+		Vfx.tornado(CFrame.new(floor), 3.5, 6, COLORS.Ouro, 0.7, { spin = 12, layers = 2 })
+		Vfx.burst(kit.towards(floor, UP), "fumaca", 6, DUST, { spread = 80, scale = 0.7 })
+		Vfx.burst(kit.towards(root.Position, UP), "pena", 18, COLORS.Amarelo, { speed = 4, color2 = COLORS.Ciano })
+		Vfx.flash(root.Position, COLORS.Ouro, 20, 4, 0.6)
 	end
 end
 
@@ -1661,59 +1524,67 @@ local function onIcarusShot(payload: Remotes.SkillFxPayload, lag: number)
 	end
 	AttackSounds.play("IcaroTiro", origin, rng:NextNumber(0.95, 1.05))
 	AttackSounds.play("Flecha", origin, 0.8)
-	local model = arrowModel(3, COLORS.Ciano, COLORS.Ouro, 5)
-	local primary = model.PrimaryPart
-	if primary then
-		addTrail(primary, 1.1, ColorSequence.new(COLORS.Ouro, COLORS.Ciano), 0.4, 1.4)
-	end
-	-- feixe de luz do arco até a flecha (fica para trás e some)
-	local ray = piece(Vector3.new(0.6, 0.6, 1), CFrame.new(origin), COLORS.Ciano, 0.3, 1.5)
-	local rayCore = piece(Vector3.new(0.2, 0.2, 1), CFrame.new(origin), WHITE, 0.1, 1.5)
 	local final = payload.index == 5
-	fly(origin, target, payload.value or 220, lag, function(position: Vector3, direction: Vector3)
-		model:PivotTo(CFrame.lookAt(position, position + direction))
-		local length = (position - origin).Magnitude
-		local look = CFrame.lookAt((origin + position) / 2, position)
-		ray.Size = Vector3.new(0.6, 0.6, math.max(length, 0.1))
-		ray.CFrame = look
-		rayCore.Size = Vector3.new(0.2, 0.2, math.max(length, 0.1))
-		rayCore.CFrame = look
-	end, function(position: Vector3, direction: Vector3)
-		model:Destroy()
-		kit.animate(0.4, function(alpha: number)
-			ray.Transparency = 0.3 + 0.7 * alpha
-			rayCore.Transparency = 0.1 + 0.9 * alpha
+	local direction = if (target - origin).Magnitude > 0.1 then (target - origin).Unit else Vector3.zAxis
+	Vfx.boom(CFrame.lookAt(origin, origin + direction), 3, COLORS.Ouro, 0.35)
+	local arrow = arrowModel(3, COLORS.Ciano, COLORS.Ouro, 5)
+	local trail = addTrail(arrow.body, 1.1, ColorSequence.new(COLORS.Ouro, COLORS.Ciano), 0.4, 1.4)
+	-- feixe de luz do arco até a flecha (fica para trás e some)
+	local from = kit.attachmentAt(CFrame.new(origin), 1.6)
+	local to = Instance.new("Attachment")
+	to.Parent = arrow.body
+	local ray = Vfx.beam(from, to, Vfx.TEX.Feixe, 1.4, COLORS.Ciano, 4)
+	local position = origin
+	local alive = true
+	Vfx.spiral(function(): CFrame?
+		if not alive then
+			return nil
+		end
+		return CFrame.lookAt(position, position - direction)
+	end, 1.6, 8, COLORS.Ouro, 5, 18)
+	fly(origin, target, payload.value or 220, lag, function(p: Vector3, d: Vector3)
+		position = p
+		arrow.set(CFrame.lookAt(p, p + d))
+	end, function(p: Vector3, d: Vector3)
+		alive = false
+		dropTrail(trail, 0.4)
+		arrow.fade(1)
+		to.Parent = kit.folder():FindFirstChild("Ancora") or arrow.body
+		to.WorldPosition = p
+		Debris:AddItem(to, 0.6)
+		task.delay(0.6, arrow.destroy)
+		Vfx.run(0.4, function(_t: number, alpha: number)
+			ray.Transparency = NumberSequence.new(0.2 + 0.8 * alpha)
 		end)
-		AttackSounds.play("IcaroAcerta", position, rng:NextNumber(0.95, 1.05))
-		AttackSounds.play("FlechaAcerta", position, 0.8)
-		local pillar = piece(
-			Vector3.new(28, 3, 3),
-			CFrame.new(position + Vector3.new(0, 14, 0)) * CFrame.Angles(0, 0, math.pi / 2),
-			COLORS.Ciano,
-			0.2,
-			0.8,
-			Enum.PartType.Cylinder
-		)
-		kit.animate(0.6, function(alpha: number)
-			pillar.Transparency = 0.2 + 0.8 * alpha
-			pillar.Size = Vector3.new(28, 3 * (1 - alpha) + 0.3, 3 * (1 - alpha) + 0.3)
-		end)
-		kit.star(position + Vector3.new(0, 1.5, 0), COLORS.Ouro, if final then 9 else 6)
-		kit.rings(
-			kit.towards(position + Vector3.new(0, 0.6, 0), Vector3.yAxis),
-			{ COLORS.Ouro, COLORS.Ciano },
-			3,
-			10,
+		AttackSounds.play("IcaroAcerta", p, rng:NextNumber(0.95, 1.05))
+		AttackSounds.play("FlechaAcerta", p, 0.8)
+		local ground = p - Vector3.new(0, 0.5, 0)
+		Vfx.pillar(ground, 1.8, 40, COLORS.Ciano, 0.7)
+		Vfx.shockwave(CFrame.new(ground + Vector3.new(0, 0.6, 0)), 1, 10, COLORS.Ouro, 0.5)
+		Vfx.shockwave(CFrame.new(ground + Vector3.new(0, 0.7, 0)), 1, 6.5, COLORS.Ciano, 0.4, { start = 0.25 })
+		Vfx.spikes(ground, 8, 3, 3.5, COLORS.Ouro, 0.9)
+		Vfx.crater(ground, 2.4, 8, 1.3, 5)
+		Vfx.burst(
+			CFrame.new(p + Vector3.new(0, 1.5, 0)),
+			"impacto",
 			1,
-			0.4
+			COLORS.Ouro,
+			{ scale = if final then 2.2 else 1.5 }
 		)
-		kit.groundWave(position, { main = COLORS.Ouro, accent = COLORS.Ciano }, 12, 16)
-		kit.streaks(kit.towards(position, -direction), COLORS.Amarelo, 10, 40)
-		flash(position, COLORS.Ciano, 22, 4, 0.5)
-		if payload.caster == localPlayer then
-			kit.fovKick()
+		Vfx.burst(kit.towards(p, UP), "faisca", 18, COLORS.Ouro, { scale = 0.9 })
+		Vfx.burst(kit.towards(p, -d), "risco", 10, COLORS.Amarelo, { spread = 60 })
+		Vfx.burst(kit.towards(p, UP), "fumaca", 8, DUST, { scale = 1.1, spread = 80 })
+		Vfx.flash(p, COLORS.Ciano, 22, 4, 0.5)
+		if feels(payload.caster, p, 50) then
+			Vfx.shake(if final then 1.8 else 1, 0.3)
+			if payload.caster == localPlayer then
+				kit.fovKick()
+			end
 			if final then
-				kit.screenLines()
+				Vfx.impactFrame(COLORS.Ouro)
+				if payload.caster == localPlayer then
+					kit.screenLines()
+				end
 			end
 		end
 	end)
@@ -1724,56 +1595,49 @@ local function onArcherMarker(character: Model, name: string, value: string)
 	if not bow then
 		return
 	end
+	local root = partOf(character, "HumanoidRootPart")
+	local facing = if root then root.CFrame.LookVector else Vector3.zAxis
 	if name == "Solta" then
 		if value == "ceu" then
 			-- flecha brilhando subindo para o céu (a chuva cai depois, pelo SkillFx)
 			AttackSounds.play("Flecha", bow, 1.2)
-			local model = arrowModel(1.3, COLORS.Menta, COLORS.Indigo, 1)
-			local primary = model.PrimaryPart
-			if primary then
-				addTrail(primary, 0.25, ColorSequence.new(COLORS.Menta, COLORS.Indigo), 0.3)
-			end
+			Vfx.boom(CFrame.lookAt(bow, bow + UP), 1.8, COLORS.Menta, 0.3)
+			local arrow = arrowModel(2, COLORS.Menta, COLORS.Indigo, 1.2)
+			addTrail(arrow.body, 0.4, ColorSequence.new(COLORS.Menta, COLORS.Indigo), 0.3)
 			fly(bow, bow + Vector3.new(0, 45, 0), 140, 0, function(position: Vector3, direction: Vector3)
-				model:PivotTo(CFrame.lookAt(position, position + direction))
+				arrow.set(CFrame.lookAt(position, position + direction))
 			end, function()
-				model:Destroy()
+				arrow.destroy()
 			end)
 		elseif value == "fogo" then
-			kit.star(bow, COLORS.Brasa, 3)
+			Vfx.burst(kit.towards(bow, facing), "fogo", 6, COLORS.Brasa, { scale = 1, speed = 1.5, spread = 40 })
 		else
-			kit.star(
-				bow,
-				if value == "final" then COLORS.Amarelo else COLORS.Menta,
-				if value == "icaro" then 4 else 1.4
-			)
+			local color = if value == "final"
+				then COLORS.Amarelo
+				elseif value == "icaro" then COLORS.Ouro
+				else COLORS.Menta
+			Vfx.burst(CFrame.new(bow), "brilho", 1, color, { scale = if value == "icaro" then 0.9 else 0.4 })
+			Vfx.burst(kit.towards(bow, facing), "faisca", 4, color, { scale = 0.5, spread = 40 })
 		end
 	elseif name == "Carga" then
 		if value == "fogo" then
 			AttackSounds.play("Fogo", bow, 1.1)
-			local attachment = kit.attachmentAt(CFrame.new(bow), 1)
-			local fire = flameEmitter(attachment, COLORS.Brasa, 0, 1.6, 0.2)
-			fire:Emit(10)
+			Vfx.burst(kit.towards(bow, UP), "fogo", 10, COLORS.Brasa, { scale = 0.9, spread = 50 })
+			Vfx.burst(CFrame.new(bow), "brilho", 1, COLORS.Brasa, { scale = 0.6 })
 		elseif value == "icaro" then
 			AttackSounds.play("Invoca", bow)
-			kit.star(bow, COLORS.Ouro, 4)
+			Vfx.burst(CFrame.new(bow), "brilho", 1, COLORS.Ouro, { scale = 1 })
+			Vfx.burst(CFrame.new(bow), "faisca", 12, COLORS.Ouro, { scale = 0.7 })
 		end
-	elseif name == "Aura" and value == "veloz" then
-		local root = partOf(character, "HumanoidRootPart")
-		if root then
-			AttackSounds.play("Brilho", root.Position)
-			AttackSounds.play("Fogo", root.Position, 1.3)
-			local floor = kit.floorBelow(character, root)
-			kit.rings(
-				kit.towards(floor + Vector3.new(0, 0.4, 0), Vector3.yAxis),
-				{ COLORS.Verde, COLORS.Azul },
-				3,
-				9,
-				1,
-				0.4
-			)
-			kit.streaks(kit.towards(root.Position, Vector3.yAxis), COLORS.Verde, 16, 50)
-			flash(root.Position, COLORS.Verde, 16, 3, 0.5)
-		end
+	elseif name == "Aura" and value == "veloz" and root then
+		AttackSounds.play("Brilho", root.Position)
+		AttackSounds.play("Fogo", root.Position, 1.3)
+		local floor = kit.floorBelow(character, root)
+		Vfx.tornado(CFrame.new(floor), 3, 7, COLORS.Verde, 0.7, { spin = 14 })
+		Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.3, 0)), 1, 8, COLORS.Verde, 0.45)
+		Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.35, 0)), 1, 5.5, COLORS.Azul, 0.35, { start = 0.25 })
+		Vfx.burst(kit.towards(root.Position, UP), "risco", 16, COLORS.Verde, { spread = 30 })
+		Vfx.flash(root.Position, COLORS.Verde, 16, 3, 0.5)
 	end
 end
 
@@ -1801,6 +1665,19 @@ local function clearAura(player: Player)
 	end
 end
 
+local function auraFlame(root: BasePart, color: Color3, color2: Color3, rate: number, scale: number): ParticleEmitter
+	local e = Vfx.emitter(root, "fogo", color, { scale = scale, speed = 0.5, color2 = color2, spread = 15 })
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Shape = Enum.ParticleEmitterShape.Cylinder
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+	-- translúcida: muitas chamas somadas estouravam em branco (a aura tem de deixar ver o personagem)
+	e.Transparency = kit.seq({ { 0, 1 }, { 0.15, 0.55 }, { 0.75, 0.7 }, { 1, 1 } })
+	e.LightEmission = 0.7
+	e.Rate = rate
+	e.Enabled = true
+	return e
+end
+
 local function refreshAura(player: Player)
 	local kind = player:GetAttribute(Keys.PlayerAttr.Aura)
 	local untilTime = numberAttr(player, Keys.PlayerAttr.AuraUntil)
@@ -1817,11 +1694,11 @@ local function refreshAura(player: Player)
 		if wanted and root and character then
 			local items: { Instance } = {}
 			if wanted == "Bastiao" then
-				table.insert(items, flameEmitter(root, COLORS.Amarelo, 22, 3.4, 0.68))
-				table.insert(items, flameEmitter(root, COLORS.Ouro, 10, 2.4, 0.58))
-				local embers = sparks(root, COLORS.Amarelo, 0.35, 3)
+				table.insert(items, auraFlame(root, COLORS.Amarelo, COLORS.Ouro, 14, 1.15))
+				table.insert(items, auraFlame(root, COLORS.Ouro, COLORS.Brasa, 7, 0.9))
+				local embers = Vfx.emitter(root, "faisca", COLORS.Amarelo, { scale = 0.4, speed = 0.1 })
 				embers.Acceleration = Vector3.new(0, 6, 0)
-				embers.Rate = 8
+				embers.Rate = 10
 				embers.Enabled = true
 				table.insert(items, embers)
 				local light = Instance.new("PointLight")
@@ -1831,12 +1708,19 @@ local function refreshAura(player: Player)
 				light.Parent = root
 				table.insert(items, light)
 			else
-				table.insert(items, flameEmitter(root, COLORS.Verde, 16, 2.8, 0.64))
-				table.insert(items, flameEmitter(root, COLORS.Azul, 14, 2.8, 0.64))
+				table.insert(items, auraFlame(root, COLORS.Verde, COLORS.Menta, 12, 1.05))
+				table.insert(items, auraFlame(root, COLORS.Azul, COLORS.Ciano, 8, 0.9))
+				local wind = Vfx.emitter(root, "risco", COLORS.Verde, { scale = 0.8, speed = 0.3, spread = 15 })
+				wind.EmissionDirection = Enum.NormalId.Top
+				wind.Shape = Enum.ParticleEmitterShape.Cylinder
+				wind.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+				wind.Rate = 10
+				wind.Enabled = true
+				table.insert(items, wind)
 				local torso = partOf(character, "UpperTorso")
 				if torso then
 					local trail = addTrail(torso, 0.9, ColorSequence.new(COLORS.Verde, COLORS.Azul), 0.35, 1)
-					trail.Transparency = kit.seq({ { 0, 0.45 }, { 1, 1 } })
+					trail.Transparency = kit.seq({ { 0, 0.4 }, { 1, 1 } })
 					table.insert(items, trail)
 				end
 				local light = Instance.new("PointLight")
@@ -1860,9 +1744,10 @@ local function refreshAura(player: Player)
 	end
 end
 
-local shields: { [Player]: Part } = {}
+-- Bolha de colmeia (Esfera com a textura VfxHex) que segue o jogador; estilhaça quando o escudo acaba.
+local shields: { [Player]: MeshFx } = {}
 local shieldToken: { [Player]: number } = {}
-local BUBBLE_SIZE = 7
+local BUBBLE_RADIUS = 3.5
 
 local function refreshShield(player: Player)
 	local shield = numberAttr(player, Keys.PlayerAttr.Shield)
@@ -1873,19 +1758,22 @@ local function refreshShield(player: Player)
 	local root = if character then partOf(character, "HumanoidRootPart") else nil
 	local bubble = shields[player]
 	if shield > 0 and remaining > 0 and root then
-		if not bubble or not bubble.Parent then
-			local made =
-				piece(Vector3.one, root.CFrame, COLORS.Ciano, 0.2, 3600, Enum.PartType.Ball, Enum.Material.ForceField)
-			made.Name = "BolhaDeProtecao"
-			follow(made, root, CFrame.new(0, 0.3, 0), 3600)
-			kit.animate(0.2, function(alpha: number)
-				made.Size = Vector3.one * BUBBLE_SIZE * (0.3 + 0.7 * alpha)
-			end)
-			shields[player] = made
-			bubble = made
+		if not bubble or not bubble.part.Parent then
+			local made = Vfx.mesh("Esfera", 3600, Vfx.TEX.Hex)
+			if made then
+				made.part.Name = "BolhaDeProtecao"
+				Vfx.place(made, root.CFrame, Vector3.one * BUBBLE_RADIUS * 0.3)
+				follow(made.part, root, CFrame.new(0, 0.3, 0) * FLIP_Y, 3600)
+				kit.animate(0.2, function(alpha: number)
+					made.part.Size = made.base * BUBBLE_RADIUS * (0.3 + 0.7 * Vfx.outCubic(alpha))
+				end)
+				Vfx.paint(made, COLORS.Ciano, 0.5)
+				shields[player] = made
+				bubble = made
+			end
 		end
 		if bubble then
-			bubble.Transparency = 0.15 + 0.55 * (1 - math.clamp(shield / maxShield, 0, 1))
+			bubble.part.Transparency = 0.5 + 0.35 * (1 - math.clamp(shield / maxShield, 0, 1))
 		end
 		local token = (shieldToken[player] or 0) + 1
 		shieldToken[player] = token
@@ -1897,21 +1785,23 @@ local function refreshShield(player: Player)
 	elseif bubble then
 		shields[player] = nil
 		local broke = shield <= 0 and remaining > 0
-		local position = bubble.Position
+		local position = bubble.part.Position
 		if broke then
 			AttackSounds.play("OrbeAcerta", position, 1.25)
-			kit.star(position, COLORS.Ciano, 4)
-			local attachment = kit.attachmentAt(CFrame.new(position), 1)
-			sparks(attachment, COLORS.Ciano, 0.6, 16):Emit(20)
+			Vfx.burst(CFrame.new(position), "impacto", 1, COLORS.Ciano, { scale = 1.2 })
+			shatter(position, BUBBLE_RADIUS, COLORS.Ciano, 12, 0.6)
+			Vfx.burst(CFrame.new(position), "faisca", 20, COLORS.Ciano, { scale = 0.7 })
 		end
-		local start = bubble.Transparency
+		local start = bubble.part.Transparency
+		local part = bubble.part
+		local base = bubble.base
 		kit.animate(0.25, function(alpha: number)
 			if broke then
-				bubble.Size = Vector3.one * BUBBLE_SIZE * (1 + 0.3 * alpha)
+				part.Size = base * BUBBLE_RADIUS * (1 + 0.3 * alpha)
 			end
-			bubble.Transparency = start + (1 - start) * alpha
+			part.Transparency = start + (1 - start) * alpha
 			if alpha >= 1 then
-				bubble:Destroy()
+				part:Destroy()
 			end
 		end)
 	end
@@ -1960,6 +1850,7 @@ local function onTrackPlayed(character: Model, track: AnimationTrack, isLocal: b
 	end
 	if move == "TempestadeDeLaminas" then
 		tempestStep[character] = 0
+		onTempestStart(character, track)
 	end
 	local root = partOf(character, "HumanoidRootPart")
 	local swing = SWING_SOUNDS[move]
@@ -2045,17 +1936,7 @@ local HANDLERS: { [string]: (payload: Remotes.SkillFxPayload, lag: number) -> ()
 function ClassFxController.init() end
 
 function ClassFxController.start()
-	task.spawn(function()
-		local decals: { Instance } = {}
-		for _, image in IMAGES :: { [string]: string } do
-			local decal = Instance.new("Decal")
-			decal.Texture = image
-			table.insert(decals, decal)
-		end
-		pcall(function()
-			ContentProvider:PreloadAsync(decals)
-		end)
-	end)
+	Vfx.preload()
 	RunService.PreRender:Connect(updateFollowers)
 	Remotes.get("SkillFx").OnClientEvent:Connect(function(payload: Remotes.SkillFxPayload)
 		local handler = HANDLERS[payload.fx]
@@ -2068,7 +1949,7 @@ function ClassFxController.start()
 		clearAura(player)
 		local bubble = shields[player]
 		if bubble then
-			bubble:Destroy()
+			bubble.part:Destroy()
 			shields[player] = nil
 		end
 	end)
