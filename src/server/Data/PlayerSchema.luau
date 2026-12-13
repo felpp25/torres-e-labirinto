@@ -6,7 +6,9 @@
 --   gold           Gold da CONTA, compartilhado por todos os personagens
 --   inventory      itens da CONTA (ex.: poções): { [itemId] = quantidade }
 --   activeSlot     personagem em uso
---   characters     lista de personagens; cada um com classe, nível, XP, atributos, pontos livres e equipamento
+--   characters     lista de personagens (até Balance/Classes.maxCharacters); cada um com classe, nível, XP,
+--                  atributos, pontos livres e equipamento
+--   classChosen    a conta já escolheu a classe do 1º personagem (false = a tela de personagem abre ao entrar)
 --   gear           TODAS as peças de equipamento da conta (baú + equipadas): { id, defId, rarity, enhance, gem? }
 --   nextGearId     próximo id de peça (só cresce; um id nunca é reutilizado)
 --   gems           gemas soltas no baú da conta: { ["Strength:1"] = quantidade } (atributo:nível)
@@ -56,6 +58,8 @@
 --  12  Itens da etapa "lista" das missões (missions[id].tasks). O Caminho de Cristal passou de 14 etapas em ordem para
 --      4, a 3ª uma lista (13/12, decisão do designer). Migração: o que o jogador já fez vira crédito nos itens
 --      (migrateCrystalPath).
+--  13  Tela de personagem (classChosen). Migração: true (quem já jogava continua com o Lutador; a tela da 1ª vez é
+--      só para contas novas).
 --
 -- REGRA: todo campo NOVO salvo (mesmo opcional, ex.: a gema da peça) e todo VALOR novo num campo
 -- que o reconcile valida (ex.: raridade "Epic", classe ou slot novos) aumenta VERSION. O servidor que encontra dados
@@ -107,6 +111,7 @@ export type Profile = {
 	inventory: { [string]: number },
 	activeSlot: number,
 	characters: { Character },
+	classChosen: boolean, -- false = conta nova que ainda não escolheu a classe (a tela da 1ª vez abre)
 	gear: { Types.OwnedGear }, -- lista densa, na ordem em que as peças chegaram
 	nextGearId: number,
 	gems: { [string]: number }, -- PlayerSchema.gemKey(atributo, nível) -> quantidade (só pilhas não vazias)
@@ -143,10 +148,13 @@ export type TakeOutcome = "Taken" | "NotEnough"
 export type SocketOutcome = "Socketed" | "NotFound" | "HasGem" | "NoGem"
 export type ExtractOutcome = "Extracted" | "NotFound" | "Empty" | "NoRemover" | "ChestFull" | "StackFull"
 export type FuseOutcome = "Fused" | "CannotFuse" | "NotEnough" | "ChestFull" | "StackFull"
+-- Personagens (o CharacterService transforma em mensagens).
+export type CreateOutcome = "Created" | "Full" | "UnknownClass"
+export type DeleteOutcome = "Deleted" | "NotFound" | "Active" | "ChestFull"
 
 local PlayerSchema = {}
 
-PlayerSchema.VERSION = 12
+PlayerSchema.VERSION = 13
 
 local WEAPON_SLOT: Types.EquipSlot = "Weapon"
 local MAX_TOWER_ID = 99 -- ids de torre aceitos no save (mesmo os que este servidor ainda não conhece)
@@ -180,6 +188,7 @@ local function baseProfile(): Profile
 		inventory = {},
 		activeSlot = 1,
 		characters = { PlayerSchema.newCharacter(Classes.defaultClassId) },
+		classChosen = false,
 		gear = {},
 		nextGearId = 1,
 		gems = {},
@@ -668,6 +677,109 @@ function PlayerSchema.destroyGear(profile: Profile, id: number): (DestroyOutcome
 	return "Destroyed", piece
 end
 
+-- ===== Personagens (GDD > Tela de personagem; puras: o CharacterService confere lobby, pedido e mensagens) =====
+
+-- O personagem ainda está como nasceu: nível 1 sem XP, sem pontos e só com a arma inicial Comum +0 sem gema. Só um
+-- personagem assim pode trocar de classe na escolha da 1ª vez (nada se perde).
+function PlayerSchema.isPristine(profile: Profile, index: number): boolean
+	local character = profile.characters[index]
+	if character == nil or character.level ~= 1 or character.xp ~= 0 or character.unspentPoints ~= 0 then
+		return false
+	end
+	for _, name in Formulas.attributeNames() do
+		if character.attributes[name] ~= 0 then
+			return false
+		end
+	end
+	for _, slot: Types.EquipSlot in Gear.slots do
+		local id = character.equipped[slot]
+		if id ~= nil then
+			local piece = PlayerSchema.findGear(profile, id)
+			if
+				slot ~= WEAPON_SLOT
+				or piece == nil
+				or piece.defId ~= Gear.startingWeapon[character.classId]
+				or piece.rarity ~= "Common"
+				or piece.enhance ~= 0
+				or piece.gem ~= nil
+			then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- Cria um personagem numa vaga livre, com a arma inicial da classe equipada (não ocupa espaço do baú). Devolve a vaga.
+function PlayerSchema.createCharacter(profile: Profile, classId: string): (CreateOutcome, number?)
+	if Classes.byId[classId] == nil then
+		return "UnknownClass", nil
+	end
+	if #profile.characters >= Classes.maxCharacters then
+		return "Full", nil
+	end
+	local character = PlayerSchema.newCharacter(classId)
+	table.insert(profile.characters, character)
+	PlayerSchema.grantStartingGear(profile, character)
+	return "Created", #profile.characters
+end
+
+-- Escolha da 1ª vez: troca a classe de um personagem que ainda está como nasceu (isPristine). A arma inicial dele sai
+-- da conta (ninguém chegou a usá-la) e entra a da classe nova. Devolve se trocou.
+function PlayerSchema.replaceStarter(profile: Profile, index: number, classId: string): boolean
+	if Classes.byId[classId] == nil or not PlayerSchema.isPristine(profile, index) then
+		return false
+	end
+	local old = profile.characters[index]
+	local weaponId = old.equipped[WEAPON_SLOT]
+	local character = PlayerSchema.newCharacter(classId)
+	profile.characters[index] = character
+	if weaponId ~= nil then
+		local gearIndex = indexOfGear(profile, weaponId)
+		if gearIndex ~= nil then
+			table.remove(profile.gear, gearIndex)
+		end
+	end
+	PlayerSchema.grantStartingGear(profile, character)
+	return true
+end
+
+-- Espaços do baú que o personagem `index` liberaria se fosse apagado (peças equipadas dele que estão no catálogo).
+function PlayerSchema.equippedCount(profile: Profile, index: number): number
+	local character = profile.characters[index]
+	local count = 0
+	if character then
+		for _, slot: Types.EquipSlot in Gear.slots do
+			local id = character.equipped[slot]
+			local piece = if id ~= nil then PlayerSchema.findGear(profile, id) else nil
+			if piece and Gear.byId[piece.defId] ~= nil then
+				count += 1
+			end
+		end
+	end
+	return count
+end
+
+-- Apaga o personagem da vaga `index` (não o ativo). As peças que ele usava voltam ao baú: só apaga se couberem
+-- (o segundo valor é quantos espaços faltam). O ativo continua o mesmo personagem (a vaga dele pode mudar de número).
+function PlayerSchema.deleteCharacter(profile: Profile, index: number): (DeleteOutcome, number)
+	if profile.characters[index] == nil then
+		return "NotFound", 0
+	end
+	if index == profile.activeSlot then
+		return "Active", 0
+	end
+	local missing = PlayerSchema.chestCount(profile) + PlayerSchema.equippedCount(profile, index) - Gear.chestCapacity
+	if missing > 0 then
+		return "ChestFull", missing
+	end
+	table.remove(profile.characters, index)
+	if index < profile.activeSlot then
+		profile.activeSlot -= 1
+	end
+	return "Deleted", 0
+end
+
 function PlayerSchema.newProfile(): Profile
 	local profile = baseProfile()
 	for _, character in profile.characters do
@@ -1022,6 +1134,9 @@ function PlayerSchema.reconcile(raw: unknown): Profile
 			end
 		end
 	end
+
+	-- Escolha da classe (v13+). Quem já jogava antes da tela de personagem continua com o personagem que tinha.
+	profile.classChosen = if typeof(data.classChosen) == "boolean" then data.classChosen else version < 13
 
 	local session = data.session
 	if typeof(session) == "table" then

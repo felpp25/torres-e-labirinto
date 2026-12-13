@@ -134,6 +134,7 @@ local function replicate(player: Player, data: PlayerData)
 	end
 	player:SetAttribute(Keys.PlayerAttr.WeaponPower, bonus.power)
 	player:SetAttribute(Keys.PlayerAttr.Resonance, bonus.resonance)
+	player:SetAttribute(Keys.PlayerAttr.ClassId, data.classId)
 end
 
 function ProgressionService.getClass(player: Player): Types.ClassDef
@@ -175,6 +176,30 @@ function ProgressionService.getLoadedProfile(player: Player): (PlayerSchema.Prof
 		return nil, nil
 	end
 	return profiles[player], playerData[player]
+end
+
+-- Troca o personagem ativo pelo da vaga `slot` (CharacterService: já conferiu o pedido e que o jogador está no
+-- lobby). Recalcula o equipamento e replica; o corpo novo (vida, velocidade, arma) vem quando ele renasce.
+function ProgressionService.activateSlot(player: Player, slot: number): boolean
+	local profile = if loaded[player] then profiles[player] else nil
+	local data = if profile then profile.characters[slot] else nil
+	if not profile or not data then
+		return false
+	end
+	profile.activeSlot = slot
+	playerData[player] = data
+	gearBonus[player] = nil
+	replicate(player, data)
+	return true
+end
+
+-- O personagem ativo foi trocado POR DENTRO do perfil (a escolha da 1ª vez troca a classe do personagem inicial; apagar
+-- outro muda o número da vaga): relê o ativo e replica.
+function ProgressionService.reloadActive(player: Player)
+	local profile = if loaded[player] then profiles[player] else nil
+	if profile then
+		ProgressionService.activateSlot(player, profile.activeSlot)
+	end
 end
 
 -- Chamado quando o perfil do jogador termina de carregar (ex.: GearService publica o equipamento).

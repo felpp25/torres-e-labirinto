@@ -26,7 +26,7 @@ local GearSnapshot = require(Shared:WaitForChild("GearSnapshot"))
 local Gear = require(Balance:WaitForChild("Gear"))
 local Combat = require(Balance:WaitForChild("Combat"))
 local Abilities = require(Balance:WaitForChild("Abilities"))
-local Classes = require(Balance:WaitForChild("Classes"))
+local ClassState = require(script.Parent.Parent:WaitForChild("ClassState"))
 local Run = require(Balance:WaitForChild("Run"))
 local Towers = require(Balance:WaitForChild("Towers"))
 local Caverns = require(Balance:WaitForChild("Caverns"))
@@ -168,7 +168,7 @@ local function buildActions(root: Frame)
 		back.ZIndex = 0
 	end
 	dodgeIcon = UiKit.slot(root, ActionBar.iconSize, ActionBar.position(1), "Esquiva", "Q")
-	local classDef = Classes.byId[Classes.defaultClassId]
+	local classDef = ClassState.current()
 	for index, abilityId in classDef.abilities do
 		local def = Abilities[abilityId]
 		local slot = Hotkeys.abilities[index]
@@ -365,7 +365,7 @@ local function update()
 		updateCooldown(icon, readyAt, ability.cooldown, affordable)
 	end
 	-- Ultimate: a cortina escura cobre a parte da barra que falta encher; cheia, o ícone fica dourado.
-	local ultimate = Abilities[Classes.byId[Classes.defaultClassId].ultimate]
+	local ultimate = Abilities[ClassState.current().ultimate]
 	if ultimateIcon and ultimate then
 		local charge = numberAttr(Keys.PlayerAttr.UltimateCharge)
 		local ready = charge >= ultimate.cost
@@ -771,7 +771,7 @@ local function giveTouchViews()
 	if dodgeIcon then
 		TouchControls.setView("Dodge", dodgeIcon)
 	end
-	for index, abilityId in Classes.byId[Classes.defaultClassId].abilities do
+	for index, abilityId in ClassState.current().abilities do
 		local icon = abilityIcons[abilityId]
 		if icon then
 			TouchControls.setView(`Ability{index}`, icon)

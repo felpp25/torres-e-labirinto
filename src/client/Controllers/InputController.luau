@@ -21,7 +21,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Keys = require(Shared:WaitForChild("Keys"))
 local Motion = require(Shared:WaitForChild("Motion"))
 local Combat = require(Balance:WaitForChild("Combat"))
-local Classes = require(Balance:WaitForChild("Classes"))
+local ClassState = require(script.Parent.Parent:WaitForChild("ClassState"))
 local Abilities = require(Balance:WaitForChild("Abilities"))
 
 local Hotkeys = require(script.Parent.Parent:WaitForChild("Hotkeys"))
@@ -90,7 +90,7 @@ local function onAttack(_: string, state: Enum.UserInputState, _: InputObject): 
 		return Enum.ContextActionResult.Sink
 	end
 
-	local combo = Classes.byId[Classes.defaultClassId].combo
+	local combo = ClassState.current().combo
 	comboIndex = if t > comboExpiresAt then 1 else comboIndex % #combo + 1
 	local hit = combo[comboIndex]
 	nextAttackAt = t + hit.recovery
@@ -205,7 +205,7 @@ function InputController.start()
 		ContextActionService:BindAction(abilityId, handler, false, slot.key, slot.pad)
 		TouchControls.setHandler(spotName, handler)
 	end
-	local classDef = Classes.byId[Classes.defaultClassId]
+	local classDef = ClassState.current()
 	for index, abilityId in classDef.abilities do
 		local slot = Hotkeys.abilities[index]
 		if slot then

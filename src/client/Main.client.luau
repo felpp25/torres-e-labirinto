@@ -30,6 +30,7 @@ local CONTROLLERS: { [string]: Controller } = {
 	PotionController = require(Controllers:WaitForChild("PotionController")),
 	DialogueController = require(Controllers:WaitForChild("DialogueController")),
 	MissionController = require(Controllers:WaitForChild("MissionController")),
+	CharacterSelectController = require(Controllers:WaitForChild("CharacterSelectController")),
 	LightingController = require(Controllers:WaitForChild("LightingController")),
 	BossVisualController = require(Controllers:WaitForChild("BossVisualController")),
 	TowerCameraController = require(Controllers:WaitForChild("TowerCameraController")),
@@ -56,6 +57,7 @@ local CONTROLLER_ORDER: { string } = {
 	"PotionController",
 	"DialogueController",
 	"MissionController",
+	"CharacterSelectController", -- tela de personagem (1ª vez e menu Personagens)
 	"CombatFeedbackController",
 	"AttackAnimationController",
 	"AttackFxController",

@@ -54,6 +54,15 @@ local function spawnPlayer(player: Player, at: CFrame?)
 	end
 end
 
+-- Troca de personagem no lobby (CharacterService): corpo novo no mesmo lugar (vivo) ou no spawn (morto). Espera o
+-- corpo novo nascer.
+function LifeService.respawnInPlace(player: Player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local at = if LifeService.isAlive(player) and root and root:IsA("BasePart") then root.CFrame else nil
+	spawnPlayer(player, at)
+end
+
 function LifeService.setSpawnProvider(provider: (Player) -> CFrame?)
 	spawnProvider = provider
 end

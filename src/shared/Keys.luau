@@ -50,6 +50,11 @@ Keys.PlayerAttr = table.freeze({
 	Gold = "Gold",
 	UnspentPoints = "UnspentPoints", -- pontos de atributo ganhos e ainda não distribuídos
 	SaveStatus = "SaveStatus", -- "ok" = progresso sendo salvo; "offline" = jogando sem salvar (falha no DataStore)
+	-- Tela de personagem (server/Services/CharacterService)
+	ClassId = "ClassId", -- classe do personagem ativo (Balance/Classes)
+	Roster = "Roster", -- JSON com os personagens da conta (Shared/RosterSnapshot)
+	ActiveSlot = "ActiveSlot", -- vaga do personagem ativo (1 = a primeira)
+	ChooseClass = "ChooseClass", -- true = conta nova que ainda não escolheu a classe (a tela da 1ª vez abre)
 })
 
 -- Attributes do Player com o estado da RUN dele (várias runs por servidor: cada participante recebe o estado da

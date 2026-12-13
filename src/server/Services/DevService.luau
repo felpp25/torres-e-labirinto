@@ -47,6 +47,8 @@
 --   contador?) (0 apaga o progresso; acima do total = concluída; na lista, os itens sem conversa começam abertos),
 --   "MissionTask"(player, "CrystalPath", "Mobs", contador?) (um item da lista atual; sem contador = volta a pedir a
 --   conversa; com a lista cheia, a etapa conclui) e "Story"(player) (JSON: capítulos e missões).
+--   Personagens: "ResetClassChoice"(player) (a tela da 1ª vez abre de novo, sem salvar) e "Roster"(player) (JSON:
+--   personagens da conta, vaga ativa e se a classe já foi escolhida). Criar, trocar e apagar vão pela tela real.
 --   Forja: "Enhance"(player, id, forçar?) (uma tentativa REAL, cobra Gold; forçar = true/false fixa o sorteio;
 --   ignora a distância e o anti-spam), "SetEnhance"(player, id, nível) (define direto, sem custo),
 --   "TransferEnhance"(player, deId, paraId) (troca real dos níveis, cobra Gold; ignora a distância)
@@ -86,6 +88,7 @@ local TowerService = require(script.Parent.TowerService)
 local ToolService = require(script.Parent.ToolService)
 local StoryService = require(script.Parent.StoryService)
 local MissionService = require(script.Parent.MissionService)
+local CharacterService = require(script.Parent.CharacterService)
 local SecretService = require(script.Parent.SecretService)
 local HazardService = require(script.Parent.HazardService)
 local TrophyService = require(script.Parent.TrophyService)
@@ -129,18 +132,15 @@ local function restoreInPlace(player: Player, saved: PlayerSchema.Profile): bool
 	profile.trophies = copy.trophies
 	-- O contador nunca volta: os ids dados durante o teste não são reutilizados depois.
 	profile.nextGearId = math.max(profile.nextGearId, copy.nextGearId)
-	for index, savedCharacter in copy.characters do
-		local character = profile.characters[index]
-		if character then
-			character.level = savedCharacter.level
-			character.xp = savedCharacter.xp
-			character.unspentPoints = savedCharacter.unspentPoints
-			character.attributes = savedCharacter.attributes
-			character.equipped = savedCharacter.equipped
-		end
-	end
+	-- Personagens: a lista inteira (o teste pode ter criado ou apagado algum), a vaga ativa e a escolha da classe. O
+	-- ativo é relido (o ProgressionService segura a tabela dele); o corpo só muda no próximo nascimento.
+	profile.characters = copy.characters
+	profile.activeSlot = copy.activeSlot
+	profile.classChosen = copy.classChosen
+	ProgressionService.reloadActive(player)
 	ProgressionService.refreshEquipment(player)
 	GearService.publish(player)
+	CharacterService.publish(player)
 	TowerService.publish(player)
 	ToolService.publish(player)
 	SecretService.publish(player)
@@ -469,6 +469,35 @@ local COMMANDS: { [string]: Command } = {
 
 	MissionTask = function(player: Player, missionId: string, taskId: string, count: number?): boolean
 		return MissionService.debugSetTask(player, missionId, taskId, count)
+	end,
+
+	ResetClassChoice = function(player: Player): boolean
+		return CharacterService.debugResetChoice(player)
+	end,
+
+	Roster = function(player: Player): string
+		local profile = ProgressionService.getLoadedProfile(player)
+		if not profile then
+			return "{}"
+		end
+		local characters = {}
+		for index, character in profile.characters do
+			table.insert(characters, {
+				slot = index,
+				classId = character.classId,
+				level = character.level,
+				xp = character.xp,
+				weapon = character.equipped["Weapon" :: Types.EquipSlot],
+				equipped = PlayerSchema.equippedCount(profile, index),
+			})
+		end
+		return HttpService:JSONEncode({
+			activeSlot = profile.activeSlot,
+			classChosen = profile.classChosen,
+			characters = characters,
+			chest = PlayerSchema.chestCount(profile),
+			gearCount = #profile.gear,
+		})
 	end,
 
 	Story = function(player: Player): string

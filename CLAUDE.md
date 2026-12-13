@@ -546,6 +546,15 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     itens sem conversa; `"MissionTask"(player, "CrystalPath", "Mobs", 150)` põe um item num contador (sem contador =
     fecha de novo); `"Talk"(player, "Tanu")` libera a venda. Attributes `Mission_CrystalPath_Task_<id>` no jogador.
     Place v322 = missão em lista (3 vitórias, 150 mobs; falas aprovadas).
+  - Formato **v13**: tela de personagem (`classChosen`; a migração dá `true`: só conta nova vê a escolha da 1ª vez). O
+    `PlayerData_Studio` já está em v13 (13/12): commits anteriores (v12) recusam carregar. Até 4 personagens
+    (`Balance/Classes.maxCharacters`); cartões das classes em `Classes.roster` (sem ClassDef em `byId` = "Em breve").
+    `server/Services/CharacterService` (Remotes `ChooseClass`/`CreateCharacter`/`SelectCharacter`/`DeleteCharacter`,
+    Attributes `Roster` JSON = `shared/RosterSnapshot`, `ActiveSlot`, `ChooseClass`, `ClassId`); a troca refaz o corpo
+    no mesmo lugar (`LifeService.respawnInPlace`). Cliente: `client/ClassState` (classe ativa) e
+    `client/Controllers/CharacterSelectController` (menu lateral "Personagens"). Testar: `"ResetClassChoice"(player)`
+    abre a tela da 1ª vez; `"Roster"(player)` = JSON. O `RestoreProfile` devolve também a lista de personagens.
+    Falta (fase do Guerreiro): HUD, teclas e janela de pontos montam a classe UMA vez; refazer quando `ClassId` mudar.
   - **Todo campo novo salvo aumenta `PlayerSchema.VERSION`** (mesmo opcional), e também todo valor novo num campo
     validado (ex.: raridade "Epic"). O servidor que acha dados de versão maior recusa carregar (joga "sem salvar")
     em vez de apagar o que não conhece.

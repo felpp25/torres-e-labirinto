@@ -47,6 +47,14 @@
 --                                                                  o texto), abriu o Baú do Poceiro ou pegou um troféu
 --   Narration       servidor -> clientes (NarrationPayload)        legenda de um NPC sem abrir a conversa (ex.: o
 --                                                                  Observador quando o Fornax cai)
+--   ChooseClass     cliente -> servidor  (classId: string)          conta nova: esta é a classe do meu 1º personagem
+--   CreateCharacter cliente -> servidor  (classId: string)          quero criar um personagem desta classe numa vaga livre
+--                                                                  (só no lobby; ele vira o ativo)
+--   SelectCharacter cliente -> servidor  (slot: number)             quero jogar com o personagem desta vaga (só no lobby)
+--   DeleteCharacter cliente -> servidor  (slot: number, typed: string) quero apagar o personagem desta vaga; `typed` =
+--                                                                  o nome da classe digitado para confirmar
+--   CharacterResult servidor -> 1 cliente (CharacterResultPayload) resultado de escolher, criar, trocar ou apagar
+-- Os personagens da conta (classe, nível, arma) chegam pelo Attribute "Roster" do Player (Shared/RosterSnapshot).
 -- O equipamento em si (peças da conta, slots, gemas e Removedores do baú) chega pelo Attribute "GearData" do Player
 -- (Shared/GearSnapshot).
 
@@ -89,6 +97,11 @@ export type RemoteName =
 	| "NpcDialogue"
 	| "SecretNotice"
 	| "Narration"
+	| "ChooseClass"
+	| "CreateCharacter"
+	| "SelectCharacter"
+	| "DeleteCharacter"
+	| "CharacterResult"
 
 export type CombatFeedbackPayload = {
 	target: Model, -- quem foi atingido (inimigo ou personagem de jogador)
@@ -103,6 +116,12 @@ export type RewardPayload = {
 	xp: number,
 	gold: number,
 	position: Vector3, -- onde o mob morreu
+}
+
+-- Resultado de um pedido da tela de personagem (a tela mostra a mensagem; o estado novo chega pelos Attributes).
+export type CharacterResultPayload = {
+	ok: boolean,
+	message: string,
 }
 
 export type LevelUpPayload = {
@@ -146,6 +165,11 @@ local REMOTE_NAMES: { RemoteName } = {
 	"NpcDialogue",
 	"SecretNotice",
 	"Narration",
+	"ChooseClass",
+	"CreateCharacter",
+	"SelectCharacter",
+	"DeleteCharacter",
+	"CharacterResult",
 }
 
 -- Conversa com um NPC (os textos ficam em Shared/Story; o cliente só mostra). Um destes: `dialogue`, `chapter` ou

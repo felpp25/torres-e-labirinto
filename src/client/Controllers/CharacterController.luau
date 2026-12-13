@@ -29,7 +29,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local AttributeInfo = require(Shared:WaitForChild("AttributeInfo"))
 local GearInfo = require(Shared:WaitForChild("GearInfo"))
 local GearSnapshot = require(Shared:WaitForChild("GearSnapshot"))
-local Classes = require(Balance:WaitForChild("Classes"))
+local ClassState = require(script.Parent.Parent:WaitForChild("ClassState"))
 local Gear = require(Balance:WaitForChild("Gear"))
 
 local ChatBlocker = require(script.Parent.Parent:WaitForChild("ChatBlocker"))
@@ -299,7 +299,7 @@ local function currentAction(): (string?, string, string?)
 		if inRun() then
 			return text, "disabled", "Troca de equipamento só no lobby"
 		end
-		if def.classId ~= nil and def.classId ~= Classes.defaultClassId then
+		if def.classId ~= nil and def.classId ~= ClassState.id() then
 			return text, "disabled", "Esta arma é de outra classe"
 		end
 		if numberAttr(Keys.PlayerAttr.Level) < def.minLevel then
@@ -478,7 +478,7 @@ local function damageRange(classDef: Types.ClassDef, attributes: Types.Attribute
 end
 
 local function refreshStats()
-	local classDef = Classes.byId[Classes.defaultClassId]
+	local classDef = ClassState.current()
 	local distributed = distributedAttributes()
 	local bonus = gearAttributes()
 	local effective = effectiveAttributes()
@@ -845,7 +845,7 @@ refresh = function()
 		if recommendedButton then
 			UiKit.styleButton(recommendedButton, if points > 0 then "gold" else "disabled")
 		end
-		local classDef = Classes.byId[Classes.defaultClassId]
+		local classDef = ClassState.current()
 		local distributed = distributedAttributes()
 		local bonus = gearAttributes()
 		local effective = Formulas.addAttributes(distributed, bonus)
@@ -1170,7 +1170,7 @@ local function buildAllocWindow(root: Frame)
 		UiKit.showWindow(view, false)
 	end)
 
-	local classDef = Classes.byId[Classes.defaultClassId]
+	local classDef = ClassState.current()
 	for index, info in AttributeInfo do
 		local row =
 			UiKit.card(view.body, UDim2.new(1, 0, 0, ROW_HEIGHT - 4), UDim2.fromOffset(0, (index - 1) * ROW_HEIGHT))

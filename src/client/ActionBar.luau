@@ -5,7 +5,7 @@
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Balance = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Balance")
-local Classes = require(Balance:WaitForChild("Classes"))
+local ClassState = require(script.Parent:WaitForChild("ClassState"))
 local Shop = require(Balance:WaitForChild("Shop"))
 
 local ICON_SIZE = 70
@@ -17,7 +17,7 @@ local ActionBar = {}
 ActionBar.iconSize = ICON_SIZE
 
 local function abilityCount(): number
-	return #Classes.byId[Classes.defaultClassId].abilities
+	return #ClassState.current().abilities
 end
 
 -- Posição (canto superior esquerdo) do ícone número `slot` (1 = esquiva; ver as funções abaixo).
