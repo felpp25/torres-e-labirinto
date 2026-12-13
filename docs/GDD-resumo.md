@@ -420,6 +420,45 @@ Cada classe primária evolui para uma classe avançada (detalhes de habilidades 
 
 **Classe do protótipo: Lutador** (o jogador começa como Lutador e depois evolui para Monge).
 
+### As 4 classes do lançamento (decisão do designer, 13/12)
+
+A Torre 2 ficou para depois: o próximo passo são as classes, as habilidades e os equipamentos delas.
+
+| Classe | Papel no grupo | Linha de equipamento | Recurso principal | Armas (inicial → intermediária → avançada) |
+|---|---|---|---|---|
+| Lutador → Monge | dano corpo a corpo | Combatente | stamina | Luvas → Soco Inglês → Manoplas |
+| Guerreiro → Paladino | tank (segura os mobs) | Guardião | stamina (o Paladino soma mana) | Espada Média → Espada Longa → Espada e Escudo |
+| Mago → Arcanista | dano mágico à distância | Arcano | mana | Orbe → Cajado → Grimório |
+| Arqueiro → Caçador | dano físico à distância | Ágil | stamina | Arco → Besta → Tomahawks |
+
+- **Arqueiro é a 4ª classe** (escolha do designer). Eu recomendei o Curandeiro: fecharia os 4 papéis do grupo (cura e
+  suporte) e usaria a linha Sagrado. O designer escolheu o Arqueiro. Ele repete o papel "à distância" do Mago, mas com
+  dano físico (Força) e a linha Ágil; projéteis e mira no celular servem às duas classes.
+  - Também descartados: Assassino (repete o Lutador, corpo a corpo rápido) e Bruxo (divide a linha Arcano com o Mago e
+    precisaria de IA para os lacaios). O Curandeiro continua na lista das classes futuras.
+- **Classes livres desde o início:** na tela de personagem o jogador cria qualquer uma das 4. Cada personagem tem nível,
+  XP, atributos e equipamento próprios; Gold, baú, história, missões e acesso às torres são da conta. O save já guarda
+  vários personagens por conta. Descartados: só o Lutador no começo, com as outras liberadas na 1ª vitória contra o
+  Fornax; e uma missão de um NPC-mestre para liberar cada classe (mais história, mas atrasa quem quer jogar com amigos).
+- **Ordem: uma classe por vez,** cada uma aprovada no jogo antes da próxima: tela de personagem → Guerreiro → Mago →
+  Arqueiro. Em cada classe: kit com números para o designer aprovar → código → animações, efeitos e sons → arma no
+  corpo. Descartados: desenhar os kits das 3 no papel antes de programar; começar pelo Mago (que já tem o kit do Orbe no
+  [Ideias.md](Ideias.md)).
+- **Todas as classes precisam vencer a torre sozinhas** (o GDD já pedia isso do tank).
+- **A decidir na fase de equipamentos (drop com 4 linhas):** hoje o drop sorteia o slot e depois a linha. Com 4 linhas
+  em vez de 2, cada peça cai com metade da chance. Simulação (20 mil jogadores, 1 chefão + ~110 mobs por run, ~17 min
+  por run), tempo até o conjunto Comum completo da linha do jogador:
+
+  | Sorteio da linha | Média | 90% dos jogadores até |
+  |---|---|---|
+  | Hoje (2 linhas) | 22,5 runs (~6,4 h) | 36 runs |
+  | 4 linhas, sorteio igual | 44,6 runs (~12,6 h) | 73 runs |
+  | 4 linhas, 50% da linha da classe | 22,5 runs (~6,4 h) | 36 runs |
+  | 4 linhas, 40% da linha da classe | 27,9 runs (~7,9 h) | 45 runs |
+
+  O "~33 runs" de "Obtenção" é de uma conta anterior; esta simulação segue as regras de hoje (`GearService.rollDefId`:
+  slot ao acaso, depois a peça; 0,5% por mob).
+
 ### Lutador → Monge
 
 - **Tema:** artes marciais e chi.
