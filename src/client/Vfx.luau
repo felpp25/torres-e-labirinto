@@ -10,6 +10,11 @@
 --   elétrica, brilho);
 -- * RAIOS por Beam (três desenhos que se revezam), crateras de pedra da cor do chão, tremor de câmera e "impact frame"
 --   (um instante de contraste alto, só para quem está perto).
+-- v3 (13/12, depois de assistir aos 6 tutoriais): o desenho "rasgado" vem da GEOMETRIA, não da textura. As malhas
+-- "Anime_*" (scripts/blender/vfx_anime.py) são entalhadas por ruído como nos vídeos (máscara de nuvens + suavização +
+-- torção) e o jogo empilha cópias da mesma forma em tons (Vfx.tones: miolo quase branco, meio claro, fora na cor) mais
+-- uma camada escura (o preto que faz a cor saltar). Neon liso, sem textura: nada a carregar. Usam essa técnica: o
+-- corte, a onda de choque, a parede, a esfera e o orbe, o tornado e o raio.
 -- Tudo só no cliente: cada cliente monta os seus efeitos em workspace.EfeitosDeGolpe (pasta do AttackFxController) e
 -- as peças se apagam sozinhas. Sem a pasta Vfx no ReplicatedStorage, as malhas não aparecem (o resto continua).
 
@@ -55,8 +60,17 @@ Vfx.PART = {
 }
 
 local WHITE = Color3.new(1, 1, 1)
+local BLACK = Color3.new(0, 0, 0)
+local TAU = math.pi * 2
 local FLIP_Y = CFrame.Angles(0, math.pi, 0) -- o importador gira a malha 180° em Y (ver scripts/classes-vfx-modelos)
 local RAIOS = { Vfx.TEX.Raio1, Vfx.TEX.Raio2, Vfx.TEX.Raio3 }
+
+-- Tons de uma cor para as camadas (a técnica dos tutoriais: cópias da mesma forma entalhada, o miolo quase branco, o
+-- meio claro e a de fora na cor; mais uma camada escura, que faz a cor saltar). Devolve miolo, meio e escuro.
+-- MEDIDO (13/12): o Neon clareia muito; com o meio a 55% da cor, o corte e a parede saíam quase brancos.
+function Vfx.tones(color: Color3): (Color3, Color3, Color3)
+	return WHITE:Lerp(color, 0.25), WHITE:Lerp(color, 0.75), color:Lerp(BLACK, 0.82)
+end
 
 local rng = Random.new()
 local localPlayer = Players.LocalPlayer
@@ -189,6 +203,11 @@ function Vfx.paint(fx: MeshFx, color: Color3, transparency: number)
 	fx.part.Transparency = math.clamp(transparency, 0, 1)
 end
 
+-- Camada escura: sem brilho (o Neon de uma cor escura ainda acende).
+function Vfx.darken(fx: MeshFx)
+	fx.part.Material = Enum.Material.SmoothPlastic
+end
+
 -- Força do brilho da textura (padrão do cache: 3).
 function Vfx.glow(fx: MeshFx, strength: number)
 	local sa = fx.sa
@@ -212,37 +231,61 @@ export type SlashOpts = {
 	core: Color3?, -- cor do fio (padrão: branco puxado para a cor)
 }
 
--- Lua de corte em camadas: corpo na cor, aura de destaque maior e atrasada, fio branco por cima. `cframe` = centro do
--- arco; a lua fica no plano XZ dele, passando pela frente (-Z) a `radius` studs e varrendo da esquerda para a direita
--- (ou ao contrário com `mirror`).
+-- Lua de corte do tutorial: três cópias da MESMA forma entalhada (malhas Anime_Corte*, uma faixa larga na cor, uma
+-- média clara e o fio quase branco por cima), a aura de destaque maior e atrasada e, nos pesados, uma camada escura e
+-- mais uma aura. `cframe` = centro do arco; a lua fica no plano XZ dele, passando pela frente (-Z) a `radius` studs e
+-- varrendo da esquerda para a direita (ou ao contrário com `mirror`).
 function Vfx.slash(cframe: CFrame, radius: number, main: Color3, accent: Color3, opts: SlashOpts?)
 	local o: SlashOpts = opts or {}
 	local life = o.life or 0.36
 	local sweep = o.sweep or math.rad(75)
 	local thick = o.thick or 1
 	local base = if o.mirror then cframe * CFrame.Angles(0, 0, math.pi) else cframe
-	type Layer = { tex: string, color: Color3, r: number, t0: number, delay: number, speed: number }
+	local core, mid, dark = Vfx.tones(main)
+	type Layer = {
+		mesh: string,
+		color: Color3,
+		r: number,
+		t0: number,
+		delay: number,
+		speed: number,
+		y: number, -- afasta as camadas no eixo da lua (sem isso elas piscam umas sobre as outras)
+		dark: boolean?,
+	}
 	local layers: { Layer } = {
-		{ tex = Vfx.TEX.Corte, color = main, r = 1, t0 = 0, delay = 0, speed = 1 },
-		-- miolo mais para dentro: a lua fica mais grossa (a malha tem a largura fixa em relação ao raio)
-		{ tex = Vfx.TEX.Corte, color = main:Lerp(WHITE, 0.25), r = 0.84, t0 = 0.1, delay = 0, speed = 1.1 },
-		{ tex = Vfx.TEX.Corte, color = accent, r = 1.16, t0 = 0.35, delay = 0.035, speed = 0.9 },
-		{
-			tex = Vfx.TEX.CorteFio,
-			color = o.core or WHITE:Lerp(main, 0.2),
-			r = 0.99,
-			t0 = 0,
-			delay = 0,
-			speed = 1.25,
-		},
+		{ mesh = "Anime_CorteFora", color = accent, r = 1.2, t0 = 0.35, delay = 0.04, speed = 0.9, y = -0.03 },
+		{ mesh = "Anime_CorteFora", color = main, r = 1.04, t0 = 0.05, delay = 0, speed = 1, y = 0 },
+		{ mesh = "Anime_CorteMeio", color = mid, r = 1, t0 = 0, delay = 0, speed = 1.08, y = 0.02 },
+		{ mesh = "Anime_CorteNucleo", color = o.core or core, r = 0.98, t0 = 0, delay = 0, speed = 1.2, y = 0.04 },
 	}
 	if o.heavy then
-		table.insert(layers, { tex = Vfx.TEX.Corte, color = main, r = 1.34, t0 = 0.55, delay = 0.07, speed = 0.8 })
+		table.insert(layers, 1, {
+			mesh = "Anime_CorteMeio",
+			color = dark,
+			r = 1.12,
+			t0 = 0.3,
+			delay = 0.02,
+			speed = 0.95,
+			y = -0.05,
+			dark = true,
+		})
+		table.insert(layers, 1, {
+			mesh = "Anime_CorteMeio",
+			color = WHITE:Lerp(accent, 0.6),
+			r = 1.38,
+			t0 = 0.5,
+			delay = 0.07,
+			speed = 0.8,
+			y = -0.07,
+		})
 	end
 	for _, layer in layers do
-		local fx = Vfx.mesh("Corte", life + 0.15, layer.tex)
+		local fx = Vfx.mesh(layer.mesh, life + 0.15)
 		if not fx then
 			return
+		end
+		if layer.dark then
+			Vfx.darken(fx)
 		end
 		local span = math.max(life - layer.delay, 0.05)
 		Vfx.run(life, function(t: number)
@@ -253,7 +296,11 @@ function Vfx.slash(cframe: CFrame, radius: number, main: Color3, accent: Color3,
 			local p = math.clamp(lt / span, 0, 1)
 			local swing = outCubic(math.min(lt * layer.speed / (life * 0.4), 1))
 			local r = radius * layer.r * (1 + 0.16 * outCubic(p))
-			Vfx.place(fx, base * CFrame.Angles(0, sweep * (1 - swing), 0), Vector3.new(r, r * thick, r))
+			Vfx.place(
+				fx,
+				base * CFrame.new(0, layer.y * radius, 0) * CFrame.Angles(0, sweep * (1 - swing), 0),
+				Vector3.new(r, r * thick, r)
+			)
 			local fade = ramp(p, 0.45, 1) ^ 1.3
 			Vfx.paint(fx, layer.color, layer.t0 + (1 - layer.t0) * fade)
 		end)
@@ -269,39 +316,75 @@ export type RingOpts = {
 	mesh: string?, -- outra malha (padrão "Onda")
 }
 
--- Onda de choque: anel que cresce de `from` a `to` (raio) e some. `cframe`: o Y é a normal do anel.
+-- Onda de choque: anel entalhado (Anime_Onda) que cresce de `from` a `to` (raio) e some, com uma 2ª cópia clara por
+-- dentro girando ao contrário. `cframe`: o Y é a normal do anel. Com `mesh` ou `texture`, uma camada só daquela malha.
 function Vfx.shockwave(cframe: CFrame, from: number, to: number, color: Color3, life: number, opts: RingOpts?)
 	local o: RingOpts = opts or {}
-	local fx = Vfx.mesh(o.mesh or "Onda", life + 0.1, o.texture)
-	if not fx then
-		return
-	end
 	local spin = o.spin or rng:NextNumber(-2, 2)
 	local start = o.start or 0
 	local thick = o.thick or 1
-	local turn = rng:NextNumber(0, math.pi * 2)
-	Vfx.run(life, function(t: number, alpha: number)
-		local r = from + (to - from) * Vfx.outQuint(alpha)
-		Vfx.place(fx, cframe * CFrame.Angles(0, turn + spin * t, 0), Vector3.new(r, thick * (0.5 + r * 0.1), r))
-		Vfx.paint(fx, color, start + (1 - start) * ramp(alpha, 0.25, 1) ^ 1.2)
-	end)
-end
-
--- Parede de luz: cilindro aberto que sobe do chão (raio de `radius * 0.7` a `radius`, altura até `height`) e some.
-function Vfx.wall(base: CFrame, radius: number, height: number, color: Color3, life: number, spin: number?)
-	local fx = Vfx.mesh("Parede", life + 0.1)
-	if not fx then
+	if o.mesh or o.texture then
+		local fx = Vfx.mesh(o.mesh or "Onda", life + 0.1, o.texture)
+		if not fx then
+			return
+		end
+		local turn = rng:NextNumber(0, TAU)
+		Vfx.run(life, function(t: number, alpha: number)
+			local r = from + (to - from) * Vfx.outQuint(alpha)
+			Vfx.place(fx, cframe * CFrame.Angles(0, turn + spin * t, 0), Vector3.new(r, thick * (0.5 + r * 0.1), r))
+			Vfx.paint(fx, color, start + (1 - start) * ramp(alpha, 0.25, 1) ^ 1.2)
+		end)
 		return
 	end
-	local turn = rng:NextNumber(0, math.pi * 2)
+	local _, mid = Vfx.tones(color)
+	type Layer = { color: Color3, r: number, t0: number, w: number, y: number, fade: number }
+	local layers: { Layer } = {
+		{ color = color, r = 1, t0 = start, w = 1, y = 0, fade = 1 },
+		{ color = mid, r = 0.84, t0 = math.max(start, 0.15), w = -1.6, y = 0.04, fade = 0.85 },
+	}
+	for _, layer in layers do
+		local fx = Vfx.mesh("Anime_Onda", life + 0.1)
+		if not fx then
+			return
+		end
+		local turn = rng:NextNumber(0, TAU)
+		Vfx.run(life, function(t: number, alpha: number)
+			local r = (from + (to - from) * Vfx.outQuint(alpha)) * layer.r
+			Vfx.place(
+				fx,
+				cframe * CFrame.new(0, layer.y, 0) * CFrame.Angles(0, turn + spin * layer.w * t, 0),
+				Vector3.new(r, thick * (0.5 + r * 0.1), r)
+			)
+			Vfx.paint(fx, layer.color, layer.t0 + (1 - layer.t0) * ramp(alpha, 0.25 * layer.fade, layer.fade) ^ 1.2)
+		end)
+	end
+end
+
+-- Parede de luz: duas colunas entalhadas (Anime_Coluna: riscos que sobem, como chama) girando em sentidos contrários,
+-- a de fora na cor e a de dentro clara; sobem do chão (raio de `radius * 0.7` a `radius`, altura até `height`) e somem.
+function Vfx.wall(base: CFrame, radius: number, height: number, color: Color3, life: number, spin: number?)
+	local _, mid = Vfx.tones(color)
 	local w = spin or rng:NextNumber(-3, 3)
-	Vfx.run(life, function(t: number, alpha: number)
-		local grow = outCubic(math.min(t / math.min(0.18, life * 0.5), 1))
-		local r = radius * (0.7 + 0.3 * outCubic(alpha))
-		local h = height * grow * (1 - 0.35 * ramp(alpha, 0.6, 1))
-		Vfx.place(fx, base * CFrame.Angles(0, turn + w * t, 0), Vector3.new(r, h, r))
-		Vfx.paint(fx, color, 0.05 + 0.95 * ramp(alpha, 0.35, 1) ^ 1.3)
-	end)
+	type Layer = { color: Color3, r: number, h: number, t0: number, w: number }
+	local layers: { Layer } = {
+		{ color = color, r = 1, h = 1, t0 = 0.05, w = 1 },
+		{ color = mid, r = 0.78, h = 1.15, t0 = 0.12, w = -1.5 },
+	}
+	for _, layer in layers do
+		local fx = Vfx.mesh("Anime_Coluna", life + 0.1)
+		if not fx then
+			return
+		end
+		local turn = rng:NextNumber(0, TAU)
+		Vfx.run(life, function(t: number, alpha: number)
+			local grow = outCubic(math.min(t / math.min(0.18, life * 0.5), 1))
+			local r = radius * layer.r * (0.7 + 0.3 * outCubic(alpha))
+			-- a coluna entalhada tem 0,85 de altura na escala 1 (o ruído come a borda de cima)
+			local h = height * layer.h * grow * (1 - 0.35 * ramp(alpha, 0.6, 1)) / 0.85
+			Vfx.place(fx, base * CFrame.Angles(0, turn + w * layer.w * t, 0), Vector3.new(r, h, r))
+			Vfx.paint(fx, layer.color, layer.t0 + (1 - layer.t0) * ramp(alpha, 0.35, 1) ^ 1.3)
+		end)
+	end
 end
 
 -- Pilar de luz vertical (feixe) de `height` studs a partir de `position`, largura 2 x `radius`.
@@ -348,27 +431,125 @@ function Vfx.pillar(position: Vector3, radius: number, height: number, color: Co
 			})
 		end
 	end)
-	Vfx.wall(CFrame.new(position), radius * 1.3, math.min(height * 0.25, radius * 3), color, life * 0.8)
+	Vfx.wall(CFrame.new(position), radius * 1.3, math.min(height * 0.3, radius * 5), color, life * 0.8)
 end
 
 export type SphereOpts = { texture: string?, spin: number?, start: number?, hold: number? }
 
--- Esfera de energia que cresce de `from` a `to` (raio) girando e some. `hold`: fração da vida em que ela fica cheia.
+-- Esfera de energia do tutorial: miolo quase branco, duas cascas entalhadas (Anime_Casca1/2) girando em sentidos
+-- contrários e um anel inclinado; cresce de `from` a `to` (raio) e some. `hold`: fração da vida em que fica cheia.
+-- Com `texture` ("" = Neon liso), uma esfera só, daquela textura.
 function Vfx.sphere(position: Vector3, from: number, to: number, color: Color3, life: number, opts: SphereOpts?)
 	local o: SphereOpts = opts or {}
-	local fx = Vfx.mesh("Esfera", life + 0.1, o.texture)
-	if not fx then
-		return
-	end
-	local spin = o.spin or rng:NextNumber(-3, 3)
+	local spin = o.spin or (rng:NextNumber(2, 4) * (if rng:NextNumber() < 0.5 then -1 else 1))
 	local start = o.start or 0.05
 	local hold = o.hold or 0.2
-	local tilt = CFrame.Angles(rng:NextNumber(0, math.pi), rng:NextNumber(0, math.pi), 0)
-	Vfx.run(life, function(t: number, alpha: number)
-		local r = from + (to - from) * Vfx.outQuint(math.min(alpha / math.max(1 - hold, 0.05), 1))
-		Vfx.place(fx, CFrame.new(position) * tilt * CFrame.Angles(0, spin * t, 0), uniform(r))
-		Vfx.paint(fx, color, start + (1 - start) * ramp(alpha, hold, 1) ^ 1.4)
-	end)
+	local function radiusAt(alpha: number): number
+		return from + (to - from) * Vfx.outQuint(math.min(alpha / math.max(1 - hold, 0.05), 1))
+	end
+	if o.texture then
+		local fx = Vfx.mesh("Esfera", life + 0.1, o.texture)
+		if not fx then
+			return
+		end
+		local tilt = CFrame.Angles(rng:NextNumber(0, math.pi), rng:NextNumber(0, math.pi), 0)
+		Vfx.run(life, function(t: number, alpha: number)
+			Vfx.place(fx, CFrame.new(position) * tilt * CFrame.Angles(0, spin * t, 0), uniform(radiusAt(alpha)))
+			Vfx.paint(fx, color, start + (1 - start) * ramp(alpha, hold, 1) ^ 1.4)
+		end)
+		return
+	end
+	local core, mid = Vfx.tones(color)
+	type Layer = { mesh: string, color: Color3, r: number, w: number, fade: number, solid: boolean? }
+	local layers: { Layer } = {
+		{ mesh = "Esfera", color = core, r = 0.5, w = 0, fade = 0.8, solid = true },
+		{ mesh = "Anime_Casca1", color = mid, r = 0.82, w = spin, fade = 1 },
+		{ mesh = "Anime_Casca2", color = color, r = 1, w = -spin * 0.7, fade = 1 },
+		{ mesh = "Anime_Anel", color = mid, r = 1.18, w = spin * 2.2, fade = 0.9 },
+	}
+	for _, layer in layers do
+		local fx = Vfx.mesh(layer.mesh, life + 0.1, if layer.solid then "" else nil)
+		if not fx then
+			return
+		end
+		local tilt = CFrame.Angles(rng:NextNumber(0, math.pi), rng:NextNumber(0, math.pi), 0)
+		Vfx.run(life, function(t: number, alpha: number)
+			Vfx.place(
+				fx,
+				CFrame.new(position) * tilt * CFrame.Angles(0, layer.w * t, 0),
+				uniform(radiusAt(alpha) * layer.r)
+			)
+			Vfx.paint(fx, layer.color, start + (1 - start) * ramp(alpha, hold * layer.fade, layer.fade) ^ 1.4)
+		end)
+	end
+end
+
+export type Orb = {
+	radius: number,
+	layers: { { fx: MeshFx, color: Color3, r: number, w: Vector3, tilt: CFrame, t0: number } },
+}
+
+-- A esfera do tutorial para SEGUIR um projétil: miolo, duas cascas entalhadas girando em eixos diferentes e dois anéis
+-- inclinados. `Vfx.orbAt(orb, posição, t)` a cada quadro; `Vfx.orbEnd(orb)` no fim (some na hora).
+function Vfx.orb(radius: number, color: Color3, life: number): Orb
+	local core, mid = Vfx.tones(color)
+	local orb: Orb = { radius = radius, layers = {} }
+	type Spec = { mesh: string, color: Color3, r: number, w: Vector3, tilt: CFrame, t0: number, solid: boolean? }
+	local specs: { Spec } = {
+		{
+			mesh = "Esfera",
+			color = core,
+			r = 0.5,
+			w = Vector3.new(0.6, 1.1, 0),
+			tilt = CFrame.identity,
+			t0 = 0,
+			solid = true,
+		},
+		{ mesh = "Anime_Casca1", color = mid, r = 0.85, w = Vector3.new(0, 7, 2), tilt = CFrame.identity, t0 = 0 },
+		{ mesh = "Anime_Casca2", color = color, r = 1, w = Vector3.new(-2, -5, 0), tilt = CFrame.identity, t0 = 0.05 },
+		{
+			mesh = "Anime_Anel",
+			color = mid,
+			r = 1.35,
+			w = Vector3.new(0, 11, 0),
+			tilt = CFrame.Angles(0.5, 0, 0.3),
+			t0 = 0.1,
+		},
+		{
+			mesh = "Anime_Anel",
+			color = color,
+			r = 1.55,
+			w = Vector3.new(0, -8, 0),
+			tilt = CFrame.Angles(-0.4, 0, -0.6),
+			t0 = 0.2,
+		},
+	}
+	for _, spec in specs do
+		local fx = Vfx.mesh(spec.mesh, life, if spec.solid then "" else nil)
+		if fx then
+			table.insert(
+				orb.layers,
+				{ fx = fx, color = spec.color, r = spec.r, w = spec.w, tilt = spec.tilt, t0 = spec.t0 }
+			)
+		end
+	end
+	return orb
+end
+
+function Vfx.orbAt(orb: Orb, position: Vector3, t: number)
+	for _, layer in orb.layers do
+		local w = layer.w
+		local turn = layer.tilt * CFrame.Angles(w.X * t, w.Y * t, w.Z * t)
+		Vfx.place(layer.fx, CFrame.new(position) * turn, uniform(orb.radius * layer.r))
+		Vfx.paint(layer.fx, layer.color, layer.t0)
+	end
+end
+
+function Vfx.orbEnd(orb: Orb)
+	for _, layer in orb.layers do
+		layer.fx.part:Destroy()
+	end
+	table.clear(orb.layers)
 end
 
 -- Domo (meia esfera de colmeia) que abre do chão e some.
@@ -387,34 +568,57 @@ end
 
 export type TornadoOpts = { spin: number?, layers: number?, rise: number?, fade: number? }
 
--- Tornado de vento: três funis torcidos girando em sentidos diferentes, em volta de `base` (Y para cima).
+-- Tornado do tutorial: ampulheta entalhada (saia embaixo, cintura fina, boca larga) em três cascas, uma na cor, uma
+-- clara e uma ESCURA (o preto entre as faixas faz a cor saltar), girando em sentidos diferentes, e um redemoinho no
+-- chão; em volta de `base` (Y para cima). `layers` = quantas cascas (a escura é a 3ª).
 function Vfx.tornado(base: CFrame, radius: number, height: number, color: Color3, life: number, opts: TornadoOpts?)
 	local o: TornadoOpts = opts or {}
 	local spin = o.spin or 10
 	local count = o.layers or 3
 	local rise = o.rise or 0.2
 	local fadeOut = o.fade or 0.3
-	local layers = {
-		-- camadas bem transparentes: três funis somados viravam um cone sólido
-		{ r = 1, w = spin, t0 = 0.3, h = 1 },
-		{ r = 0.72, w = -spin * 1.35, t0 = 0.5, h = 0.85 },
-		{ r = 1.22, w = spin * 0.7, t0 = 0.7, h = 1.12 },
+	local _, mid, dark = Vfx.tones(color)
+	type Layer = { mesh: string, color: Color3, r: number, w: number, t0: number, h: number, dark: boolean? }
+	-- as cascas são vazadas pelo ruído: podem ser bem mais opacas que os funis de textura (0,3/0,5/0,7)
+	local layers: { Layer } = {
+		{ mesh = "Anime_Tornado1", color = color, r = 1, w = spin, t0 = 0.1, h = 1 },
+		{ mesh = "Anime_Tornado2", color = mid, r = 1.1, w = spin * 1.3, t0 = 0.35, h = 1.08 },
+		{ mesh = "Anime_TornadoEscuro", color = dark, r = 0.9, w = -spin * 0.8, t0 = 0.25, h = 0.95, dark = true },
 	}
+	local SIZE = 0.8 -- a boca da malha tem ~1,24 de raio na escala 1
+	local function fading(t: number): (number, number)
+		local up = outCubic(math.min(t / rise, 1))
+		return up, math.max(1 - up, ramp(t, life - fadeOut, life))
+	end
 	for index = 1, math.min(count, #layers) do
 		local layer = layers[index]
-		local fx = Vfx.mesh("Tornado", life + 0.1)
+		local fx = Vfx.mesh(layer.mesh, life + 0.1)
 		if not fx then
 			return
 		end
-		local turn = rng:NextNumber(0, math.pi * 2)
-		local tint = if index == 2 then WHITE:Lerp(color, 0.55) else color
+		if layer.dark then
+			Vfx.darken(fx)
+		end
+		local turn = rng:NextNumber(0, TAU)
 		Vfx.run(life, function(t: number)
-			local up = outCubic(math.min(t / rise, 1))
-			local outFade = ramp(t, life - fadeOut, life)
-			local r = radius * layer.r * (0.6 + 0.4 * up)
-			local h = height * layer.h * up
-			Vfx.place(fx, base * CFrame.Angles(0, turn + layer.w * t, 0), Vector3.new(r, h, r))
-			Vfx.paint(fx, tint, layer.t0 + (1 - layer.t0) * math.max(1 - up, outFade))
+			local up, gone = fading(t)
+			local r = radius * SIZE * layer.r * (0.6 + 0.4 * up)
+			Vfx.place(fx, base * CFrame.Angles(0, turn + layer.w * t, 0), Vector3.new(r, height * layer.h * up, r))
+			Vfx.paint(fx, layer.color, layer.t0 + (1 - layer.t0) * gone)
+		end)
+	end
+	local swirl = Vfx.mesh("Anime_Remoinho", life + 0.1)
+	if swirl then
+		local turn = rng:NextNumber(0, TAU)
+		Vfx.run(life, function(t: number)
+			local up, gone = fading(t)
+			local r = radius * 1.35 * (0.5 + 0.5 * up)
+			Vfx.place(
+				swirl,
+				base * CFrame.new(0, 0.15, 0) * CFrame.Angles(0, turn + spin * 1.2 * t, 0),
+				Vector3.new(r, 1, r)
+			)
+			Vfx.paint(swirl, mid, 0.3 + 0.7 * gone)
 		end)
 	end
 end
@@ -572,10 +776,82 @@ function Vfx.crater(position: Vector3, radius: number, count: number, life: numb
 	end
 end
 
--- ===== Raio por Beam =====
+-- ===== Raio =====
 
--- Raio de `a` até `b`: um feixe largo na cor e um miolo branco, trocando o desenho e a curva a cada ~50 ms.
-function Vfx.lightning(a: Vector3, b: Vector3, color: Color3, width: number, life: number)
+-- Raio de `a` até `b` (tutorial do raio): tubo fino deslocado por ruído com as pontas presas (Anime_Raio1-4, com galhos),
+-- miolo quase branco dentro de um halo na cor (Anime_RaioNBrilho) e um feixe macio por baixo. O tutorial anima o ruído
+-- (um Empty que se mexe); aqui os 4 desenhos se revezam a cada ~50 ms, girados no eixo. `width` ~ grossura em studs;
+-- `hold` = fração da vida antes de começar a sumir (padrão 0,5).
+function Vfx.lightning(a: Vector3, b: Vector3, color: Color3, width: number, life: number, hold: number?)
+	local length = (b - a).Magnitude
+	if length < 0.1 then
+		return
+	end
+	local fadeFrom = hold or 0.5
+	local a0 = kit.attachmentAt(CFrame.new(a), life + 0.1)
+	local a1 = kit.attachmentAt(CFrame.new(b), life + 0.1)
+	local glow = Instance.new("Beam")
+	glow.Attachment0 = a0
+	glow.Attachment1 = a1
+	glow.Texture = Vfx.TEX.Feixe
+	glow.TextureMode = Enum.TextureMode.Stretch
+	glow.Color = ColorSequence.new(color)
+	glow.LightEmission = 1
+	glow.LightInfluence = 0
+	glow.Brightness = 2
+	glow.FaceCamera = true
+	glow.Width0 = width * 3
+	glow.Width1 = width * 3
+	glow.Transparency = NumberSequence.new(0.45)
+	glow.Parent = a0
+	type Shape = { core: MeshFx, halo: MeshFx }
+	local shapes: { Shape } = {}
+	for k = 1, 4 do
+		local coreFx = Vfx.mesh("Anime_Raio" .. k, life + 0.1)
+		local haloFx = Vfx.mesh("Anime_Raio" .. k .. "Brilho", life + 0.1)
+		if coreFx and haloFx then
+			table.insert(shapes, { core = coreFx, halo = haloFx })
+		end
+	end
+	if #shapes == 0 then
+		return
+	end
+	local core = WHITE:Lerp(color, 0.12)
+	local frame = CFrame.lookAt(a, b)
+	-- na escala 1 o tubo tem 0,024 de grossura e o ruído desvia 0,07: escala lateral presa à grossura pedida
+	local side = math.clamp(length, width * 25, width * 50)
+	local scale = Vector3.new(side, side, length)
+	local current, roll, nextSwap = 0, 0, 0
+	Vfx.run(life, function(t: number, alpha: number)
+		if t >= nextSwap then
+			nextSwap = t + 0.05
+			local pick = rng:NextInteger(1, #shapes)
+			if pick == current and #shapes > 1 then
+				pick = pick % #shapes + 1
+			end
+			current = pick
+			roll = rng:NextNumber(0, TAU)
+		end
+		local fade = ramp(alpha, fadeFrom, 1)
+		local flicker = if rng:NextNumber() < 0.15 then 0.5 else 0
+		glow.Transparency = NumberSequence.new(0.45 + 0.55 * fade)
+		for index, shape in shapes do
+			if index == current then
+				local spot = frame * CFrame.Angles(0, 0, roll)
+				Vfx.place(shape.core, spot, scale)
+				Vfx.place(shape.halo, spot, scale)
+				Vfx.paint(shape.core, core, math.min(flicker + fade, 1))
+				Vfx.paint(shape.halo, color, math.min(0.5 + flicker + 0.5 * fade, 1))
+			else
+				shape.core.part.Transparency = 1
+				shape.halo.part.Transparency = 1
+			end
+		end
+	end)
+end
+
+-- Raio antigo por Beam com textura (reserva: os desenhos Raio1-3 de scripts/vfx-texturas.py).
+function Vfx.lightningBeam(a: Vector3, b: Vector3, color: Color3, width: number, life: number)
 	local a0 = kit.attachmentAt(CFrame.new(a), life + 0.1)
 	local a1 = kit.attachmentAt(CFrame.new(b), life + 0.1)
 	local beams: { Beam } = {}
@@ -671,8 +947,8 @@ local function flipbook(e: ParticleEmitter, layout: Enum.ParticleFlipbookLayout,
 	e.FlipbookFramerate = NumberRange.new(24)
 end
 
--- Emissor de um tipo pronto, parado (Rate 0), no `parent`. Tipos: "faisca", "risco", "impacto", "fumaca", "fogo",
--- "eletrico", "brilho", "pena".
+-- Emissor de um tipo pronto, parado (Rate 0), no `parent`. Tipos: "faisca", "risco", "impacto", "fumaca", "sombra",
+-- "fogo", "eletrico", "brilho", "pena".
 function Vfx.emitter(parent: Instance, kind: string, color: Color3, opts: BurstOpts?): ParticleEmitter
 	local o: BurstOpts = opts or {}
 	local s = o.scale or 1
@@ -721,6 +997,25 @@ function Vfx.emitter(parent: Instance, kind: string, color: Color3, opts: BurstO
 			light = 0,
 			lightInfluence = 0.5,
 			acceleration = Vector3.new(0, 2, 0),
+		})
+		flipbook(e, Enum.ParticleFlipbookLayout.Grid4x4, Enum.ParticleFlipbookMode.OneShot)
+	elseif kind == "sombra" then
+		-- fumaça PRETA por trás do brilho (tutorial da bola de fogo: cor 0,0,0, LightEmission 0, ZOffset menor que o do
+		-- fogo): o contorno escuro faz o miolo claro saltar. `color` = o tom escuro (Vfx.tones).
+		e = kit.emitter(parent, {
+			texture = Vfx.PART.Fumaca,
+			size = kit.seq({ { 0, 1.8 * s }, { 1, 4.2 * s } }),
+			transparency = kit.seq({ { 0, 0.35 }, { 0.5, 0.5 }, { 1, 1 } }),
+			life = NumberRange.new(0.45 * (o.life or 1), 0.8 * (o.life or 1)),
+			speed = NumberRange.new(2 * v, 7 * v),
+			color = ColorSequence.new(color, c2),
+			spread = Vector2.new(spread, spread),
+			drag = 3,
+			rotation = NumberRange.new(-180, 180),
+			spin = NumberRange.new(-60, 60),
+			light = 0,
+			lightInfluence = 0,
+			zOffset = -1,
 		})
 		flipbook(e, Enum.ParticleFlipbookLayout.Grid4x4, Enum.ParticleFlipbookMode.OneShot)
 	elseif kind == "fogo" then
@@ -790,7 +1085,7 @@ function Vfx.emitter(parent: Instance, kind: string, color: Color3, opts: BurstO
 			light = 1,
 		})
 	end
-	e.Brightness = if kind == "fumaca" then 1 else 2.2
+	e.Brightness = if kind == "fumaca" or kind == "sombra" then 1 else 2.2
 	return e
 end
 

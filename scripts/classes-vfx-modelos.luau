@@ -18,7 +18,8 @@
 --     do .py no CFrame pedido: CFrame * CFrame.new(Centro * escala) * CFrame.Angles(0, π, 0) (o importador gira 180°
 --     em Y, ver lobby1-pedras).
 -- Malha nova: `blender -b --factory-startup --python scripts/blender/vfx.py -- --glb`, suba o GLB como nova versão do
--- asset (PATCH /assets/v1/assets/{id}) e copie os centros do Vfx.json para MESHES.
+-- asset (PATCH /assets/v1/assets/{id}) e copie os centros do Vfx.json para MESHES. As malhas "anime" (entalhadas por
+-- ruído, a técnica dos tutoriais) saem de scripts/blender/vfx_anime.py (`-- --glb`, VfxAnime.json -> ANIME).
 
 local InsertService: InsertService = game:GetService("InsertService")
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -94,6 +95,32 @@ local MESHES: { [string]: Spec } = {
 	},
 }
 
+-- Malhas "anime" entalhadas por ruído (scripts/blender/vfx_anime.py -> ANIME_ASSET_ID): todas abertas, Neon e sem
+-- textura (o jogo pinta cada camada; a escura vira SmoothPlastic preta no Vfx.luau). Nome no cache: "Anime_<nome>".
+local ANIME_ASSET_ID = 87819124324262
+local ANIME: { [string]: { center: Vector3, size: Vector3 } } = {
+	Anel = { center = Vector3.new(-0.0, -0.015, 0.0), size = Vector3.new(1.997, 0.208, 1.997) },
+	Casca1 = { center = Vector3.new(0.002, -0.008, -0.003), size = Vector3.new(1.972, 1.972, 1.971) },
+	Casca2 = { center = Vector3.new(0.007, 0.004, 0.003), size = Vector3.new(2.122, 2.111, 2.137) },
+	Coluna = { center = Vector3.new(-0.003, 0.429, 0.001), size = Vector3.new(1.993, 0.838, 1.998) },
+	CorteFora = { center = Vector3.new(-0.005, -0.047, -0.43), size = Vector3.new(1.963, 0.093, 1.213) },
+	CorteMeio = { center = Vector3.new(0.059, -0.051, -0.466), size = Vector3.new(1.894, 0.097, 1.076) },
+	CorteNucleo = { center = Vector3.new(0.061, -0.036, -0.448), size = Vector3.new(1.862, 0.07, 1.089) },
+	Onda = { center = Vector3.new(-0.001, 0.02, 0.009), size = Vector3.new(1.963, 0.04, 1.975) },
+	Raio1 = { center = Vector3.new(-0.053, 0.024, -0.501), size = Vector3.new(0.223, 0.133, 1.006) },
+	Raio2 = { center = Vector3.new(-0.008, 0.022, -0.5), size = Vector3.new(0.103, 0.098, 1.006) },
+	Raio3 = { center = Vector3.new(-0.019, 0.0, -0.5), size = Vector3.new(0.22, 0.125, 1.005) },
+	Raio4 = { center = Vector3.new(0.035, -0.012, -0.5), size = Vector3.new(0.232, 0.22, 1.008) },
+	Raio1Brilho = { center = Vector3.new(-0.05, 0.02, -0.503), size = Vector3.new(0.236, 0.144, 1.013) },
+	Raio2Brilho = { center = Vector3.new(-0.008, 0.019, -0.5), size = Vector3.new(0.122, 0.112, 1.013) },
+	Raio3Brilho = { center = Vector3.new(-0.019, 0.0, -0.501), size = Vector3.new(0.222, 0.145, 1.011) },
+	Raio4Brilho = { center = Vector3.new(0.034, -0.012, -0.5), size = Vector3.new(0.238, 0.224, 1.017) },
+	Remoinho = { center = Vector3.new(-0.007, 0.02, 0.048), size = Vector3.new(1.966, 0.04, 1.846) },
+	Tornado1 = { center = Vector3.new(-0.002, 0.499, 0.003), size = Vector3.new(2.473, 0.989, 2.48) },
+	Tornado2 = { center = Vector3.new(-0.04, 0.504, 0.016), size = Vector3.new(2.642, 0.99, 2.704) },
+	TornadoEscuro = { center = Vector3.new(0.076, 0.5, 0.024), size = Vector3.new(2.39, 0.998, 2.561) },
+}
+
 local source = InsertService:LoadAsset(ASSET_ID)
 local found: { [string]: MeshPart } = {}
 for _, d in source:GetDescendants() do
@@ -158,6 +185,40 @@ for name, spec in MESHES do
 	end
 end
 source:Destroy()
+local anime = InsertService:LoadAsset(ANIME_ASSET_ID)
+local animeFound: { [string]: MeshPart } = {}
+for _, d in anime:GetDescendants() do
+	if d:IsA("MeshPart") then
+		animeFound[d.Name] = d
+	end
+end
+for name, spec in ANIME do
+	local mesh = animeFound["Anime_" .. name]
+	if not mesh then
+		table.insert(missing, "Anime_" .. name)
+		continue
+	end
+	local part = mesh:Clone()
+	part.Name = "Anime_" .. name
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Massless = true
+	part.Color = Color3.new(1, 1, 1)
+	part.TextureID = ""
+	part.Material = Enum.Material.Neon
+	part.DoubleSided = true
+	part.CFrame = CFrame.new(spec.center) * CFrame.Angles(0, math.pi, 0)
+	part:SetAttribute("Centro", spec.center)
+	part.Parent = folder
+	local diff = (part.Size - spec.size).Magnitude
+	if diff > 0.05 then
+		table.insert(report, `Anime_{name}: Size {part.Size} (esperado {spec.size})`)
+	end
+end
+anime:Destroy()
 if #missing > 0 then
 	folder:Destroy()
 	return "NÃO GRAVOU: faltam " .. table.concat(missing, ", ")

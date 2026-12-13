@@ -889,8 +889,9 @@ end
 
 -- ===== Mago =====
 
--- Orbe arcano (técnica da bola de fogo): miolo branco, casca de energia girando, espiral de vento atrás, brilho,
--- faíscas e rastro; no fim, estrela de impacto, esfera que estoura e anel.
+-- Orbe arcano (tutoriais da esfera de energia e da bola de fogo): miolo branco, duas cascas entalhadas e dois anéis
+-- girando (Vfx.orb), fumaça escura atrás (o contorno que faz o brilho saltar), espiral de vento, brilho, faíscas e
+-- rastro; no fim, estrela de impacto, esfera que estoura, anel e fumaça.
 local function onOrb(payload: Remotes.SkillFxPayload, lag: number)
 	local origin, target = payload.origin, payload.target
 	if not origin or not target then
@@ -899,10 +900,13 @@ local function onOrb(payload: Remotes.SkillFxPayload, lag: number)
 	local final = payload.index == 3
 	local radius = if final then 1.3 else 0.85
 	local colors = if final then { COLORS.Rosa, COLORS.Mana } else { COLORS.Mana, COLORS.Ciano }
+	local _, _, dark = Vfx.tones(colors[1])
 	AttackSounds.play("Orbe", origin, if final then 0.85 else rng:NextNumber(0.98, 1.1))
-	local core = Vfx.mesh("Esfera", 5, "")
-	local shell = Vfx.mesh("Esfera", 5)
+	local orb = Vfx.orb(radius, colors[1], 5)
 	local body = carrier(5)
+	local smoke = Vfx.emitter(body, "sombra", dark, { scale = radius * 0.8, speed = 0.4, life = 0.9 })
+	smoke.Rate = 30
+	smoke.Enabled = true
 	local glow = Vfx.emitter(body, "brilho", colors[1], { scale = radius * 0.9 })
 	glow.LockedToPart = true
 	glow.Lifetime = NumberRange.new(0.1)
@@ -926,34 +930,22 @@ local function onOrb(payload: Remotes.SkillFxPayload, lag: number)
 		end
 		return CFrame.lookAt(position, position - direction)
 	end, radius * 1.5, if final then 4.5 else 3, colors[2], 5, 16)
-	local spin = 0
+	local born = os.clock()
 	fly(origin, target, payload.value or 110, lag, function(p: Vector3, d: Vector3)
 		position, direction = p, d
-		spin += 0.25
-		local frame = CFrame.new(p) * CFrame.Angles(spin, spin * 0.7, 0)
-		if core then
-			Vfx.place(core, frame, Vector3.one * radius * 0.55)
-			Vfx.paint(core, WHITE:Lerp(colors[1], 0.15), 0)
-		end
-		if shell then
-			Vfx.place(shell, frame, Vector3.one * radius)
-			Vfx.paint(shell, colors[1], 0.1)
-		end
+		Vfx.orbAt(orb, p, os.clock() - born)
 		body.CFrame = CFrame.new(p)
 	end, function(p: Vector3, d: Vector3)
 		alive = false
-		if core then
-			core.part:Destroy()
-		end
-		if shell then
-			shell.part:Destroy()
-		end
+		Vfx.orbEnd(orb)
 		glow.Enabled = false
 		glitter.Enabled = false
+		smoke.Enabled = false
 		light:Destroy()
 		dropTrail(trail, 0.3)
 		AttackSounds.play("OrbeAcerta", p, rng:NextNumber(0.95, 1.1))
 		Vfx.burst(CFrame.new(p), "impacto", 1, colors[2], { scale = if final then 1.3 else 0.75 })
+		Vfx.burst(CFrame.new(p), "sombra", if final then 10 else 6, dark, { scale = if final then 1.4 else 0.9 })
 		Vfx.sphere(p, radius, if final then 5.5 else 3.4, colors[1], 0.34)
 		Vfx.shockwave(kit.towards(p, -d), 0.5, if final then 6 else 4, colors[2], 0.32)
 		Vfx.burst(kit.towards(p, -d), "faisca", if final then 16 else 8, colors[2], { scale = 0.7, spread = 70 })
@@ -965,8 +957,9 @@ local function onOrb(payload: Remotes.SkillFxPayload, lag: number)
 	end)
 end
 
--- Feixe de Mana (técnica do raio-laser): miolo branco e feixe largo que correm, raio que pisca em volta, duas espirais
--- girando no eixo do feixe, círculos rúnicos nas mãos e no alvo e anéis que nascem nas mãos.
+-- Feixe de Mana (técnica do raio-laser): miolo branco e feixe largo que correm, dois raios entalhados que estalam em
+-- volta (tutorial do raio), duas espirais girando no eixo do feixe, círculos rúnicos nas mãos e no alvo e anéis que
+-- nascem nas mãos.
 local function onManaBeam(payload: Remotes.SkillFxPayload, lag: number)
 	local origin, target = payload.origin, payload.target
 	if not origin or not target then
@@ -980,12 +973,14 @@ local function onManaBeam(payload: Remotes.SkillFxPayload, lag: number)
 	AttackSounds.play("Feixe", origin)
 	local a0 = kit.attachmentAt(axis, life)
 	local a1 = kit.attachmentAt(CFrame.lookAt(target, target + direction), life)
-	local OUTER, CORE, BOLT = 4.8, 1.8, 4.2
+	local OUTER, CORE = 4.8, 1.8
 	local outer = Vfx.beam(a0, a1, Vfx.TEX.Feixe, OUTER, COLORS.Mana, 2.5)
 	local core = Vfx.beam(a0, a1, Vfx.TEX.Feixe, CORE, WHITE:Lerp(COLORS.Ciano, 0.25), 6)
-	local bolt = Vfx.beam(a0, a1, Vfx.TEX.Raio1, BOLT, COLORS.Ciano, 0)
-	bolt.TextureMode = Enum.TextureMode.Stretch
-	bolt.Segments = 12
+	-- os raios ficam acesos enquanto o feixe dura e somem com ele
+	local hold = duration / life
+	Vfx.lightning(origin, target, COLORS.Ciano, 0.4, life, hold)
+	local side = axis.RightVector * 0.5
+	Vfx.lightning(origin + side, target - side, COLORS.Lilas, 0.3, life, hold)
 	local spiralFrame = function(): CFrame?
 		return axis
 	end
@@ -1002,8 +997,6 @@ local function onManaBeam(payload: Remotes.SkillFxPayload, lag: number)
 	local crackle = Vfx.emitter(impact, "eletrico", COLORS.Ciano, { scale = 1.4 })
 	crackle.Rate = 12
 	crackle.Enabled = true
-	local textures = { Vfx.TEX.Raio1, Vfx.TEX.Raio2, Vfx.TEX.Raio3 }
-	local nextSwap = 0
 	local pulses = 0
 	Vfx.run(life, function(t: number)
 		local on = math.clamp(t / 0.08, 0, 1)
@@ -1013,14 +1006,6 @@ local function onManaBeam(payload: Remotes.SkillFxPayload, lag: number)
 		outer.Width1 = outer.Width0 * 0.85
 		core.Width0 = CORE * on * (1 - off)
 		core.Width1 = core.Width0
-		bolt.Width0 = BOLT * on * (1 - off)
-		bolt.Width1 = bolt.Width0
-		if t >= nextSwap then
-			nextSwap = t + 0.05
-			bolt.Texture = textures[rng:NextInteger(1, #textures)]
-			bolt.CurveSize0 = rng:NextNumber(-1.2, 1.2)
-			bolt.CurveSize1 = rng:NextNumber(-1.2, 1.2)
-		end
 		if t >= duration then
 			spray.Enabled = false
 			crackle.Enabled = false
