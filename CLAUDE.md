@@ -258,8 +258,10 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     marcadores `KeyframeMarker` no .rbxmx ("Impacto" = "<E|D>:<leve|pesado|final|rajada>", "giro", "foco"; "Carga").
     O `client/Controllers/AttackFxController` escuta o `AnimationPlayed` do Animator de CADA jogador e liga o
     `GetMarkerReachedSignal`: anéis de choque saindo do punho, estrela de impacto, riscos, onda no chão com poeira,
-    punhos fantasmas (Rajada), rastros, carga; no próprio jogador, nos pesados, FOV, linhas na tela e hitstop. Cor =
-    Attribute `CorEfeito` da arma no corpo (GearVisualService). Marcador no tempo 0 pode não disparar (a Carga da Palma
+    punhos fantasmas (Rajada), rastros, carga; no próprio jogador, nos pesados, FOV, linhas na tela e hitstop. Cores
+    (`PALETTES` no controller): uma dominante e uma de destaque por golpe (azul, rosa, amarelo, branco; a Rajada passa
+    por todas, soco a soco); mudar a cor de um emissor muda as partículas que já saíram dele, então cada cor tem o seu
+    emissor. Marcador no tempo 0 pode não disparar (a Carga da Palma
     fica num quadro em 0,02 s). Texturas brancas de `scripts/golpes-texturas.py`, subidas com `assetType "Image"` (o
     id serve direto em Texture; "Decal" não serve) e pré-carregadas (sem isso, as primeiras partículas saem como
     quadrados brancos; imagem recém-subida leva vários minutos em "content representation is being generated").

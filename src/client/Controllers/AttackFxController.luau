@@ -4,8 +4,9 @@
 -- força leve, pesado, final ou rajada) ou "giro"/"foco", e "Carga" ("D" ou "foco"). Este controller escuta o Animator
 -- de cada personagem de jogador: a animação replica para os outros clientes e os marcadores disparam em cada um, então
 -- todo mundo vê o efeito na hora do golpe, sem Remote.
--- Texturas próprias, brancas (o jogo tinge): scripts/golpes-texturas.py. Cor = Attribute "CorEfeito" da arma no corpo
--- (GearVisualService: Osso roxo, Cristal ciano); sem arma, o azul arcano da ART BIBLE.
+-- Texturas próprias, brancas (o jogo tinge): scripts/golpes-texturas.py. Cores (pedido do designer em 12/12: "mais
+-- variação de cores, tipo amarelo, azul, branco, rosa"): cada golpe tem uma cor dominante e uma de destaque (ART BIBLE
+-- 3.3: uma cor dominante por elemento); a Rajada, que é a ultimate, passa por todas, soco a soco.
 -- Só para o próprio jogador, nos golpes pesados: linhas de foco na borda da tela, FOV que pula e uma pausa curta da
 -- animação (hitstop).
 -- ART BIBLE: efeitos curtos (até ~0,6 s), poucos de cada vez e sem brilho forte (Brightness 1, LightEmission < 1).
@@ -27,7 +28,31 @@ local IMAGES = {
 	Linhas = "rbxassetid://126774661782789",
 }
 
-local DEFAULT_COLOR = Color3.fromHex("42A9F5") -- azul arcano (ART BIBLE: "magia e efeitos")
+-- Azul arcano, dourado e lilás da paleta da ART BIBLE (3.2); o rosa é mais vivo que o rosa pastel da interface (o
+-- pastel some nas partículas) e o amarelo um pouco mais claro que o dourado (com o brilho, o dourado puxa para laranja).
+local COLORS = {
+	Azul = Color3.fromHex("42A9F5"),
+	Rosa = Color3.fromHex("FF6FAE"),
+	Amarelo = Color3.fromHex("FFD54A"),
+	Branco = Color3.fromHex("FFFFFF"),
+	Lilas = Color3.fromHex("B79AFF"),
+}
+
+-- main = anéis, estrela, onda no chão e punhos fantasmas; accent = o 2º anel de cada soco, riscos, brilhos e carga.
+type Palette = { main: Color3, accent: Color3 }
+local PALETTES: { [string]: Palette } = {
+	Combo1 = { main = COLORS.Azul, accent = COLORS.Branco }, -- jab
+	Combo2 = { main = COLORS.Rosa, accent = COLORS.Branco }, -- direto
+	Combo3 = { main = COLORS.Amarelo, accent = COLORS.Rosa }, -- gancho final
+	PalmaDeFerro = { main = COLORS.Amarelo, accent = COLORS.Branco },
+	ChuteGiratorio = { main = COLORS.Azul, accent = COLORS.Rosa },
+	FocoInterior = { main = COLORS.Branco, accent = COLORS.Amarelo },
+	RajadaDeCemPunhos = { main = COLORS.Amarelo, accent = COLORS.Rosa }, -- carga e golpe grande do fim
+}
+-- Socos da Rajada: um tom por soco, em roda (o destaque é o tom seguinte).
+local RAJADA_CYCLE: { Color3 } = { COLORS.Azul, COLORS.Rosa, COLORS.Amarelo, COLORS.Branco, COLORS.Lilas }
+local FALLBACK: Palette = { main = COLORS.Azul, accent = COLORS.Branco }
+
 local DUST_COLOR = Color3.fromRGB(214, 196, 168)
 local WHITE = Color3.new(1, 1, 1)
 local VISUAL_NAME = "EquipamentoVisual" -- peça no corpo (GearVisualService)
@@ -212,19 +237,6 @@ local function emitter(parent: Instance, spec: EmitterSpec): ParticleEmitter
 	return e
 end
 
--- Cor da arma no corpo (a luva da mão que bate, ou qualquer peça com cor); sem arma, o azul arcano.
-local function colorOf(character: Model): Color3
-	for _, child in character:GetChildren() do
-		if child.Name == VISUAL_NAME then
-			local color = child:GetAttribute("CorEfeito")
-			if typeof(color) == "Color3" then
-				return color
-			end
-		end
-	end
-	return DEFAULT_COLOR
-end
-
 local function gloveOf(character: Model, side: string): Model?
 	for _, child in character:GetChildren() do
 		if child.Name == VISUAL_NAME and child:IsA("Model") and child:GetAttribute("Categoria") == "Luva" then
@@ -285,31 +297,32 @@ end
 -- ===== Peças do efeito =====
 
 -- Ondas de choque saindo do punho: anéis que nascem pequenos, crescem e andam para a frente, um atrás do outro.
-local function rings(cframe: CFrame, color: Color3, count: number, size: number, speed: number, life: number)
+-- `colors` alterna de anel em anel. Um emissor por anel: mudar a cor de um emissor muda também as partículas que já
+-- saíram dele.
+local function rings(cframe: CFrame, colors: { Color3 }, count: number, size: number, speed: number, life: number)
 	local attachment = attachmentAt(cframe, life + count * 0.05 + 0.1)
-	local e = emitter(attachment, {
-		texture = IMAGES.Anel,
-		orientation = Enum.ParticleOrientation.VelocityPerpendicular,
-		size = seq({ { 0, size * 0.1 }, { 0.25, size * 0.6 }, { 1, size } }),
-		transparency = seq({ { 0, 0.05 }, { 0.55, 0.3 }, { 1, 1 } }),
-		life = NumberRange.new(life),
-		speed = NumberRange.new(speed),
-		color = fade(color),
-		drag = 5,
-		light = 0.55,
-		zOffset = 0.5,
-	})
 	for i = 1, count do
+		local e = emitter(attachment, {
+			texture = IMAGES.Anel,
+			orientation = Enum.ParticleOrientation.VelocityPerpendicular,
+			size = seq({ { 0, size * 0.1 }, { 0.25, size * 0.6 }, { 1, size } }),
+			transparency = seq({ { 0, 0.05 }, { 0.55, 0.3 }, { 1, 1 } }),
+			life = NumberRange.new(life),
+			speed = NumberRange.new(speed * (1 + (i - 1) * 0.4)),
+			color = fade(colors[(i - 1) % #colors + 1]),
+			drag = 5,
+			light = 0.55,
+			zOffset = 0.5,
+		})
 		task.delay((i - 1) * 0.045, function()
 			if e.Parent then
-				e.Speed = NumberRange.new(speed * (1 + (i - 1) * 0.4))
 				e:Emit(1)
 			end
 		end)
 	end
 end
 
--- Estrela de impacto (anime): uma branca por cima de uma na cor da arma.
+-- Estrela de impacto (anime): uma branca por cima de uma colorida.
 local function star(position: Vector3, color: Color3, size: number)
 	local attachment = attachmentAt(CFrame.new(position), 0.3)
 	local colored = emitter(attachment, {
@@ -357,24 +370,26 @@ local function streaks(cframe: CFrame, color: Color3, count: number, spread: num
 end
 
 -- Onda no chão (anel deitado que cresce) e poeira correndo para os lados.
-local function groundWave(position: Vector3, color: Color3, size: number, dust: number)
+local function groundWave(position: Vector3, palette: Palette, size: number, dust: number)
 	local flat = attachmentAt(towards(position, Vector3.yAxis), 0.7)
-	local wave = emitter(flat, {
-		texture = IMAGES.Anel,
-		orientation = Enum.ParticleOrientation.VelocityPerpendicular,
-		size = seq({ { 0, size * 0.15 }, { 0.3, size * 0.7 }, { 1, size } }),
-		transparency = seq({ { 0, 0.1 }, { 0.5, 0.35 }, { 1, 1 } }),
-		life = NumberRange.new(0.38),
-		speed = NumberRange.new(0.4),
-		color = fade(color),
-		rotation = NumberRange.new(0, 360),
-		light = 0.45,
-	})
-	wave:Emit(1)
+	local function wave(color: Color3, scale: number): ParticleEmitter
+		return emitter(flat, {
+			texture = IMAGES.Anel,
+			orientation = Enum.ParticleOrientation.VelocityPerpendicular,
+			size = seq({ { 0, size * 0.15 * scale }, { 0.3, size * 0.7 * scale }, { 1, size * scale } }),
+			transparency = seq({ { 0, 0.1 }, { 0.5, 0.35 }, { 1, 1 } }),
+			life = NumberRange.new(0.38),
+			speed = NumberRange.new(0.4),
+			color = fade(color),
+			rotation = NumberRange.new(0, 360),
+			light = 0.45,
+		})
+	end
+	wave(palette.main, 1):Emit(1)
+	local inner = wave(palette.accent, 0.65)
 	task.delay(0.07, function()
-		if wave.Parent then
-			wave.Size = seq({ { 0, size * 0.1 }, { 0.3, size * 0.45 }, { 1, size * 0.65 } })
-			wave:Emit(1)
+		if inner.Parent then
+			inner:Emit(1)
 		end
 	end)
 	if dust > 0 then
@@ -498,7 +513,7 @@ local function chargeFist(character: Model, side: string, color: Color3)
 end
 
 -- Foco Interior, parte 1: riscos e brilhos convergindo para o peito (uma esfera que segue o tronco).
-local function chargeFocus(character: Model, color: Color3)
+local function chargeFocus(character: Model, palette: Palette)
 	local torso = partOf(character, "UpperTorso")
 	if not torso then
 		return
@@ -513,7 +528,7 @@ local function chargeFocus(character: Model, color: Color3)
 		transparency = seq({ { 0, 0.6 }, { 0.3, 0.15 }, { 1, 0.5 } }),
 		life = NumberRange.new(0.22),
 		speed = NumberRange.new(14),
-		color = fade(color),
+		color = fade(palette.main),
 		rotation = NumberRange.new(0),
 		light = 0.55,
 	})
@@ -523,7 +538,7 @@ local function chargeFocus(character: Model, color: Color3)
 		transparency = seq({ { 0, 0.4 }, { 0.3, 0.1 }, { 1, 0.6 } }),
 		life = NumberRange.new(0.25),
 		speed = NumberRange.new(12),
-		color = fade(color),
+		color = fade(palette.accent),
 		light = 0.6,
 	})
 	for _, e in { lines, sparks } do
@@ -625,17 +640,19 @@ end
 
 -- ===== Marcadores =====
 
-local function onImpact(character: Model, track: AnimationTrack, value: string, isLocal: boolean)
+local rajadaStep: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+local function onImpact(character: Model, track: AnimationTrack, move: string, value: string, isLocal: boolean)
 	local root = partOf(character, "HumanoidRootPart")
 	if not root then
 		return
 	end
-	local color = colorOf(character)
+	local palette = PALETTES[move] or FALLBACK
 
 	if value == "giro" then
 		local waist = root.Position - Vector3.new(0, 0.6, 0)
-		rings(towards(waist, Vector3.yAxis), color, 2, SPIN_RADIUS * 2, 0.6, 0.3)
-		groundWave(floorBelow(character, root), color, SPIN_RADIUS * 2.2, 16)
+		rings(towards(waist, Vector3.yAxis), { palette.main, palette.accent }, 2, SPIN_RADIUS * 2, 0.6, 0.3)
+		groundWave(floorBelow(character, root), palette, SPIN_RADIUS * 2.2, 16)
 		local burst = shapePart(CFrame.new(waist), Vector3.new(3, 0.5, 3), 0.5)
 		local e = emitter(burst, {
 			texture = IMAGES.Risco,
@@ -645,7 +662,7 @@ local function onImpact(character: Model, track: AnimationTrack, value: string, 
 			transparency = seq({ { 0, 0.1 }, { 0.7, 0.3 }, { 1, 1 } }),
 			life = NumberRange.new(0.14, 0.22),
 			speed = NumberRange.new(30, 45),
-			color = fade(color),
+			color = fade(palette.accent),
 			drag = 4,
 			rotation = NumberRange.new(0),
 			light = 0.6,
@@ -660,23 +677,27 @@ local function onImpact(character: Model, track: AnimationTrack, value: string, 
 	if value == "foco" then
 		local torso = partOf(character, "UpperTorso")
 		local chest = if torso then torso.Position else root.Position + Vector3.new(0, 1, 0)
-		star(chest, color, 6)
-		rings(towards(root.Position - Vector3.new(0, 0.4, 0), Vector3.yAxis), color, 2, 12, 0.6, 0.34)
-		groundWave(floorBelow(character, root), color, 16, 12)
+		star(chest, palette.accent, 6)
+		local waist = root.Position - Vector3.new(0, 0.4, 0)
+		rings(towards(waist, Vector3.yAxis), { palette.main, palette.accent }, 2, 12, 0.6, 0.34)
+		groundWave(floorBelow(character, root), palette, 16, 12)
 		local rise = attachmentAt(towards(chest, Vector3.yAxis), 1)
-		local sparks = emitter(rise, {
-			texture = IMAGES.Faisca,
-			size = seq({ { 0, 0.8 }, { 1, 0 } }),
-			transparency = seq({ { 0, 0.05 }, { 1, 0.5 } }),
-			life = NumberRange.new(0.5, 0.8),
-			speed = NumberRange.new(8, 14),
-			color = fade(color),
-			spread = Vector2.new(40, 40),
-			drag = 2,
-			spin = NumberRange.new(-180, 180),
-			light = 0.6,
-		})
-		sparks:Emit(16)
+		-- brilhos subindo em duas cores (um emissor por cor)
+		for _, color in { palette.main, palette.accent } do
+			local sparks = emitter(rise, {
+				texture = IMAGES.Faisca,
+				size = seq({ { 0, 0.8 }, { 1, 0 } }),
+				transparency = seq({ { 0, 0.05 }, { 1, 0.5 } }),
+				life = NumberRange.new(0.5, 0.8),
+				speed = NumberRange.new(8, 14),
+				color = fade(color),
+				spread = Vector2.new(40, 40),
+				drag = 2,
+				spin = NumberRange.new(-180, 180),
+				light = 0.6,
+			})
+			sparks:Emit(8)
+		end
 		if isLocal then
 			fovKick()
 		end
@@ -701,15 +722,31 @@ local function onImpact(character: Model, track: AnimationTrack, value: string, 
 	end
 	direction = direction.Unit
 	local fist = hand.Position + direction * 0.5
+	if strengthText == "rajada" then
+		local step = (rajadaStep[character] or 0) + 1
+		rajadaStep[character] = step
+		palette = {
+			main = RAJADA_CYCLE[(step - 1) % #RAJADA_CYCLE + 1],
+			accent = RAJADA_CYCLE[step % #RAJADA_CYCLE + 1],
+		}
+	end
 
-	rings(towards(fist, direction), color, strength.rings, strength.ringSize, strength.ringSpeed, strength.ringLife)
-	star(fist + direction * 0.4, color, strength.star)
-	streaks(towards(fist, direction), color, strength.streaks, if strength.heavy then 18 else 24)
+	local ringColors = { palette.main, palette.accent }
+	rings(
+		towards(fist, direction),
+		ringColors,
+		strength.rings,
+		strength.ringSize,
+		strength.ringSpeed,
+		strength.ringLife
+	)
+	star(fist + direction * 0.4, palette.main, strength.star)
+	streaks(towards(fist, direction), palette.accent, strength.streaks, if strength.heavy then 18 else 24)
 	if strength.ghosts > 0 then
-		ghostFists(character, side, direction, color, strength.ghosts)
+		ghostFists(character, side, direction, palette.main, strength.ghosts)
 	end
 	if strength.ground then
-		groundWave(floorBelow(character, root), color, strength.ringSize * 1.3, 14)
+		groundWave(floorBelow(character, root), palette, strength.ringSize * 1.3, 14)
 	end
 	if strength.heavy and isLocal then
 		screenLines()
@@ -718,12 +755,12 @@ local function onImpact(character: Model, track: AnimationTrack, value: string, 
 	end
 end
 
-local function onCharge(character: Model, value: string)
-	local color = colorOf(character)
+local function onCharge(character: Model, move: string, value: string)
+	local palette = PALETTES[move] or FALLBACK
 	if value == "foco" then
-		chargeFocus(character, color)
+		chargeFocus(character, palette)
 	elseif value == "D" or value == "E" then
-		chargeFist(character, value, color)
+		chargeFist(character, value, palette.accent)
 	end
 end
 
@@ -800,17 +837,22 @@ local function onTrackPlayed(character: Model, track: AnimationTrack, isLocal: b
 	if not wired[track] then
 		wired[track] = true
 		track:GetMarkerReachedSignal("Impacto"):Connect(function(value: string)
-			onImpact(character, track, value, isLocal)
+			onImpact(character, track, move, value, isLocal)
 		end)
 		track:GetMarkerReachedSignal("Carga"):Connect(function(value: string)
-			onCharge(character, value)
+			onCharge(character, move, value)
 		end)
+	end
+	if move == "RajadaDeCemPunhos" then
+		rajadaStep[character] = 0
 	end
 	local limbs = TRAILS[move]
 	if not limbs then
 		return
 	end
-	local color = ColorSequence.new(colorOf(character):Lerp(WHITE, 0.35))
+	-- o rastro vai da cor dominante (perto do punho) para a de destaque (na ponta)
+	local palette = PALETTES[move] or FALLBACK
+	local color = ColorSequence.new(palette.main:Lerp(WHITE, 0.25), palette.accent)
 	local trails = trailsOf(character, trailCache, limbs)
 	for _, trail in trails do
 		trail.Color = color
