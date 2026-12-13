@@ -467,7 +467,9 @@ Cada classe primária evolui para uma classe avançada (detalhes de habilidades 
     - Rajada: socos secos, carga e estrondo no golpe final.
     - Cada soco varia um pouco a altura. O "pá" médio é reforçado, porque o grave quase não se ouve no celular. Quem
       está perto também ouve: o volume cai com a distância e some a 120 studs.
-  - *A definir:* os efeitos e os sons foram feitos para o grupo ver e ouvir, mas ainda falta conferir com 2 jogadores.
+  - **Conferido com 2 jogadores (12/12):** quem está perto vê os efeitos (cores, rastros, punhos fantasmas, onda no
+    chão) e ouve os sons dos golpes dos outros, na hora do golpe. A câmera, as linhas na tela e a pausa no impacto
+    ficam só para quem golpeia.
 
 ## Morte e checkpoint
 
