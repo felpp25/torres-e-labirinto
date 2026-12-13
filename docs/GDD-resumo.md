@@ -445,6 +445,20 @@ A Torre 2 ficou para depois: o próximo passo são as classes, as habilidades e 
   corpo. Descartados: desenhar os kits das 3 no papel antes de programar; começar pelo Mago (que já tem o kit do Orbe no
   [Ideias.md](Ideias.md)).
 - **Todas as classes precisam vencer a torre sozinhas** (o GDD já pedia isso do tank).
+- **Tela de personagem (decisão do designer, 13/12):**
+  - **4 vagas por conta** (dá uma de cada classe; pode repetir classe). Vagas extras podem virar Game Pass quando houver
+    mais classes. Descartados: 6 vagas e 3 vagas (com 3 não dá para ter as 4 classes).
+  - **Aparece só na 1ª vez:** o jogador novo escolhe a classe ao entrar; depois nasce com o último personagem usado e
+    troca pelo menu lateral (botão Personagens), só no lobby, fora da run. Descartados: a tela a cada entrada (um passo
+    a mais sempre) e um lugar do lobby para trocar (altar ou espelho, que pediria uma peça nova no mundo).
+  - **Apagar pode, com confirmação:** o jogador digita o nome da classe. O nível some para sempre; as peças que o
+    personagem usava voltam ao baú (só apaga se couberem). Gold e o resto da conta não mudam. Descartado: vaga ocupada
+    para sempre.
+  - **Classes ainda não prontas aparecem "Em breve":** os 4 cartões ficam na tela; cada fase acende o da sua classe.
+    Descartado: esconder as classes que ainda não estão prontas.
+  - Regras que vieram junto (eu propus, o designer não mudou): personagem novo começa no nível 1 com a arma inicial da
+    classe; a aparência continua a do avatar (só a arma muda); Gold, baú, poções, história, missões e o acesso às
+    torres são da conta; a Torre 2 continua pedindo nível 10 do personagem, além do acesso da conta.
 - **A decidir na fase de equipamentos (drop com 4 linhas):** hoje o drop sorteia o slot e depois a linha. Com 4 linhas
   em vez de 2, cada peça cai com metade da chance. Simulação (20 mil jogadores, 1 chefão + ~110 mobs por run, ~17 min
   por run), tempo até o conjunto Comum completo da linha do jogador:
