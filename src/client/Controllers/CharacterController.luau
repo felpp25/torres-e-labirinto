@@ -193,13 +193,15 @@ local function preview(key: Types.AttributeName, attributes: Types.Attributes, c
 		local damage = Formulas.damage(100, "Magical", attributes, classDef, weaponPowerFor("Magical"))
 		return `Dano mágico +{math.round(damage - 100)}%`
 	elseif key == "Vitality" then
-		return `Vida máx {fmt(Formulas.maxHealth(classDef, attributes))}`
+		local level = numberAttr(Keys.PlayerAttr.Level)
+		return `Vida máx {fmt(Formulas.maxHealth(classDef, attributes, level))}`
 	elseif key == "Wisdom" then
 		return `Mana máx {fmt(Formulas.maxMana(classDef, attributes))}`
 	elseif key == "Dexterity" then
 		return `Stamina máx {fmt(Formulas.maxStamina(classDef, attributes))}`
 	elseif key == "Defense" then
-		return `Reduz dano em {percent(Formulas.defenseReduction(attributes.Defense))}`
+		-- com a armadura da classe (Guerreiro): é a Defesa que vale no jogo
+		return `Reduz dano em {percent(Formulas.defenseReduction(Formulas.totalDefense(classDef, attributes)))}`
 	else
 		local finds = string.gsub(string.format("%.2f", Formulas.luckFindMultiplier(attributes.Luck)), "%.?0+$", "")
 		local findsText = string.gsub(finds, "%.", ",")
@@ -469,8 +471,9 @@ end
 -- Do golpe mais fraco ao mais forte do combo, com os atributos e o Poder da arma (sem crítico e sem a Defesa do alvo)
 local function damageRange(classDef: Types.ClassDef, attributes: Types.Attributes): string
 	local low, high = math.huge, 0
+	local damageType: Types.DamageType = classDef.comboDamageType -- o Mago ataca com dano mágico
 	for _, hit in classDef.combo do
-		local damage = Formulas.damage(hit.baseDamage, "Physical", attributes, classDef, weaponPowerFor("Physical"))
+		local damage = Formulas.damage(hit.baseDamage, damageType, attributes, classDef, weaponPowerFor(damageType))
 		low, high = math.min(low, damage), math.max(high, damage)
 	end
 	local first, last = math.round(low), math.round(high)
@@ -494,7 +497,9 @@ local function refreshStats()
 	end
 	refreshVitals()
 	setCombat("Damage", damageRange(classDef, effective))
-	setCombat("Defense", percent(Formulas.defenseReduction(effective.Defense)))
+	-- dano que sobra depois da Defesa total e da fragilidade da classe (Mago e Arqueiro recebem mais)
+	local blocked = 1 - Formulas.damageTakenFactor(classDef, effective)
+	setCombat("Defense", if blocked >= 0 then percent(blocked) else `-{percent(-blocked)}`)
 	setCombat("Crit", percent(Formulas.critChance(effective.Luck)))
 	local header = headerLabel
 	if header then
@@ -1388,6 +1393,7 @@ function CharacterController.start()
 			name == Keys.PlayerAttr.UnspentPoints
 			or name == Keys.PlayerAttr.WeaponPower
 			or name == Keys.PlayerAttr.Level
+			or name == Keys.PlayerAttr.ClassId
 			or name == Keys.PlayerAttr.XP
 			or name == Keys.PlayerAttr.Gold
 			or name == Keys.InRunAttr

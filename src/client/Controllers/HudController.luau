@@ -50,7 +50,25 @@ local localPlayer = Players.LocalPlayer
 local LOBBY_NAME = "Lobby 1 - Abismo de Áuren"
 local BOSS_MAX_WIDTH, BOSS_SIDE_SPACE = 560, 800 -- a barra do chefe deixa livres os painéis dos dois lados
 -- ícone de cada habilidade na barra de ações (UiTheme.icons), pelo nome curto dela
-local ABILITY_ICONS: { [string]: string } = { Palma = "Palma", Foco = "Foco", Chute = "Chute", Rajada = "Rajada" }
+-- (o nome curto tem acento; o ícone, não: as quatro classes)
+local ABILITY_ICONS: { [string]: string } = {
+	Palma = "Palma",
+	Foco = "Foco",
+	Chute = "Chute",
+	Rajada = "Rajada",
+	["Lâminas"] = "Laminas",
+	["Bastião"] = "Bastiao",
+	Investida = "Investida",
+	["Juízo"] = "Juizo",
+	Feixe = "Feixe",
+	Correntes = "Correntes",
+	["Proteção"] = "Protecao",
+	["Explosão"] = "Explosao",
+	Perfurante = "Perfurante",
+	Chuva = "Chuva",
+	Veloz = "Veloz",
+	["Ícaro"] = "Icaro",
+}
 -- Como liberar espaço no baú (aviso de baú cheio): vender na loja ou destruir arrastando para fora da mochila.
 local FREE_SPACE_HINT = "Venda algo na loja ou arraste um item para fora da mochila (tecla C) para destruir."
 
@@ -80,6 +98,7 @@ local queueHint: TextLabel? = nil
 local dodgeIcon: SlotView? = nil
 local abilityIcons: { [string]: SlotView } = {} -- por id da habilidade
 local ultimateIcon: SlotView? = nil
+local actionRoot: Frame? = nil -- onde ficam os compartimentos (refeitos na troca de classe)
 local buffLabel: TextLabel? = nil
 local resonanceLabel: TextLabel? = nil
 local canvas: Frame? = nil -- a tela virtual (UiKit.canvas)
@@ -154,20 +173,20 @@ local function buildPlayerPanel(root: Frame)
 	floorLabel = floor
 end
 
-local function buildActions(root: Frame)
-	if not UserInputService.TouchEnabled then
-		local first = ActionBar.position(1)
-		local last = ActionBar.position(ActionBar.potionSlot(#Shop.order))
-		local width = last.X.Offset - first.X.Offset + ActionBar.iconSize + 28
-		local back = UiKit.plate(
-			root,
-			UDim2.fromOffset(width, ActionBar.iconSize + 26),
-			UDim2.new(0.5, first.X.Offset - 14, 1, first.Y.Offset - 12)
-		)
-		back.Name = "ActionBarBack"
-		back.ZIndex = 0
+-- Compartimentos das habilidades da classe do personagem ativo (refeitos quando a classe muda).
+local function buildAbilitySlots()
+	local root = actionRoot
+	if not root then
+		return
 	end
-	dodgeIcon = UiKit.slot(root, ActionBar.iconSize, ActionBar.position(1), "Esquiva", "Q")
+	for _, icon in abilityIcons do
+		icon.frame:Destroy()
+	end
+	table.clear(abilityIcons)
+	if ultimateIcon then
+		ultimateIcon.frame:Destroy()
+		ultimateIcon = nil
+	end
 	local classDef = ClassState.current()
 	for index, abilityId in classDef.abilities do
 		local def = Abilities[abilityId]
@@ -184,6 +203,24 @@ local function buildActions(root: Frame)
 		local iconName = ABILITY_ICONS[ultimateDef.shortName] or "Ataque"
 		ultimateIcon = UiKit.slot(root, ActionBar.iconSize, position, iconName, Hotkeys.ultimate.label)
 	end
+end
+
+local function buildActions(root: Frame)
+	if not UserInputService.TouchEnabled then
+		local first = ActionBar.position(1)
+		local last = ActionBar.position(ActionBar.potionSlot(#Shop.order))
+		local width = last.X.Offset - first.X.Offset + ActionBar.iconSize + 28
+		local back = UiKit.plate(
+			root,
+			UDim2.fromOffset(width, ActionBar.iconSize + 26),
+			UDim2.new(0.5, first.X.Offset - 14, 1, first.Y.Offset - 12)
+		)
+		back.Name = "ActionBarBack"
+		back.ZIndex = 0
+	end
+	dodgeIcon = UiKit.slot(root, ActionBar.iconSize, ActionBar.position(1), "Esquiva", "Q")
+	actionRoot = root
+	buildAbilitySlots()
 	-- Bônus de dano ativo (ex.: Foco Interior), logo acima da barra de ações.
 	local buffPosition = ActionBar.position(1) + UDim2.fromOffset(0, -34)
 	local buff = makeText(root, "", UDim2.fromOffset(240, 20), buffPosition, 18)
@@ -362,6 +399,12 @@ local function update()
 		local ability = Abilities[abilityId]
 		local readyAt = numberAttr(Keys.abilityReadyAttr(abilityId))
 		local affordable = numberAttr(Keys.resourceAttr(ability.resource)) >= ability.cost
+		if ability.kind == "Dash" then
+			-- usos seguidos: a recarga só corre depois do último; o canto mostra quantos ainda restam
+			local left = localPlayer:GetAttribute(Keys.abilityChargesAttr(abilityId))
+			local charges = if typeof(left) == "number" then left else ability.charges
+			icon.corner.Text = if charges < ability.charges then `{charges}` else ""
+		end
 		updateCooldown(icon, readyAt, ability.cooldown, affordable)
 	end
 	-- Ultimate: a cortina escura cobre a parte da barra que falta encher; cheia, o ícone fica dourado.
@@ -763,13 +806,9 @@ local function moveChatWindow()
 	end
 end
 
--- Celular: os compartimentos viram os botões de toque (TouchControls; a barra de baixo some)
-local function giveTouchViews()
+local function giveAbilityTouchViews()
 	if not UserInputService.TouchEnabled then
 		return
-	end
-	if dodgeIcon then
-		TouchControls.setView("Dodge", dodgeIcon)
 	end
 	for index, abilityId in ClassState.current().abilities do
 		local icon = abilityIcons[abilityId]
@@ -780,6 +819,17 @@ local function giveTouchViews()
 	if ultimateIcon then
 		TouchControls.setView("Ultimate", ultimateIcon)
 	end
+end
+
+-- Celular: os compartimentos viram os botões de toque (TouchControls; a barra de baixo some)
+local function giveTouchViews()
+	if not UserInputService.TouchEnabled then
+		return
+	end
+	if dodgeIcon then
+		TouchControls.setView("Dodge", dodgeIcon)
+	end
+	giveAbilityTouchViews()
 	local attack = UiKit.slot(Instance.new("Folder"), ActionBar.iconSize, UDim2.new(), "Ataque", "")
 	TouchControls.setView("Attack", attack)
 end
@@ -788,6 +838,10 @@ function HudController.start()
 	task.spawn(hideDefaultGuis)
 	task.spawn(moveChatWindow)
 	giveTouchViews()
+	ClassState.onChanged(function()
+		buildAbilitySlots()
+		giveAbilityTouchViews()
+	end)
 	Remotes.get("LevelUp").OnClientEvent:Connect(showLevelUp)
 	Remotes.get("GearNotice").OnClientEvent:Connect(onGearNotice)
 	Remotes.get("TowerUnlocked").OnClientEvent:Connect(onTowerUnlocked)

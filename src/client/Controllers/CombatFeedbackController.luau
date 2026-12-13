@@ -23,6 +23,7 @@ local CRIT_COLOR = Color3.fromRGB(255, 220, 60)
 local PLAYER_HIT_COLOR = Color3.fromRGB(255, 70, 70)
 local REWARD_COLOR = Color3.fromRGB(120, 255, 140)
 local HEAL_COLOR = Color3.fromRGB(90, 230, 110)
+local SHIELD_COLOR = Color3.fromRGB(110, 200, 255) -- o escudo da Proteção Mágica segurou o golpe
 local REWARD_TEXT_DURATION = 1.4
 
 local CombatFeedbackController = {}
@@ -150,6 +151,14 @@ local function onCombatFeedback(payload: unknown)
 		local adornee = data.target:FindFirstChild("Head") or data.target.PrimaryPart
 		if adornee and adornee:IsA("BasePart") then
 			floatingText(adornee, `+{data.damage}`, HEAL_COLOR, Vector2.new(90, 36), Combat.damageNumberDuration)
+		end
+		return
+	end
+	if data.isShield == true then
+		-- número azul, sem flash nem tremida: quem apanhou não perdeu vida
+		local adornee = data.target:FindFirstChild("Head") or data.target.PrimaryPart
+		if adornee and adornee:IsA("BasePart") then
+			floatingText(adornee, `({data.damage})`, SHIELD_COLOR, Vector2.new(90, 36), Combat.damageNumberDuration)
 		end
 		return
 	end
