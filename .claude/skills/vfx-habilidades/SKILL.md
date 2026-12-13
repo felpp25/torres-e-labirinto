@@ -29,8 +29,18 @@ folha de quadros a cada ~6 s, depois quadros nos trechos que importam, e a trans
 
 As duas malhas sobem como nova versão do MESMO asset (PATCH `/assets/v1/assets/{id}` com o arquivo); depois copie os
 centros do `.json` para a tabela do cache e rode o cache no Edit (o `InsertService:LoadAsset` já traz a versão nova).
-Prévia sem abrir a janela: `blender -b --factory-startup --python scripts/blender/vfx_anime.py` (PNG em
-`build/vfx-anime/`); `-- --glb` exporta.
+O PATCH às vezes volta "400 Bad request" (página HTML do servidor) com o mesmo arquivo que passa depois: tente de novo.
+
+**Modele no BLENDER ABERTO, pelo MCP do Blender (pedido do designer, 13/12: "não vi você usando o Blender").** O
+designer quer VER a malha nascer na janela dele. Fluxo: `get_addon_status` (telemetria tem de estar `false`) →
+`execute_blender_code` com `sys.path` em `scripts/blender`, `import vfx_anime as VA` + `importlib.reload(VA)` → monte
+as variações lado a lado numa coleção de prévia (com um boneco de cápsulas de ~5 studs para a escala e um material de
+emissão translúcido) → `look` (`mode="angles"`, `shading="rendered"`) → ajuste os números → grave a escolha no `.py`
+(a fonte continua sendo o arquivo) → renomeie as peças da prévia para `Prev_*` (os nomes `Anime_*` ficam para a
+exportação) → `VA.build_all()` + `VA.export(objs, VA.GLB)` ali mesmo. As malhas antigas saem idênticas (ruído com
+semente fixa): confira o `.json` contra a tabela `ANIME` antes de subir. Sem janela (só para lote):
+`blender -b --factory-startup --python scripts/blender/vfx_anime.py` (prévia PNG em `build/vfx-anime/`; `-- --glb`
+exporta).
 
 Os ids das texturas ficam em DOIS lugares (mude os dois juntos): `Vfx.TEX`/`Vfx.PART` no `Vfx.luau` e `TEX` no
 `classes-vfx-modelos.luau`.
@@ -71,6 +81,12 @@ Python (`grid` dá o peso por vértice = ruído de nuvens, `carve` aplica Mask +
    Rate 40, giro 180 e 360/s, velocidade baixa, espalhamento 360, forma de caixa) e **FUMAÇA PRETA** (cor 0,0,0,
    LightEmission 0, vida longa, Rate ~20, velocidade baixa) com **ZOffset menor** (fica atrás do fogo). O contorno
    escuro faz o miolo brilhante saltar. → tipo de partícula `"sombra"` (no `onOrb`: atrás do orbe e no estouro).
+
+**AURA, NÃO FOGO (designer, 13/12):** chama de partícula (`fogo`) em volta do corpo ou da flecha "parece que está
+pegando fogo, um fogaréu". O que ele quer é "aparência flamejante" em forma de AURA de anime (ki): `Vfx.aura`, as cascas
+`Anime_Aura1-4` (gota aberta nos pés, faixas finas e compridas que acabam em ponta acima da cabeça: `aura()` no
+`vfx_anime.py`, freq 7, vfreq 0,5, fade 0,55, limiar 0,45; escolhida no Blender aberto entre 3 desenhos: manchas
+largas e faixas que paravam no peito foram descartadas). Não use o tipo `fogo` em habilidade nova sem o designer pedir.
 
 **E o que já valia (v2):** tempo de anime (abre em 0,05 a 0,15 s com `outCubic`/`outQuint`, some no último terço);
 partículas de flipbook desenhadas; impacto que se SENTE (flash, tremor, impact frame, FOV, cratera, poeira; os fortes
@@ -113,6 +129,13 @@ só no próprio jogador); antecipação antes do golpe grande (círculo rúnico,
   fundos). Cada cor de partícula precisa do SEU emissor (mudar a cor de um emissor muda as partículas já soltas).
 - **Malha do importador gira 180° em Y:** o `Vfx.place` já compensa (`cframe * CFrame.new(Centro * escala) *
   CFrame.Angles(0, π, 0)`). Attachment num ponto da malha: `FLIP_Y:PointToObjectSpace(p - centro)`.
+- **Aura (`Vfx.aura`):** uma língua (uma das 4 cascas, girada ao acaso, nunca a mesma duas vezes seguidas) a cada
+  0,1 s, viva 0,45 s: nasce, sobe 6% da altura, estica de 0,78 a 1,1 e some; a cada 3ª, o tom do meio; a cada 2ª, uma
+  de dentro (raio 0,78, miolo). No corpo: raio 2 e altura 8 × (quadril + meia raiz) / 3 (com 7 as pontas paravam na
+  cabeça), base nos pés (`raiz - (Size.Y/2 + HipHeight)`), mais um `Highlight` na cor (preenchimento 0,82, contorno
+  0,2; é o items[1] da aura: some com o corpo). Projétil rápido (150 studs/s cruza 20 studs em 0,13 s): aura PRESA a
+  ele quase não aparece; use `trail = true` (cada língua fica onde nasceu, acesa já no nascimento) a cada quadro, com
+  a base na ponta e o +Y para trás: `CFrame.lookAt(ponta, ponta + dir) * CFrame.Angles(π/2, 0, 0)`.
 - **O sino (`boom`) abre para +Z:** para ele subir do chão, `CFrame.lookAt(alvo + Vector3.new(0, 2, 0), alvo)`.
 - A "bola branca" que pisca no mob a cada golpe é o hit flash do próprio jogo, não um VFX.
 
@@ -128,7 +151,9 @@ só no próprio jogador); antecipação antes do golpe grande (círculo rúnico,
   girando), `pillar` (feixe de Beams + `wall`), `sphere` (esfera que cresce; `hold`; com `texture` = uma esfera só),
   `orb(raio, cor, vida)` + `orbAt(orb, pos, t)` + `orbEnd(orb)` (esfera que segue um projétil), `tornado` (3 cascas +
   redemoinho; `layers`), `lightning(a, b, cor, largura, vida, hold?)` (`hold` = fração acesa antes de sumir: feixe
-  contínuo usa `duração / vida`).
+  contínuo usa `duração / vida`), `aura(frameOf, cor, AuraOpts)` → função que para (`frameOf()` = base da gota com +Y
+  para onde as línguas sobem, nil = acabou; `radius`, `height`, `rate`, `life`, `duration`, `inner`, `opacity`,
+  `trail`). No controller: `bodyAura(personagem, raiz, cor)` = aura do corpo + contorno.
 - Prontos (textura, v2): `dome`, `spiral` (fita que segue um CFrame), `boom` (sino de choque), `spikes` (espinhos do
   chão), `crater` (pedras e buraco), `beam(a0, a1, textura, largura, cor, velocidade)`, `rune` (círculo rúnico),
   `lightningBeam` (raio antigo por Beam).
@@ -154,8 +179,8 @@ espinhos, cratera, fumaça, estrela de impacto, faíscas de duas cores, flash, i
 4. **Malha nova:** de preferência ENTALHADA no `scripts/blender/vfx_anime.py`: uma função de forma que chama
    `grid(nome, nu, nv, fn, peso, col)` (posição por (u, v) em coordenadas do Roblox e o peso = ruído `clouds`) e
    `carve(ob, limiar, smooth_repeat, twist)`; registre em `build_all()` (uma cópia por camada, com semente e limiar
-   próprios) e no `PREVIEW`. Rode sem argumentos para a prévia (confira as bordas rasgadas e se o limiar não comeu a
-   forma) e `-- --glb` para o GLB; suba como nova versão do asset `87819124324262`, copie o centro do
+   próprios) e no `PREVIEW`. Modele e compare as variações NO BLENDER ABERTO (ver "Onde fica cada coisa"; confira as
+   bordas rasgadas e se o limiar não comeu a forma) e exporte o GLB por lá; suba como nova versão do asset `87819124324262`, copie o centro do
    `VfxAnime.json` para `ANIME` no `classes-vfx-modelos.luau` e rode-o no Edit. Forma que precisa de desenho fino
    (pena, runa, colmeia) → malha com UV no `scripts/blender/vfx.py` + textura (asset `71145320118353`, `MESHES`).
 5. **Textura nova:** função no `scripts/vfx-texturas.py` (BRANCA com alfa; flipbook em grade 2 × 2 ou 4 × 4), suba com

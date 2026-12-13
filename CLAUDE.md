@@ -584,6 +584,10 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     texturas brancas de `scripts/vfx-texturas.py` (ids em `Vfx.TEX`/`PART` e no cache). Cache
     `ReplicatedStorage.ClasseFxModelos.Vfx` por `scripts/classes-vfx-modelos.luau` (rodar no Edit; vive SÓ no place:
     salvar o place depois; v355 = cache da v3). Vídeos de aprovação em `build/videos-vfx/v3/`. Textura em malha de efeito = SÓ `SurfaceAppearance` (montada no Edit, clonada no jogo).
+    **Aura, não fogo (13/12, pedido do designer):** a chama de partículas do Bastião, da Veloz e da Flecha Perfurante
+    "parecia pegando fogo"; agora é `Vfx.aura` (cascas `Anime_Aura1-4`, revisão 4 do asset, v358 = cache com a aura) +
+    contorno `Highlight`. Malha de efeito nova se modela no **Blender aberto pelo MCP** (o designer quer ver), não só
+    com `blender -b`. Vídeos em `build/videos-vfx/v4/`.
     Receitas, o que cada tutorial ensina, regras medidas e o roteiro do vídeo de aprovação: skill
     `.claude/skills/vfx-habilidades`.
   - **Todo campo novo salvo aumenta `PlayerSchema.VERSION`** (mesmo opcional), e também todo valor novo num campo
