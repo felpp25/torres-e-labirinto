@@ -458,7 +458,16 @@ Cada classe primária evolui para uma classe avançada (detalhes de habilidades 
     - Foco: branco com amarelo.
     - Rajada (a ultimate): passa por todas, soco a soco (azul, rosa, amarelo, branco, lilás), e o golpe final sai
       amarelo com rosa.
-  - *A definir:* som dos golpes. Os efeitos foram feitos para o grupo ver, mas ainda falta conferir com 2 jogadores.
+  - **Sons (aprovados pelo designer, 12/12):** os primeiros sons do jogo, feitos por nós. São sintetizados, sem pacote
+    e sem sons da loja, porque muitos de lá foram tirados de outros jogos.
+    - Combo: corte do ar e "pá" nos dois primeiros socos; corte mais grave e estrondo no gancho.
+    - Palma: energia subindo e estrondo.
+    - Chute: corte do ar de dois picos e estrondo mais agudo.
+    - Foco: brilho que sobe e explosão de energia com sino e brilhinhos.
+    - Rajada: socos secos, carga e estrondo no golpe final.
+    - Cada soco varia um pouco a altura. O "pá" médio é reforçado, porque o grave quase não se ouve no celular. Quem
+      está perto também ouve: o volume cai com a distância e some a 120 studs.
+  - *A definir:* os efeitos e os sons foram feitos para o grupo ver e ouvir, mas ainda falta conferir com 2 jogadores.
 
 ## Morte e checkpoint
 
