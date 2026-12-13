@@ -1346,9 +1346,12 @@ temas").
   lista com crédito do que já tinha feito (etapa antiga cumprida = item cheio; as 4 vitórias e os Fragmentos somam no
   item, até o alvo). Contador salvo acima do alvo (o alvo diminuiu no Balance) desce para o alvo ao carregar.
 - Falas: as do Observador vêm das Crônicas; as de Ariadne, Brokk e Tanu foram aprovadas pelo designer (no código).
-  13/12: a fala de entrada da Ariadne passou a entregar a lista inteira, o Brokk não cita mais o Tanu, a chave pede
-  "Três fragmentos" e saíram as 3 conversas do meio da Ariadne (mobs, sem perder vida, fragmentos). **Essas falas
-  novas aguardam a aprovação do designer.**
+  13/12 (aprovadas pelo designer): a fala de entrada da Ariadne entrega a lista inteira ("Guarde esta lista", "Traga
+  três", "Derrote 150 delas", "vença a torre uma vez sem que o seu grupo perca vida", "Fale com Tanu, na loja, e com
+  Brokk, na Forja", "Faça na ordem que quiser"); o Brokk abre com "Hmpf. Ariadne mandou você." (não cita mais o Tanu:
+  dá para falar com ele primeiro); a chave pede "Três fragmentos"; enquanto a lista não acaba, a Ariadne diz "Ainda
+  falta coisa na lista. Eu espero aqui."; saíram as 3 conversas do meio da Ariadne (mobs, sem perder vida,
+  fragmentos), porque a lista vem de uma vez.
 - *Implementado:* os 4 NPCs no lobby (greybox; "Falar" com F), a caixa de conversa (máquina de escrever, câmera no
   rosto do NPC, o próprio personagem some só na tela dele, prompts e chat escondidos), o menu das Crônicas, o quadro da
   missão no canto direito (pisca quando a etapa muda) e o "!" em cima de quem tem algo novo. O aviso "TORRE 2
