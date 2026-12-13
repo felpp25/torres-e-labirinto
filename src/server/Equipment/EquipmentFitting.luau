@@ -18,6 +18,45 @@ local LIGHT_RANGE = 5 -- luz fraca do Raro, presa na pedra (studs na escala 1)
 local LIGHT_BRIGHTNESS = 1.2
 local RARE_STONE = "PedraRaro" -- o Raro usa a pedra maior; vira "Pedra" na peça montada
 local STONE = "Pedra"
+local AURA = "Aura" -- Attachment das armas das classes onde nasce a aura (partículas e luz na cor da classe)
+local AURA_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
+
+-- Aura da arma (cor da classe): faíscas que sobem devagar e uma luz curta. O Raro solta mais e maiores. Criadas ANTES
+-- do ScaleTo (ele escala partículas e luz junto com a peça).
+local function addAura(attachment: Attachment, color: Color3, rare: boolean)
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Name = "AuraDaArma"
+	sparks.Texture = AURA_TEXTURE
+	sparks.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.25), color)
+	sparks.LightEmission = 1
+	sparks.LightInfluence = 0
+	sparks.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.3, if rare then 0.42 else 0.3),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	sparks.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.2),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	sparks.Lifetime = NumberRange.new(0.6, 1.1)
+	sparks.Speed = NumberRange.new(0.3, 1.2)
+	sparks.SpreadAngle = Vector2.new(180, 180)
+	sparks.Acceleration = Vector3.new(0, 1.5, 0)
+	sparks.RotSpeed = NumberRange.new(-90, 90)
+	sparks.Rate = if rare then 16 else 8
+	sparks.Shape = Enum.ParticleEmitterShape.Sphere
+	sparks.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	sparks.LockedToPart = false
+	sparks.Parent = attachment
+	local light = Instance.new("PointLight")
+	light.Name = "LuzDaArma"
+	light.Color = color
+	light.Range = if rare then 7 else 5
+	light.Brightness = if rare then 1.4 else 0.9
+	light.Shadows = false
+	light.Parent = attachment
+end
 
 -- Estica a peça por eixo (eixos do Handle = os do personagem em repouso), a partir do Handle: tamanho e posição de cada
 -- malha. Exato para malhas giradas de 90° em 90° (as do cache: o importador gira 180° em Y); as soldas são refeitas
@@ -77,6 +116,9 @@ function EquipmentFitting.mount(
 
 	local uniform = if typeof(scale) == "number" then scale else (scale.X * scale.Y * scale.Z) ^ (1 / 3) -- tamanho da luz
 
+	local classGlow = model:GetAttribute(GearVisuals.CLASS_GLOW_ATTR)
+	local glowColor: Color3? = if typeof(classGlow) == "Color3" then classGlow else nil
+
 	-- pedra: só a da raridade
 	local unused = model:FindFirstChild(if rare then STONE else RARE_STONE)
 	if unused then
@@ -100,8 +142,15 @@ function EquipmentFitting.mount(
 			continue
 		end
 		local role = part.Name
+		if role == GearVisuals.CLASS_GLOW_ROLE then
+			part.Color = glowColor or part.Color
+			part.Material = Enum.Material.Neon
+			continue
+		end
 		part.Color = GearVisuals.colorOf(theme, role, rare) or part.Color
-		if rare and table.find(theme.neon, role) then
+		if table.find(theme.glow, role) then
+			part.Material = Enum.Material.Neon
+		elseif rare and table.find(theme.neon, role) then
 			part.Material = Enum.Material.Neon
 			if role == STONE then
 				local light = Instance.new("PointLight")
@@ -112,6 +161,11 @@ function EquipmentFitting.mount(
 				light.Parent = part
 			end
 		end
+	end
+
+	local aura = handle:FindFirstChild(AURA)
+	if glowColor and aura and aura:IsA("Attachment") then
+		addAura(aura, glowColor, rare)
 	end
 
 	if typeof(scale) == "Vector3" then
@@ -140,7 +194,8 @@ end
 
 -- O papel de cada malha (para o validador): as cores de todas as torres.
 function EquipmentFitting.knownRoles(): { [string]: boolean }
-	local roles: { [string]: boolean } = { [RARE_STONE] = true, [GearFit.HANDLE] = true }
+	local roles: { [string]: boolean } =
+		{ [RARE_STONE] = true, [GearFit.HANDLE] = true, [GearVisuals.CLASS_GLOW_ROLE] = true }
 	for _, theme in GearVisuals.themes do
 		for role in theme.colors do
 			roles[role] = true

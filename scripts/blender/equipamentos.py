@@ -53,6 +53,14 @@ I.PALETTE.update(
         "prata_sombra": "#A3B3C8",
         "cristal": "#8ED6E8",
         "brilho_ciano": "#4FF2FF",
+        # armas das classes (13/12): madeira, runas da torre e o brilho de cada classe (Neon no jogo: tons fundos)
+        "madeira": "#8A5A3C",
+        "madeira_azul": "#3F5FA8",
+        "runa_osso": "#7B47F0",
+        "runa_cristal": "#1FC2E0",
+        "brilho_guerreiro": "#FF3B2F",
+        "brilho_mago": "#8B4BFF",
+        "brilho_arqueiro": "#22E58A",
     }
 )
 
@@ -74,6 +82,9 @@ THEMES = {
         "Tiras": "couro_claro",
         "Metal": "osso",
         "Hastes": "osso_sombra",
+        "Lamina": "obsidiana",
+        "Haste": "madeira",
+        "Runa": "runa_osso",
         "forma": "placa",
     },
     "Cristal": {
@@ -90,6 +101,9 @@ THEMES = {
         "Tiras": "prata",
         "Metal": "prata",
         "Hastes": "prata_sombra",
+        "Lamina": "prata",
+        "Haste": "madeira_azul",
+        "Runa": "runa_cristal",
         "forma": "lasca",
     },
 }
@@ -101,10 +115,13 @@ RARE = {
 RARE_STONE_SCALE = 1.3  # a pedra do Raro é maior (o jogo escala a malha "Pedra" do mesmo jeito)
 
 
-def theme(mark, rarity):
+def theme(mark, rarity, glow=None):
+    """Cores de cada papel. `glow` = a classe dona da arma (o papel "Brilho" ganha a cor dela: CLASS_GLOW)."""
     colors = dict(THEMES[mark])
     if rarity == "Raro":
         colors.update(RARE[mark])
+    if glow:
+        colors["Brilho"] = CLASS_GLOW[glow]
     return colors
 
 
@@ -275,6 +292,367 @@ def soco(mark, rarity):
     return "mao"
 
 
+# ------------------------------------------------------------------ armas das classes (EMPUNHADAS, 13/12)
+#
+# Guerreiro (Espada, EspadaLonga), Mago (Orbe, Cajado) e Arqueiro (Arco, Besta). Peça do jogo "Empunhada"
+# (shared/GearFit): presa no pulso, a mão do avatar continua no corpo e SEGURA a arma. Mesmos eixos das luvas (x =
+# direita/fora, y = frente = o lado do polegar, z = cima; origem = o pulso da mão DIREITA; o arco e a besta, da mão
+# esquerda, são a direita espelhada). O cabo passa pelo meio da mão fechada (GRIP) de trás para a frente (eixo y) e a
+# arma sai para +y: com o braço pendurado aponta para a frente; com o braço esticado à frente, para cima (as animações
+# das classes contam com isso). A lâmina é um plano y-z (o fio em cima e embaixo, grossura em x); o arco fica no plano
+# y-z com a corda para +z (para o arqueiro, quando ele mira), um pouco girado para fora (CANT) para a corda não
+# atravessar o antebraço.
+# Papéis que BRILHAM em todas as raridades (Neon no jogo): "Brilho" (a cor da CLASSE: Attribute CorBrilho do modelo no
+# cache; CLASS_GLOW) e "Runa" (a cor da torre). POINTS = pontos para os efeitos (client/Controllers/ClassFxController):
+# Ponta (ponta da lâmina, centro do orbe, descanso da flecha), Base (começo da lâmina) e Aura (onde nascem as
+# partículas), no espaço do pulso da mão direita.
+GRIP = (0.04, 0.12, -0.25)  # meio da mão fechada (scripts/animacoes-classes.py: GRIP do ClassFxController)
+CLASS_GLOW = {"Warrior": "brilho_guerreiro", "Mage": "brilho_mago", "Archer": "brilho_arqueiro"}
+POINTS = {}
+CANT = 30  # graus: giro do arco e da besta em volta do cabo, para fora
+
+
+def _bridge(bm, rings):
+    """Faces entre anéis seguidos (anel de 1 vértice = ponta) e tampas nas pontas abertas."""
+    n = max(len(r) for r in rings)
+    for a, b in zip(rings, rings[1:]):
+        if len(a) == 1 and len(b) == 1:
+            continue
+        if len(a) == 1:
+            for i in range(n):
+                bm.faces.new((a[0], b[(i + 1) % n], b[i]))
+        elif len(b) == 1:
+            for i in range(n):
+                bm.faces.new((a[i], a[(i + 1) % n], b[0]))
+        else:
+            for i in range(n):
+                bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    if len(rings[0]) > 1:
+        bm.faces.new(list(reversed(rings[0])))
+    if len(rings[-1]) > 1:
+        bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
+def blade_section(w, t):
+    """Seção da lâmina (x, z): fio em cima e embaixo, faces planas dos lados (a parte do meio é a mais grossa)."""
+    return [(0.0, w), (t, w * 0.38), (t, -w * 0.38), (0.0, -w), (-t, -w * 0.38), (-t, w * 0.38)]
+
+
+def bm_blade(stations, section=blade_section):
+    """Lâmina por estações ao longo de y: [(y, meia largura, meia grossura)]; largura 0 = a ponta."""
+    bm = bmesh.new()
+    rings = []
+    for y, w, t in stations:
+        if w <= 1e-6:
+            rings.append([bm.verts.new((0.0, y, 0.0))])
+        else:
+            rings.append([bm.verts.new((x, y, z)) for x, z in section(w, t)])
+    return _bridge(bm, rings)
+
+
+def tube_path(points, radii, n=6, flat=1.0):
+    """Tubo ao longo de uma linha 3D com o raio de cada ponto (0 = ponta). `flat` achata no eixo que não é x."""
+    bm = bmesh.new()
+    pts = [I.Vector(p) for p in points]
+    rings = []
+    for i, p in enumerate(pts):
+        d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        ref = I.Vector((1, 0, 0)) if abs(d.x) < 0.9 else I.Vector((0, 0, 1))
+        a = (ref - d * ref.dot(d)).normalized()
+        b = d.cross(a)
+        r = radii[i]
+        if r <= 1e-6:
+            rings.append([bm.verts.new(p)])
+            continue
+        ring = []
+        for k in range(n):
+            t = 2 * math.pi * k / n
+            ring.append(bm.verts.new(p + a * (math.cos(t) * r) + b * (math.sin(t) * r * flat)))
+        rings.append(ring)
+    return _bridge(bm, rings)
+
+
+def prism_yz(points, depth, x=0.0):
+    """Polígono no plano y-z (pontos (y, z)) com grossura `depth` em x, centrado em `x`."""
+    bm = I.bm_prism(list(points), depth)  # (x, z) extrudado em y
+    rotate(bm, "Z", 90)  # (x, y, z) -> (-y, x, z)
+    return move(bm, x=x)
+
+
+def mirror_z(points):
+    return [(y, -z) for y, z in reversed(points)]
+
+
+def cyl_y(r, y0, y1, n=10, r2=None):
+    """Cilindro no eixo y, de y0 (raio r) a y1 (raio r2)."""
+    return move(rotate(bm_cylinder(r, y1 - y0, n=n, r2=r2), "X", -90), y=(y0 + y1) / 2)
+
+
+def lathe_y(profile, n=12):
+    """Perfil (raio, y) girado em volta do eixo y."""
+    return rotate(I.bm_lathe(profile, n), "X", -90)
+
+
+def rune_diamonds(c, ys, size, x, role="Runa", name="Runa"):
+    """Losangos que brilham nas duas faces de uma lâmina (x = meia grossura no meio)."""
+    for i, y in enumerate(ys):
+        s = size * (1 - 0.12 * i)
+        diamond = [(y - s, 0.0), (y, s * 0.55), (y + s, 0.0), (y, -s * 0.55)]
+        for side in (-1, 1):
+            rpart(role, f"{name}{i}{'E' if side < 0 else 'D'}", prism_yz(diamond, 0.02, x=side * x), c)
+
+
+def wrapped_grip(c, y0, y1, r=0.105, bands=3):
+    """Cabo de couro (tecido) com tiras."""
+    rpart("Cabo", "Cabo", cyl_y(r, y0, y1), c)
+    for i in range(bands):
+        y = y0 + (y1 - y0) * (i + 0.5) / bands
+        rpart("Tiras", f"Tira{i}", cyl_y(r + 0.022, y - 0.035, y + 0.035), c, bevel=0.01)
+
+
+def held(shape, points, ry=0.0):
+    """Guarda os pontos dos efeitos (no espaço da arma: em GRIP, girada `ry` graus em volta do cabo) no espaço do
+    pulso."""
+    a = math.radians(ry)
+    out = {}
+    for k, (x, y, z) in points.items():
+        rx, rz = x * math.cos(a) + z * math.sin(a), -x * math.sin(a) + z * math.cos(a)
+        out[k] = (round(GRIP[0] + rx, 3), round(y, 3), round(GRIP[2] + rz, 3))
+    POINTS[shape] = out
+
+
+def espada(mark, rarity, glow="Warrior"):
+    """Espada Média ("lâmina dracônica"): lâmina larga de obsidiana (prata) com o fio que brilha na cor do Guerreiro e
+    uma fileira de runas no meio; guarda em asas de dragão com a pedra no centro; pomo de osso com pedra."""
+    c = theme(mark, rarity, glow)
+    with I.placed(I.place(GRIP[0], 0, GRIP[2])):
+        wrapped_grip(c, -0.42, 0.52)
+        rpart("Metal", "Pomo", move(scale(bm_ico(0.17, 1), 1, 1.2, 1), y=-0.56), c, bevel=0.02)
+        rpart("Metal", "PomoPonta", cyl_y(0.07, -0.78, -0.68, n=8, r2=0.11), c)
+        for side in (-1, 1):
+            stone(c, rarity, side * 0.13, -0.56, 0.0, flat="x", size=0.075)
+        # guarda: bloco do meio + asas varridas para a frente (e um esporão para trás)
+        rpart("Metal", "Guarda", move(bm_cube(0.24, 0.2, 0.5), y=0.6), c, bevel=0.05)
+        wing = [(0.5, 0.17), (0.7, 0.2), (0.8, 0.37), (1.02, 0.7), (0.82, 0.6), (0.62, 0.47), (0.5, 0.3)]
+        spur = [(0.52, 0.27), (0.47, 0.44), (0.34, 0.58), (0.4, 0.4), (0.44, 0.27)]
+        for i, poly in enumerate((wing, mirror_z(wing))):
+            rpart("Metal", f"Asa{i}", prism_yz(poly, 0.15), c, bevel=0.03)
+        for i, poly in enumerate((spur, mirror_z(spur))):
+            rpart("Faixa", f"Esporao{i}", prism_yz(poly, 0.1), c, bevel=0.02)
+        for side in (-1, 1):
+            stone(c, rarity, side * 0.13, 0.6, 0.0, flat="x", size=0.1)
+        # lâmina: o miolo (Lamina) é mais estreito e mais grosso; o fio (Brilho) aparece só nas bordas
+        outline = [(0.66, 0.24), (0.95, 0.27), (1.7, 0.3), (2.5, 0.3), (3.05, 0.25), (3.45, 0.13), (3.75, 0.0)]
+        rpart("Brilho", "Fio", bm_blade([(y, w, 0.04 if w else 0) for y, w in outline]), c)
+        core = [(y, w * 0.74, 0.075) for y, w in outline[:-1]] + [(3.62, 0.0, 0.0)]
+        rpart("Lamina", "Lamina", bm_blade(core), c)
+        rune_diamonds(c, (1.0, 1.42, 1.82, 2.2, 2.56), 0.13, 0.078)
+    held("Espada", {"Ponta": (0, 3.75, 0), "Base": (0, 0.7, 0), "Aura": (0, 2.0, 0)})
+    return "arma"
+
+
+def espada_longa(mark, rarity, glow="Warrior"):
+    """Espada Longa ("presa do dragão"): cabo de duas mãos, guarda em cabeça de dragão com chifres varridos para trás e
+    olhos que brilham, lâmina longa com o fio aceso e um sulco de runa no meio; pomo em garra segurando a pedra."""
+    c = theme(mark, rarity, glow)
+    with I.placed(I.place(GRIP[0], 0, GRIP[2])):
+        wrapped_grip(c, -0.78, 0.58, r=0.1, bands=4)
+        # pomo: garra de três dedos em volta da pedra
+        rpart("Metal", "Pomo", cyl_y(0.15, -0.9, -0.78, n=8, r2=0.12), c, bevel=0.02)
+        k = RARE_STONE_SCALE if rarity == "Raro" else 1
+        rpart("Pedra", "Pedra", move(bm_ico(0.13 * k, 1), y=-1.05), c)
+        for i in range(3):
+            a = math.radians(90 + 120 * i)
+            ca, sa = math.cos(a), math.sin(a)
+            claw = [(ca * 0.1, -0.88, sa * 0.1), (ca * 0.2, -1.0, sa * 0.2), (ca * 0.12, -1.16, sa * 0.12)]
+            rpart("Faixa", f"Garra{i}", tube_path(claw, (0.05, 0.04, 0.0), n=5), c)
+        # cabeça de dragão: focinho para a frente, mordendo a base da lâmina
+        head = [(0.56, -0.2), (0.66, -0.3), (0.92, -0.2), (1.08, -0.06), (1.08, 0.06), (0.92, 0.2), (0.66, 0.3),
+                (0.56, 0.2)]
+        rpart("Metal", "Cabeca", prism_yz(head, 0.3), c, bevel=0.05)
+        rpart("Metal", "Gola", cyl_y(0.15, 0.56, 0.66, n=8, r2=0.17), c)
+        horn = [(0.62, 0.26), (0.82, 0.32), (0.7, 0.6), (0.36, 0.98), (0.5, 0.62), (0.56, 0.4)]
+        for i, poly in enumerate((horn, mirror_z(horn))):
+            rpart("Faixa", f"Chifre{i}", prism_yz(poly, 0.12), c, bevel=0.025)
+        for side in (-1, 1):
+            rpart("Runa", f"Olho{'E' if side < 0 else 'D'}", move(bm_cube(0.03, 0.1, 0.05), x=side * 0.155, y=0.86,
+                                                                     z=0.12), c)
+            rpart("Runa", f"OlhoB{'E' if side < 0 else 'D'}", move(bm_cube(0.03, 0.1, 0.05), x=side * 0.155, y=0.86,
+                                                                      z=-0.12), c)
+        # lâmina longa com um entalhe perto da base
+        outline = [(1.0, 0.18), (1.25, 0.18), (1.32, 0.23), (2.6, 0.24), (3.9, 0.22), (4.4, 0.14), (4.8, 0.0)]
+        rpart("Brilho", "Fio", bm_blade([(y, w, 0.035 if w else 0) for y, w in outline]), c)
+        core = [(y, w * 0.72, 0.07) for y, w in outline[:-1]] + [(4.66, 0.0, 0.0)]
+        rpart("Lamina", "Lamina", bm_blade(core), c)
+        for side in (-1, 1):
+            groove = [(1.4, 0.0), (1.5, 0.045), (3.9, 0.035), (4.15, 0.0), (3.9, -0.035), (1.5, -0.045)]
+            rpart("Runa", f"Sulco{'E' if side < 0 else 'D'}", prism_yz(groove, 0.02, x=side * 0.072), c)
+    held("EspadaLonga", {"Ponta": (0, 4.8, 0), "Base": (0, 1.05, 0), "Aura": (0, 2.6, 0)})
+    return "arma"
+
+
+def orbe(mark, rarity, glow="Mage"):
+    """Orbe Arcano: cetro curto com quatro garras segurando uma esfera que brilha na cor do Mago, dois aros em volta
+    (a "órbita") e lascas de runa flutuando."""
+    c = theme(mark, rarity, glow)
+    with I.placed(I.place(GRIP[0], 0, GRIP[2])):
+        wrapped_grip(c, -0.36, 0.46, r=0.1, bands=2)
+        rpart("Metal", "Pomo", move(scale(bm_ico(0.13, 1), 1, 1.25, 1), y=-0.47), c, bevel=0.02)
+        rpart("Metal", "Gola", lathe_y([(0.11, 0.44), (0.16, 0.5), (0.2, 0.6), (0.13, 0.66)], n=10), c, bevel=0.02)
+        center = 1.12
+        for i in range(4):
+            a = math.radians(45 + 90 * i)
+            ca, sa = math.cos(a), math.sin(a)
+            prong = [(ca * r, y, sa * r) for r, y in ((0.12, 0.62), (0.3, 0.8), (0.42, 1.04), (0.36, 1.3), (0.22, 1.46))]
+            rpart("Metal", f"Garra{i}", tube_path(prong, (0.06, 0.06, 0.055, 0.04, 0.0), n=5), c)
+        rpart("Brilho", "Orbe", move(bm_ico(0.36, 2), y=center), c)
+        for i, (rx, rz) in enumerate(((62, 20), (-48, -35))):
+            ring = rotate(rotate(bm_torus(0.55, 0.03, n_major=24, n_minor=4), "X", rx), "Z", rz)
+            rpart("Faixa", f"Aro{i}", move(ring, y=center), c)
+        for i, (a, h) in enumerate(((20, 0.35), (140, -0.2), (260, 0.1))):
+            ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+            shard = scale(bm_ico(0.06, 1), 0.7, 2.0, 0.7)
+            rpart("Runa", f"Lasca{i}", move(shard, x=ca * 0.68, y=center + h, z=sa * 0.68), c)
+        for side in (-1, 1):
+            stone(c, rarity, side * 0.2, 0.58, 0.0, flat="x", size=0.06)
+    held("Orbe", {"Ponta": (0, center, 0), "Base": (0, 0.62, 0), "Aura": (0, center, 0)})
+    return "arma"
+
+
+def cajado(mark, rarity, glow="Mage"):
+    """Cajado Lunar: haste longa (madeira) com faixas, cabeça em lua crescente segurando um cristal que brilha na cor do
+    Mago e duas runas flutuando; ponteira embaixo."""
+    c = theme(mark, rarity, glow)
+    with I.placed(I.place(GRIP[0], 0, GRIP[2])):
+        rpart("Haste", "Haste", cyl_y(0.075, -1.7, 3.4, n=8, r2=0.09), c)
+        rpart("Metal", "Ponteira", cyl_y(0.0, -2.0, -1.68, n=8, r2=0.1), c)
+        wrapped_grip(c, -0.36, 0.5, r=0.098, bands=2)
+        for i, y in enumerate((-1.2, 1.15, 2.25, 3.25)):
+            rpart("Faixa", f"Faixa{i}", cyl_y(0.11, y - 0.05, y + 0.05, n=8), c, bevel=0.01)
+        head = 4.05
+        rpart("Metal", "Gola", lathe_y([(0.09, 3.35), (0.17, 3.45), (0.2, 3.55), (0.12, 3.62)], n=10), c, bevel=0.02)
+        # lua crescente no plano y-z, aberta para cima (+y)
+        moon = rotate(rotate(bm_torus(0.56, 0.085, n_major=22, n_minor=5, arc=math.radians(290), closed=False), "Z",
+                             125), "Y", 90)
+        rpart("Metal", "Lua", move(scale(moon, 1, 1, 1), y=head), c, bevel=0.0)
+        for i, a in enumerate((125, 125 + 290)):
+            ar = math.radians(a)
+            # (x, y) do toro -> depois do giro em Y: (0, y, -x)
+            tip_y, tip_z = head + math.sin(ar) * 0.56, -math.cos(ar) * 0.56
+            spike(c, f"Ponta{i}", 0, tip_y, tip_z, (0, 1, 0.35 if i == 0 else -0.35), length=0.26, width=0.07,
+                  role="Faixa")
+        rpart("Brilho", "Cristal", move(scale(bm_ico(0.2, 1), 1, 1.9, 1), y=head + 0.05), c)
+        for side in (-1, 1):
+            rpart("Runa", f"Runa{'E' if side < 0 else 'D'}", move(scale(bm_ico(0.07, 1), 0.7, 1.6, 0.7), y=head + 0.1,
+                                                                    z=side * 0.82), c)
+        for side in (-1, 1):
+            stone(c, rarity, side * 0.1, 3.5, 0.0, flat="x", size=0.07)
+    held("Cajado", {"Ponta": (0, head + 0.05, 0), "Base": (0, 3.4, 0), "Aura": (0, head, 0)})
+    return "arma"
+
+
+def arco(mark, rarity, glow="Archer"):
+    """Arco Espiritual (mão ESQUERDA; modelado na direita e espelhado): braços recurvos de osso (prata) com runas,
+    lâminas em folha nas pontas, corda que brilha na cor do Arqueiro e a pedra no punho."""
+    c = theme(mark, rarity, glow)
+    with I.placed(I.place(GRIP[0], 0, GRIP[2], ry=CANT)):
+        mid = GRIP[1]
+        wrapped_grip(c, -0.3, 0.55, r=0.11, bands=2)
+        rpart("Metal", "Punho", cyl_y(0.13, 0.55, 0.88, n=8, r2=0.1), c, bevel=0.02)
+        rpart("Metal", "PunhoB", cyl_y(0.1, -0.64, -0.3, n=8, r2=0.13), c, bevel=0.02)
+        limb = [(0.86, 0.0), (1.25, 0.08), (1.65, 0.22), (2.05, 0.42), (2.38, 0.58), (2.6, 0.56), (2.74, 0.44)]
+        radii = (0.14, 0.13, 0.115, 0.1, 0.082, 0.065, 0.05)
+        tips = []
+        for i, sign in enumerate((1, -1)):
+            pts = [(0.0, mid + sign * (y - mid), z) for y, z in limb]
+            rpart("Placa", f"Braco{i}", tube_path(pts, radii, n=6, flat=0.55), c)
+            tips.append(pts[-1])
+            # runas ao longo do braço (de frente para o alvo, -z)
+            for j, k in enumerate((1, 2, 3)):
+                (y0, z0), (y1, z1) = limb[k], limb[k + 1]
+                ym, zm = (y0 + y1) / 2, (z0 + z1) / 2
+                gem = move(scale(bm_ico(0.05, 1), 0.8, 1.7, 0.5), y=mid + sign * (ym - mid), z=zm - 0.06)
+                rpart("Runa", f"Runa{i}{j}", gem, c)
+            # lâmina em folha na ponta (varrida para fora)
+            leaf = [(2.5, 0.58), (2.85, 0.76), (3.3, 0.62), (2.98, 0.46), (2.72, 0.38)]
+            leaf = [(mid + sign * (y - mid), z) for y, z in leaf]
+            rpart("Faixa", f"Folha{i}", prism_yz(leaf if sign > 0 else list(reversed(leaf)), 0.06), c, bevel=0.015)
+        # asas do punho (para o alvo, -z): duas penas grandes de cada lado da mão, com a pedra no meio
+        wing = [(0.6, -0.05), (0.9, -0.48), (1.55, -0.78), (1.28, -0.45), (1.8, -0.42), (1.05, -0.06)]
+        for i, sign in enumerate((1, -1)):
+            poly = [(mid + sign * (y - mid), z) for y, z in wing]
+            rpart("Faixa", f"Asa{i}", prism_yz(poly, 0.07, x=0.0), c, bevel=0.015)
+            rpart("Runa", f"Veio{i}", prism_yz([(mid + sign * (y - mid), z) for y, z in
+                                                ((0.78, -0.12), (1.42, -0.62), (0.98, -0.18))], 0.085), c)
+        rpart("Metal", "Disco", move(rotate(bm_cylinder(0.2, 0.1, n=10), "Y", 90), y=mid, z=-0.16), c, bevel=0.02)
+        # corda entre as pontas
+        (_, ya, za), (_, yb, zb) = tips
+        rpart("Brilho", "Corda", tube_path([(0, ya, za + 0.02), (0, yb, zb + 0.02)], (0.022, 0.022), n=5), c)
+        for side in (-1, 1):
+            stone(c, rarity, side * 0.12, 0.72, 0.0, flat="x", size=0.07)
+    held("Arco", {"Ponta": (0, 0.66, -0.12), "Base": (0, 0.66, 0.46), "Aura": (0, 0.66, 0)}, ry=CANT)
+    return "arma"
+
+
+def besta(mark, rarity, glow="Archer"):
+    """Besta (mão ESQUERDA; modelada na direita e espelhada): a mão segura a empunhadura; a coronha fica em cima da mão
+    (do lado do polegar), de trás para a frente (z: +z = o atirador, -z = o alvo), com o arco atravessado na frente, a
+    corda armada e um virote que brilha na cor do Arqueiro."""
+    c = theme(mark, rarity, glow)
+    with I.placed(I.place(GRIP[0], 0, GRIP[2])):
+        top = 0.66  # y do meio da coronha
+        wrapped_grip(c, -0.3, 0.52, r=0.1, bands=2)
+        stock = [(0.0, -1.3), (0.13, -1.25), (0.14, 0.9), (0.2, 1.35), (0.24, 1.55), (0.0, 1.6)]
+        rpart("Haste", "Coronha", move(prism_xz_profile(stock, 0.26), y=top), c, bevel=0.03)
+        rpart("Metal", "Trilho", move(bm_cube(0.08, 0.06, 2.0), y=top + 0.15, z=-0.4), c)
+        for i, z in enumerate((-0.95, 0.2, 0.85)):
+            rpart("Faixa", f"Faixa{i}", move(bm_cube(0.3, 0.34 + 0.06 * i, 0.08), y=top, z=z), c, bevel=0.015)
+        rpart("Metal", "Cabeca", move(bm_cube(0.34, 0.36, 0.34), y=top + 0.02, z=-1.1), c, bevel=0.05)
+        rpart("Metal", "Gatilho", tube_path([(0, top - 0.12, 0.25), (0, top - 0.32, 0.32), (0, top - 0.4, 0.5)],
+                                             (0.035, 0.03, 0.0), n=5), c)
+        for side in (-1, 1):
+            runes = [(-0.85 + 0.0, 0.0), (-0.75, 0.05), (0.05, 0.04), (0.15, 0.0), (0.05, -0.04), (-0.75, -0.05)]
+            rpart("Runa", f"Veio{'E' if side < 0 else 'D'}", move(prism_yz([(y, z) for z, y in runes], 0.02,
+                                                                            x=side * 0.135), y=top), c)
+        # arco atravessado na frente (no plano x-z), curvado para o atirador
+        prod = [(0.0, -1.18), (0.45, -1.12), (0.85, -0.95), (1.15, -0.72), (1.3, -0.62)]
+        tips = []
+        for i, sign in enumerate((1, -1)):
+            pts = [(sign * x, top + 0.05, z) for x, z in prod]
+            rpart("Placa", f"Braco{i}", tube_path(pts, (0.13, 0.12, 0.1, 0.08, 0.06), n=6, flat=0.6), c)
+            tips.append(pts[-1])
+            spike(c, f"Ponta{i}", sign * 1.3, top + 0.05, -0.62, (sign * 0.4, 0, -1), length=0.24, width=0.06,
+                  role="Faixa")
+        rpart("Faixa", "Estribo", move(rotate(bm_torus(0.17, 0.035, n_major=14, n_minor=4), "X", 90), y=top,
+                                          z=-1.46), c)
+        # corda armada (reta, presa na noz) e o virote que brilha
+        (xa, ya, za), (xb, yb, zb) = tips
+        rpart("Brilho", "Corda", tube_path([(xa, ya, za), (0.0, top + 0.12, -0.35), (xb, yb, zb)], (0.02, 0.02, 0.02),
+                                            n=5), c)
+        rpart("Metal", "Noz", move(bm_cube(0.16, 0.12, 0.12), y=top + 0.14, z=-0.35), c, bevel=0.02)
+        rpart("Brilho", "Virote", tube_path([(0, top + 0.22, -0.3), (0, top + 0.22, -1.45)], (0.04, 0.04), n=5), c)
+        rpart("Runa", "VirotePonta", tube_path([(0, top + 0.22, -1.42), (0, top + 0.22, -1.78)], (0.09, 0.0), n=5),
+              c)
+        for side in (-1, 1):
+            stone(c, rarity, side * 0.14, top, 0.55, flat="x", size=0.08)
+    held("Besta", {"Ponta": (0, 0.88, -1.78), "Base": (0, 0.88, -0.3), "Aura": (0, 0.7, -0.9)})
+    return "arma"
+
+
+def prism_xz_profile(points, width):
+    """Perfil lateral (pontos (meia altura em y, z)) de uma peça comprida em z, simétrica em y, com largura `width` em
+    x: a coronha da besta."""
+    poly = [(z, h) for h, z in points] + [(z, -h) for h, z in reversed(points) if h > 0]
+    # polígono no plano z-y extrudado em x: monta no plano y-z e troca y por z
+    bm = prism_yz([(a, b) for a, b in poly], width)
+    for v in bm.verts:
+        v.co.y, v.co.z = v.co.z, v.co.y
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
 # ------------------------------------------------------------------ botas (peças VESTIDAS, padrão do encaixe universal)
 #
 # Modeladas já no corpo, na bota DIREITA (a esquerda é a direita espelhada), em volta do pé de referência: o direito
@@ -407,6 +785,7 @@ ANCHORS = {
     "Cano": (AXIS[0], AXIS[1], 0.0),
     "Luva": (0.0, 0.0, 0.0),
     "Bracal": (FOREARM[0], FOREARM[1], 0.0),
+    "Empunhada": (0.0, 0.0, 0.0),
 }
 
 # Forma (Balance/Gear > model; shared/GearFit.shapes) -> modelo. Todas vestidas (uma peça do jogo por bloco `on`).
@@ -417,17 +796,32 @@ WORN = {
     "BotasGuardiao": botas_guardiao,
 }
 
+# Armas das classes (peça "Empunhada"): forma -> (modelo, lado). O arco e a besta são da mão esquerda.
+HELD = {
+    "Espada": (espada, "D"),
+    "EspadaLonga": (espada_longa, "D"),
+    "Orbe": (orbe, "D"),
+    "Cajado": (cajado, "D"),
+    "Arco": (arco, "E"),
+    "Besta": (besta, "E"),
+}
+
 # nome -> (modelo, marca, raridade)
 MODELS = {}
 for _mark in THEMES:
     for _rarity in ("Comum", "Raro"):
         for _name, _build in WORN.items():
             MODELS[f"{_name}_{_mark}_{_rarity}"] = (_build, _mark, _rarity)
+        for _name, (_build, _side) in HELD.items():
+            MODELS[f"{_name}_{_mark}_{_rarity}"] = (_build, _mark, _rarity)
 
 # Vistas da arma na prévia (a mão direita pendurada): de fora e da frente; de baixo (a face do golpe); de dentro.
 I.VIEWS["mao"] = I.Vector((1.0, 0.4, 0.32))
 I.VIEWS["golpe"] = I.Vector((0.35, 0.6, -1.0))
 I.VIEWS["dentro"] = I.Vector((-1.0, 0.6, 0.25))
+I.VIEWS["arma"] = I.Vector((1.0, 0.18, 0.3))  # arma empunhada: de fora, um pouco de frente e de cima
+I.VIEWS["fio"] = I.Vector((0.25, 0.35, 1.0))  # de cima: a grossura da lâmina e o giro do arco
+I.VIEWS["mira"] = I.Vector((0.7, -0.45, 0.55))  # arco e besta: de fora, por trás (o lado do atirador)
 
 
 def render(name, out_dir, views=None):
@@ -441,6 +835,10 @@ def render(name, out_dir, views=None):
             part("Perna", leg, "pele")
         elif view == "mao":  # o antebraço de referência saindo do braçal (só na prévia)
             part("Antebraco", move(bm_cube(0.8119, 0.9023, 0.95), x=FOREARM[0], y=FOREARM[1], z=0.45), "pele")
+        elif view == "arma":  # a mão fechando no cabo e o antebraço (só na prévia)
+            part("Antebraco", move(bm_cube(0.8119, 0.9023, 0.95), x=FOREARM[0], y=FOREARM[1], z=0.45), "pele")
+            part("Mao", move(bm_cube(0.62, 0.7, 0.52), x=GRIP[0] - 0.04, y=GRIP[1], z=GRIP[2] + 0.02), "pele",
+                 bevel=0.08)
         view = view_name or view
         I.add_lights()
         I.add_camera(view)
@@ -489,6 +887,16 @@ def all_meshes():
     """Nome da malha no GLB -> bmesh, todas vestidas: <Forma>_<Marca>_<Peça>_<Lado>_<papel> (+ ..._PedraRaro na peça
     que tem a pedra); a esquerda (E) é a direita espelhada."""
     meshes = {}
+    for shape, (build, side) in HELD.items():
+        for mark in THEMES:
+            mirror = side == "E"
+            for (_, role), bm in role_meshes(build, mark, "Comum", mirror).items():
+                meshes[f"{shape}_{mark}_Empunhada_{side}_{role}"] = bm
+            for (_, role), bm in role_meshes(build, mark, "Raro", mirror).items():
+                if role == "Pedra":
+                    meshes[f"{shape}_{mark}_Empunhada_{side}_PedraRaro"] = bm
+                else:
+                    bm.free()
     for shape, build in WORN.items():
         for mark in THEMES:
             for side in ("E", "D"):
@@ -521,6 +929,11 @@ def export_glb(path):
     boxes = LB.export_glb(objects, path)
     with open(os.path.splitext(path)[0] + ".json", "w", encoding="utf-8", newline="\n") as fh:
         json.dump(boxes, fh, indent=1, ensure_ascii=False)
+    # pontos dos efeitos das armas, no espaço do pulso da mão DIREITA em coordenadas do Roblox (x, z, -y do Blender):
+    # scripts/equipamentos-modelos.luau (POINTS) põe um Attachment em cada um (a esquerda espelha o x)
+    roblox = {shape: {k: (x, z, -y) for k, (x, y, z) in pts.items()} for shape, pts in POINTS.items()}
+    with open(os.path.splitext(path)[0] + "-pontos.json", "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(roblox, fh, indent=1, ensure_ascii=False)
     print("GLB", path, len(objects), "malhas")
 
 

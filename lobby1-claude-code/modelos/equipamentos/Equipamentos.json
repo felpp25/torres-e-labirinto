@@ -1,4 +1,460 @@
 {
+ "Arco_Cristal_Empunhada_E_Brilho": {
+  "center": [
+   -0.269,
+   0.148,
+   -0.12
+  ],
+  "size": [
+   0.041,
+   0.042,
+   5.24
+  ]
+ },
+ "Arco_Cristal_Empunhada_E_Cabo": {
+  "center": [
+   -0.04,
+   -0.25,
+   -0.125
+  ],
+  "size": [
+   0.215,
+   0.219,
+   0.85
+  ]
+ },
+ "Arco_Cristal_Empunhada_E_Faixa": {
+  "center": [
+   -0.037,
+   -0.259,
+   -0.12
+  ],
+  "size": [
+   0.802,
+   1.342,
+   6.333
+  ]
+ },
+ "Arco_Cristal_Empunhada_E_Metal": {
+  "center": [
+   0.004,
+   -0.349,
+   -0.12
+  ],
+  "size": [
+   0.33,
+   0.44,
+   1.52
+  ]
+ },
+ "Arco_Cristal_Empunhada_E_Pedra": {
+  "center": [
+   -0.04,
+   -0.25,
+   -0.72
+  ],
+  "size": [
+   0.312,
+   0.272,
+   0.119
+  ]
+ },
+ "Arco_Cristal_Empunhada_E_PedraRaro": {
+  "center": [
+   -0.04,
+   -0.25,
+   -0.72
+  ],
+  "size": [
+   0.343,
+   0.317,
+   0.155
+  ]
+ },
+ "Arco_Cristal_Empunhada_E_Placa": {
+  "center": [
+   -0.16,
+   -0.018,
+   -0.12
+  ],
+  "size": [
+   0.482,
+   0.647,
+   5.271
+  ]
+ },
+ "Arco_Cristal_Empunhada_E_Runa": {
+  "center": [
+   0.005,
+   -0.326,
+   -0.12
+  ],
+  "size": [
+   0.603,
+   0.963,
+   4.335
+  ]
+ },
+ "Arco_Cristal_Empunhada_E_Tiras": {
+  "center": [
+   -0.04,
+   -0.25,
+   -0.125
+  ],
+  "size": [
+   0.256,
+   0.258,
+   0.495
+  ]
+ },
+ "Arco_Osso_Empunhada_E_Brilho": {
+  "center": [
+   -0.269,
+   0.148,
+   -0.12
+  ],
+  "size": [
+   0.041,
+   0.042,
+   5.24
+  ]
+ },
+ "Arco_Osso_Empunhada_E_Cabo": {
+  "center": [
+   -0.04,
+   -0.25,
+   -0.125
+  ],
+  "size": [
+   0.215,
+   0.219,
+   0.85
+  ]
+ },
+ "Arco_Osso_Empunhada_E_Faixa": {
+  "center": [
+   -0.037,
+   -0.259,
+   -0.12
+  ],
+  "size": [
+   0.802,
+   1.342,
+   6.333
+  ]
+ },
+ "Arco_Osso_Empunhada_E_Metal": {
+  "center": [
+   0.004,
+   -0.349,
+   -0.12
+  ],
+  "size": [
+   0.33,
+   0.44,
+   1.52
+  ]
+ },
+ "Arco_Osso_Empunhada_E_Pedra": {
+  "center": [
+   -0.04,
+   -0.25,
+   -0.72
+  ],
+  "size": [
+   0.312,
+   0.272,
+   0.119
+  ]
+ },
+ "Arco_Osso_Empunhada_E_PedraRaro": {
+  "center": [
+   -0.04,
+   -0.25,
+   -0.72
+  ],
+  "size": [
+   0.343,
+   0.317,
+   0.155
+  ]
+ },
+ "Arco_Osso_Empunhada_E_Placa": {
+  "center": [
+   -0.16,
+   -0.018,
+   -0.12
+  ],
+  "size": [
+   0.482,
+   0.647,
+   5.271
+  ]
+ },
+ "Arco_Osso_Empunhada_E_Runa": {
+  "center": [
+   0.005,
+   -0.326,
+   -0.12
+  ],
+  "size": [
+   0.603,
+   0.963,
+   4.335
+  ]
+ },
+ "Arco_Osso_Empunhada_E_Tiras": {
+  "center": [
+   -0.04,
+   -0.25,
+   -0.125
+  ],
+  "size": [
+   0.256,
+   0.258,
+   0.495
+  ]
+ },
+ "Besta_Cristal_Empunhada_E_Brilho": {
+  "center": [
+   -0.04,
+   -1.125,
+   -0.804
+  ],
+  "size": [
+   2.608,
+   1.15,
+   0.227
+  ]
+ },
+ "Besta_Cristal_Empunhada_E_Cabo": {
+  "center": [
+   -0.04,
+   -0.25,
+   -0.11
+  ],
+  "size": [
+   0.19,
+   0.2,
+   0.82
+  ]
+ },
+ "Besta_Cristal_Empunhada_E_Faixa": {
+  "center": [
+   -0.036,
+   -0.635,
+   -0.66
+  ],
+  "size": [
+   2.799,
+   2.55,
+   0.46
+  ]
+ },
+ "Besta_Cristal_Empunhada_E_Haste": {
+  "center": [
+   -0.04,
+   -0.095,
+   -0.66
+  ],
+  "size": [
+   0.26,
+   2.889,
+   0.468
+  ]
+ },
+ "Besta_Cristal_Empunhada_E_Metal": {
+  "center": [
+   -0.04,
+   -0.65,
+   -0.56
+  ],
+  "size": [
+   0.34,
+   2.0,
+   0.6
+  ]
+ },
+ "Besta_Cristal_Empunhada_E_Pedra": {
+  "center": [
+   -0.04,
+   0.3,
+   -0.66
+  ],
+  "size": [
+   0.366,
+   0.2,
+   0.136
+  ]
+ },
+ "Besta_Cristal_Empunhada_E_PedraRaro": {
+  "center": [
+   -0.04,
+   0.3,
+   -0.66
+  ],
+  "size": [
+   0.392,
+   0.26,
+   0.177
+  ]
+ },
+ "Besta_Cristal_Empunhada_E_Placa": {
+  "center": [
+   -0.04,
+   -1.189,
+   -0.71
+  ],
+  "size": [
+   2.667,
+   0.739,
+   0.135
+  ]
+ },
+ "Besta_Cristal_Empunhada_E_Runa": {
+  "center": [
+   -0.04,
+   -1.065,
+   -0.788
+  ],
+  "size": [
+   0.29,
+   1.93,
+   0.356
+  ]
+ },
+ "Besta_Cristal_Empunhada_E_Tiras": {
+  "center": [
+   -0.04,
+   -0.25,
+   -0.11
+  ],
+  "size": [
+   0.232,
+   0.238,
+   0.48
+  ]
+ },
+ "Besta_Osso_Empunhada_E_Brilho": {
+  "center": [
+   -0.04,
+   -1.125,
+   -0.804
+  ],
+  "size": [
+   2.608,
+   1.15,
+   0.227
+  ]
+ },
+ "Besta_Osso_Empunhada_E_Cabo": {
+  "center": [
+   -0.04,
+   -0.25,
+   -0.11
+  ],
+  "size": [
+   0.19,
+   0.2,
+   0.82
+  ]
+ },
+ "Besta_Osso_Empunhada_E_Faixa": {
+  "center": [
+   -0.04,
+   -0.635,
+   -0.66
+  ],
+  "size": [
+   2.801,
+   2.55,
+   0.46
+  ]
+ },
+ "Besta_Osso_Empunhada_E_Haste": {
+  "center": [
+   -0.04,
+   -0.095,
+   -0.66
+  ],
+  "size": [
+   0.26,
+   2.889,
+   0.468
+  ]
+ },
+ "Besta_Osso_Empunhada_E_Metal": {
+  "center": [
+   -0.04,
+   -0.65,
+   -0.56
+  ],
+  "size": [
+   0.34,
+   2.0,
+   0.6
+  ]
+ },
+ "Besta_Osso_Empunhada_E_Pedra": {
+  "center": [
+   -0.04,
+   0.3,
+   -0.66
+  ],
+  "size": [
+   0.366,
+   0.2,
+   0.136
+  ]
+ },
+ "Besta_Osso_Empunhada_E_PedraRaro": {
+  "center": [
+   -0.04,
+   0.3,
+   -0.66
+  ],
+  "size": [
+   0.392,
+   0.26,
+   0.177
+  ]
+ },
+ "Besta_Osso_Empunhada_E_Placa": {
+  "center": [
+   -0.04,
+   -1.189,
+   -0.71
+  ],
+  "size": [
+   2.667,
+   0.739,
+   0.135
+  ]
+ },
+ "Besta_Osso_Empunhada_E_Runa": {
+  "center": [
+   -0.04,
+   -1.065,
+   -0.788
+  ],
+  "size": [
+   0.29,
+   1.93,
+   0.356
+  ]
+ },
+ "Besta_Osso_Empunhada_E_Tiras": {
+  "center": [
+   -0.04,
+   -0.25,
+   -0.11
+  ],
+  "size": [
+   0.232,
+   0.238,
+   0.48
+  ]
+ },
  "BotasCombatente_Cristal_Bota_D_Couro": {
   "center": [
    0.005,
@@ -767,6 +1223,654 @@
    0.185
   ]
  },
+ "Cajado_Cristal_Empunhada_D_Brilho": {
+  "center": [
+   0.04,
+   -0.25,
+   -4.1
+  ],
+  "size": [
+   0.358,
+   0.4,
+   0.646
+  ]
+ },
+ "Cajado_Cristal_Empunhada_D_Cabo": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.07
+  ],
+  "size": [
+   0.186,
+   0.196,
+   0.86
+  ]
+ },
+ "Cajado_Cristal_Empunhada_D_Faixa": {
+  "center": [
+   0.04,
+   -0.25,
+   -1.742
+  ],
+  "size": [
+   0.212,
+   0.858,
+   5.984
+  ]
+ },
+ "Cajado_Cristal_Empunhada_D_Haste": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.85
+  ],
+  "size": [
+   0.18,
+   0.18,
+   5.1
+  ]
+ },
+ "Cajado_Cristal_Empunhada_D_Metal": {
+  "center": [
+   0.04,
+   -0.25,
+   -1.289
+  ],
+  "size": [
+   0.388,
+   1.289,
+   6.578
+  ]
+ },
+ "Cajado_Cristal_Empunhada_D_Pedra": {
+  "center": [
+   0.04,
+   -0.25,
+   -3.5
+  ],
+  "size": [
+   0.275,
+   0.175,
+   0.119
+  ]
+ },
+ "Cajado_Cristal_Empunhada_D_PedraRaro": {
+  "center": [
+   0.04,
+   -0.25,
+   -3.5
+  ],
+  "size": [
+   0.298,
+   0.227,
+   0.155
+  ]
+ },
+ "Cajado_Cristal_Empunhada_D_Runa": {
+  "center": [
+   0.04,
+   -0.25,
+   -4.15
+  ],
+  "size": [
+   0.088,
+   1.738,
+   0.191
+  ]
+ },
+ "Cajado_Cristal_Empunhada_D_Tiras": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.07
+  ],
+  "size": [
+   0.228,
+   0.234,
+   0.5
+  ]
+ },
+ "Cajado_Osso_Empunhada_D_Brilho": {
+  "center": [
+   0.04,
+   -0.25,
+   -4.1
+  ],
+  "size": [
+   0.358,
+   0.4,
+   0.646
+  ]
+ },
+ "Cajado_Osso_Empunhada_D_Cabo": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.07
+  ],
+  "size": [
+   0.186,
+   0.196,
+   0.86
+  ]
+ },
+ "Cajado_Osso_Empunhada_D_Faixa": {
+  "center": [
+   0.04,
+   -0.25,
+   -1.754
+  ],
+  "size": [
+   0.212,
+   0.837,
+   6.008
+  ]
+ },
+ "Cajado_Osso_Empunhada_D_Haste": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.85
+  ],
+  "size": [
+   0.18,
+   0.18,
+   5.1
+  ]
+ },
+ "Cajado_Osso_Empunhada_D_Metal": {
+  "center": [
+   0.04,
+   -0.25,
+   -1.289
+  ],
+  "size": [
+   0.388,
+   1.289,
+   6.578
+  ]
+ },
+ "Cajado_Osso_Empunhada_D_Pedra": {
+  "center": [
+   0.04,
+   -0.25,
+   -3.5
+  ],
+  "size": [
+   0.275,
+   0.175,
+   0.119
+  ]
+ },
+ "Cajado_Osso_Empunhada_D_PedraRaro": {
+  "center": [
+   0.04,
+   -0.25,
+   -3.5
+  ],
+  "size": [
+   0.298,
+   0.227,
+   0.155
+  ]
+ },
+ "Cajado_Osso_Empunhada_D_Runa": {
+  "center": [
+   0.04,
+   -0.25,
+   -4.15
+  ],
+  "size": [
+   0.088,
+   1.738,
+   0.191
+  ]
+ },
+ "Cajado_Osso_Empunhada_D_Tiras": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.07
+  ],
+  "size": [
+   0.228,
+   0.234,
+   0.5
+  ]
+ },
+ "Espada_Cristal_Empunhada_D_Brilho": {
+  "center": [
+   0.04,
+   -0.25,
+   -2.205
+  ],
+  "size": [
+   0.08,
+   0.6,
+   3.09
+  ]
+ },
+ "Espada_Cristal_Empunhada_D_Cabo": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.05
+  ],
+  "size": [
+   0.2,
+   0.21,
+   0.94
+  ]
+ },
+ "Espada_Cristal_Empunhada_D_Faixa": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.43
+  ],
+  "size": [
+   0.1,
+   1.131,
+   0.168
+  ]
+ },
+ "Espada_Cristal_Empunhada_D_Lamina": {
+  "center": [
+   0.04,
+   -0.25,
+   -2.14
+  ],
+  "size": [
+   0.15,
+   0.444,
+   2.96
+  ]
+ },
+ "Espada_Cristal_Empunhada_D_Metal": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.112
+  ],
+  "size": [
+   0.291,
+   1.373,
+   1.783
+  ]
+ },
+ "Espada_Cristal_Empunhada_D_Pedra": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.031
+  ],
+  "size": [
+   0.367,
+   0.25,
+   1.309
+  ]
+ },
+ "Espada_Cristal_Empunhada_D_PedraRaro": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.034
+  ],
+  "size": [
+   0.4,
+   0.325,
+   1.354
+  ]
+ },
+ "Espada_Cristal_Empunhada_D_Runa": {
+  "center": [
+   0.04,
+   -0.25,
+   -1.749
+  ],
+  "size": [
+   0.176,
+   0.143,
+   1.758
+  ]
+ },
+ "Espada_Cristal_Empunhada_D_Tiras": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.05
+  ],
+  "size": [
+   0.242,
+   0.248,
+   0.697
+  ]
+ },
+ "Espada_Osso_Empunhada_D_Brilho": {
+  "center": [
+   0.04,
+   -0.25,
+   -2.205
+  ],
+  "size": [
+   0.08,
+   0.6,
+   3.09
+  ]
+ },
+ "Espada_Osso_Empunhada_D_Cabo": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.05
+  ],
+  "size": [
+   0.2,
+   0.21,
+   0.94
+  ]
+ },
+ "Espada_Osso_Empunhada_D_Faixa": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.43
+  ],
+  "size": [
+   0.1,
+   1.131,
+   0.168
+  ]
+ },
+ "Espada_Osso_Empunhada_D_Lamina": {
+  "center": [
+   0.04,
+   -0.25,
+   -2.14
+  ],
+  "size": [
+   0.15,
+   0.444,
+   2.96
+  ]
+ },
+ "Espada_Osso_Empunhada_D_Metal": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.112
+  ],
+  "size": [
+   0.291,
+   1.373,
+   1.783
+  ]
+ },
+ "Espada_Osso_Empunhada_D_Pedra": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.031
+  ],
+  "size": [
+   0.367,
+   0.25,
+   1.309
+  ]
+ },
+ "Espada_Osso_Empunhada_D_PedraRaro": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.034
+  ],
+  "size": [
+   0.4,
+   0.325,
+   1.354
+  ]
+ },
+ "Espada_Osso_Empunhada_D_Runa": {
+  "center": [
+   0.04,
+   -0.25,
+   -1.749
+  ],
+  "size": [
+   0.176,
+   0.143,
+   1.758
+  ]
+ },
+ "Espada_Osso_Empunhada_D_Tiras": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.05
+  ],
+  "size": [
+   0.242,
+   0.248,
+   0.697
+  ]
+ },
+ "EspadaLonga_Cristal_Empunhada_D_Brilho": {
+  "center": [
+   0.04,
+   -0.25,
+   -2.9
+  ],
+  "size": [
+   0.07,
+   0.48,
+   3.8
+  ]
+ },
+ "EspadaLonga_Cristal_Empunhada_D_Cabo": {
+  "center": [
+   0.04,
+   -0.25,
+   0.1
+  ],
+  "size": [
+   0.19,
+   0.2,
+   1.36
+  ]
+ },
+ "EspadaLonga_Cristal_Empunhada_D_Faixa": {
+  "center": [
+   0.044,
+   -0.25,
+   0.175
+  ],
+  "size": [
+   0.419,
+   1.923,
+   1.97
+  ]
+ },
+ "EspadaLonga_Cristal_Empunhada_D_Lamina": {
+  "center": [
+   0.04,
+   -0.25,
+   -2.83
+  ],
+  "size": [
+   0.14,
+   0.346,
+   3.66
+  ]
+ },
+ "EspadaLonga_Cristal_Empunhada_D_Metal": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.09
+  ],
+  "size": [
+   0.34,
+   0.564,
+   1.98
+  ]
+ },
+ "EspadaLonga_Cristal_Empunhada_D_Pedra": {
+  "center": [
+   0.04,
+   -0.25,
+   1.05
+  ],
+  "size": [
+   0.233,
+   0.26,
+   0.221
+  ]
+ },
+ "EspadaLonga_Cristal_Empunhada_D_PedraRaro": {
+  "center": [
+   0.04,
+   -0.25,
+   1.05
+  ],
+  "size": [
+   0.302,
+   0.338,
+   0.288
+  ]
+ },
+ "EspadaLonga_Cristal_Empunhada_D_Runa": {
+  "center": [
+   0.04,
+   -0.25,
+   -2.48
+  ],
+  "size": [
+   0.34,
+   0.29,
+   3.34
+  ]
+ },
+ "EspadaLonga_Cristal_Empunhada_D_Tiras": {
+  "center": [
+   0.04,
+   -0.25,
+   0.1
+  ],
+  "size": [
+   0.232,
+   0.238,
+   1.09
+  ]
+ },
+ "EspadaLonga_Osso_Empunhada_D_Brilho": {
+  "center": [
+   0.04,
+   -0.25,
+   -2.9
+  ],
+  "size": [
+   0.07,
+   0.48,
+   3.8
+  ]
+ },
+ "EspadaLonga_Osso_Empunhada_D_Cabo": {
+  "center": [
+   0.04,
+   -0.25,
+   0.1
+  ],
+  "size": [
+   0.19,
+   0.2,
+   1.36
+  ]
+ },
+ "EspadaLonga_Osso_Empunhada_D_Faixa": {
+  "center": [
+   0.044,
+   -0.25,
+   0.175
+  ],
+  "size": [
+   0.419,
+   1.923,
+   1.97
+  ]
+ },
+ "EspadaLonga_Osso_Empunhada_D_Lamina": {
+  "center": [
+   0.04,
+   -0.25,
+   -2.83
+  ],
+  "size": [
+   0.14,
+   0.346,
+   3.66
+  ]
+ },
+ "EspadaLonga_Osso_Empunhada_D_Metal": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.09
+  ],
+  "size": [
+   0.34,
+   0.564,
+   1.98
+  ]
+ },
+ "EspadaLonga_Osso_Empunhada_D_Pedra": {
+  "center": [
+   0.04,
+   -0.25,
+   1.05
+  ],
+  "size": [
+   0.233,
+   0.26,
+   0.221
+  ]
+ },
+ "EspadaLonga_Osso_Empunhada_D_PedraRaro": {
+  "center": [
+   0.04,
+   -0.25,
+   1.05
+  ],
+  "size": [
+   0.302,
+   0.338,
+   0.288
+  ]
+ },
+ "EspadaLonga_Osso_Empunhada_D_Runa": {
+  "center": [
+   0.04,
+   -0.25,
+   -2.48
+  ],
+  "size": [
+   0.34,
+   0.29,
+   3.34
+  ]
+ },
+ "EspadaLonga_Osso_Empunhada_D_Tiras": {
+  "center": [
+   0.04,
+   -0.25,
+   0.1
+  ],
+  "size": [
+   0.232,
+   0.238,
+   1.09
+  ]
+ },
  "Luvas_Cristal_Bracal_D_Faixa": {
   "center": [
    0.0,
@@ -1245,6 +2349,198 @@
    0.961,
    0.22,
    1.027
+  ]
+ },
+ "Orbe_Cristal_Empunhada_D_Brilho": {
+  "center": [
+   0.04,
+   -0.25,
+   -1.12
+  ],
+  "size": [
+   0.685,
+   0.72,
+   0.72
+  ]
+ },
+ "Orbe_Cristal_Empunhada_D_Cabo": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.05
+  ],
+  "size": [
+   0.19,
+   0.2,
+   0.82
+  ]
+ },
+ "Orbe_Cristal_Empunhada_D_Faixa": {
+  "center": [
+   0.04,
+   -0.25,
+   -1.12
+  ],
+  "size": [
+   1.101,
+   1.024,
+   0.92
+  ]
+ },
+ "Orbe_Cristal_Empunhada_D_Metal": {
+  "center": [
+   0.045,
+   -0.25,
+   -0.43
+  ],
+  "size": [
+   0.693,
+   0.698,
+   2.06
+  ]
+ },
+ "Orbe_Cristal_Empunhada_D_Pedra": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.58
+  ],
+  "size": [
+   0.464,
+   0.15,
+   0.102
+  ]
+ },
+ "Orbe_Cristal_Empunhada_D_PedraRaro": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.58
+  ],
+  "size": [
+   0.484,
+   0.195,
+   0.133
+  ]
+ },
+ "Orbe_Cristal_Empunhada_D_Runa": {
+  "center": [
+   0.099,
+   -0.366,
+   -1.195
+  ],
+  "size": [
+   1.235,
+   1.191,
+   0.754
+  ]
+ },
+ "Orbe_Cristal_Empunhada_D_Tiras": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.05
+  ],
+  "size": [
+   0.232,
+   0.238,
+   0.48
+  ]
+ },
+ "Orbe_Osso_Empunhada_D_Brilho": {
+  "center": [
+   0.04,
+   -0.25,
+   -1.12
+  ],
+  "size": [
+   0.685,
+   0.72,
+   0.72
+  ]
+ },
+ "Orbe_Osso_Empunhada_D_Cabo": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.05
+  ],
+  "size": [
+   0.19,
+   0.2,
+   0.82
+  ]
+ },
+ "Orbe_Osso_Empunhada_D_Faixa": {
+  "center": [
+   0.04,
+   -0.25,
+   -1.12
+  ],
+  "size": [
+   1.101,
+   1.024,
+   0.92
+  ]
+ },
+ "Orbe_Osso_Empunhada_D_Metal": {
+  "center": [
+   0.045,
+   -0.25,
+   -0.43
+  ],
+  "size": [
+   0.693,
+   0.698,
+   2.06
+  ]
+ },
+ "Orbe_Osso_Empunhada_D_Pedra": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.58
+  ],
+  "size": [
+   0.464,
+   0.15,
+   0.102
+  ]
+ },
+ "Orbe_Osso_Empunhada_D_PedraRaro": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.58
+  ],
+  "size": [
+   0.484,
+   0.195,
+   0.133
+  ]
+ },
+ "Orbe_Osso_Empunhada_D_Runa": {
+  "center": [
+   0.099,
+   -0.366,
+   -1.195
+  ],
+  "size": [
+   1.235,
+   1.191,
+   0.754
+  ]
+ },
+ "Orbe_Osso_Empunhada_D_Tiras": {
+  "center": [
+   0.04,
+   -0.25,
+   -0.05
+  ],
+  "size": [
+   0.232,
+   0.238,
+   0.48
   ]
  },
  "Soco_Cristal_Bracal_D_Luva": {
