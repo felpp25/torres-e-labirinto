@@ -10,6 +10,8 @@
 -- Só para o próprio jogador, nos golpes pesados: linhas de foco na borda da tela, FOV que pula e uma pausa curta da
 -- animação (hitstop).
 -- ART BIBLE: efeitos curtos (até ~0,6 s), poucos de cada vez e sem brilho forte (Brightness 1, LightEmission < 1).
+-- Sons (client/AttackSounds) nos mesmos marcadores: corte do ar no começo do golpe, "pá" ou estrondo no impacto e
+-- energia subindo na carga. Cada soco varia um pouco a altura, para a repetição não cansar.
 
 local ContentProvider: ContentProvider = game:GetService("ContentProvider")
 local Debris: Debris = game:GetService("Debris")
@@ -18,6 +20,7 @@ local RunService: RunService = game:GetService("RunService")
 local TweenService: TweenService = game:GetService("TweenService")
 
 local AttackAnimationController = require(script.Parent.AttackAnimationController)
+local AttackSounds = require(script.Parent.Parent:WaitForChild("AttackSounds"))
 
 local IMAGES = {
 	Anel = "rbxassetid://110868517331362",
@@ -52,6 +55,21 @@ local PALETTES: { [string]: Palette } = {
 -- Socos da Rajada: um tom por soco, em roda (o destaque é o tom seguinte).
 local RAJADA_CYCLE: { Color3 } = { COLORS.Azul, COLORS.Rosa, COLORS.Amarelo, COLORS.Branco, COLORS.Lilas }
 local FALLBACK: Palette = { main = COLORS.Azul, accent = COLORS.Branco }
+
+-- Som do corte do ar no começo de cada golpe (a Palma e o Foco começam pela carga; a Rajada, pelos socos).
+local SWING_SOUNDS: { [string]: string } = {
+	Combo1 = "Swing",
+	Combo2 = "Swing",
+	Combo3 = "SwingPesado",
+	ChuteGiratorio = "Giro",
+}
+-- Força do soco -> som do impacto e faixa de variação da altura.
+local IMPACT_SOUNDS: { [string]: { name: string, low: number, high: number } } = {
+	leve = { name = "HitLeve", low = 0.94, high = 1.1 },
+	rajada = { name = "HitRajada", low = 0.9, high = 1.15 },
+	pesado = { name = "HitPesado", low = 0.97, high = 1.03 },
+	final = { name = "HitPesado", low = 1.04, high = 1.08 },
+}
 
 local DUST_COLOR = Color3.fromRGB(214, 196, 168)
 local WHITE = Color3.new(1, 1, 1)
@@ -651,6 +669,7 @@ local function onImpact(character: Model, track: AnimationTrack, move: string, v
 
 	if value == "giro" then
 		local waist = root.Position - Vector3.new(0, 0.6, 0)
+		AttackSounds.play("HitPesado", waist, 1.18)
 		rings(towards(waist, Vector3.yAxis), { palette.main, palette.accent }, 2, SPIN_RADIUS * 2, 0.6, 0.3)
 		groundWave(floorBelow(character, root), palette, SPIN_RADIUS * 2.2, 16)
 		local burst = shapePart(CFrame.new(waist), Vector3.new(3, 0.5, 3), 0.5)
@@ -677,6 +696,7 @@ local function onImpact(character: Model, track: AnimationTrack, move: string, v
 	if value == "foco" then
 		local torso = partOf(character, "UpperTorso")
 		local chest = if torso then torso.Position else root.Position + Vector3.new(0, 1, 0)
+		AttackSounds.play("FocoBurst", chest)
 		star(chest, palette.accent, 6)
 		local waist = root.Position - Vector3.new(0, 0.4, 0)
 		rings(towards(waist, Vector3.yAxis), { palette.main, palette.accent }, 2, 12, 0.6, 0.34)
@@ -731,6 +751,11 @@ local function onImpact(character: Model, track: AnimationTrack, move: string, v
 		}
 	end
 
+	local sound = if strengthText then IMPACT_SOUNDS[strengthText] else nil
+	if sound then
+		AttackSounds.play(sound.name, fist, rng:NextNumber(sound.low, sound.high))
+	end
+
 	local ringColors = { palette.main, palette.accent }
 	rings(
 		towards(fist, direction),
@@ -758,8 +783,16 @@ end
 local function onCharge(character: Model, move: string, value: string)
 	local palette = PALETTES[move] or FALLBACK
 	if value == "foco" then
+		local torso = partOf(character, "UpperTorso")
+		if torso then
+			AttackSounds.play("FocoCarga", torso.Position)
+		end
 		chargeFocus(character, palette)
 	elseif value == "D" or value == "E" then
+		local hand = partOf(character, if value == "D" then "RightHand" else "LeftHand")
+		if hand then
+			AttackSounds.play("Carga", hand.Position)
+		end
 		chargeFist(character, value, palette.accent)
 	end
 end
@@ -846,6 +879,11 @@ local function onTrackPlayed(character: Model, track: AnimationTrack, isLocal: b
 	if move == "RajadaDeCemPunhos" then
 		rajadaStep[character] = 0
 	end
+	local swing = SWING_SOUNDS[move]
+	local body = partOf(character, "HumanoidRootPart")
+	if swing and body then
+		AttackSounds.play(swing, body.Position, rng:NextNumber(0.94, 1.08))
+	end
 	local limbs = TRAILS[move]
 	if not limbs then
 		return
@@ -910,6 +948,7 @@ function AttackFxController.init()
 	anchor.Size = Vector3.one
 	anchor.CFrame = CFrame.new()
 	anchor.Parent = folder
+	AttackSounds.init(anchor)
 end
 
 function AttackFxController.start()

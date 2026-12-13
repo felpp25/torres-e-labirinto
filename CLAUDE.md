@@ -269,6 +269,17 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     presa faz o personagem virar para onde ela olha (no mesmo teste ele também andou ~9 studs sozinho, causa não
     confirmada): para gravar, force `MovementRelative` no mesmo
     `RenderStepped` da câmera, ancore o `HumanoidRootPart` só no cliente e devolva tudo no fim.
+    **Sons dos golpes (12/12; primeiro som do jogo):** sintetizados por `scripts/golpes-sons.py` (só numpy; filtros
+    escritos à mão; `--previas DIR` grava cada som solto e um espectrograma) num arquivo só, `GolpesSons.wav` (asset
+    `119756638160492`); o `client/AttackSounds` toca cada som como um trecho (`AudioPlayer.PlaybackRegion`) com 12 vozes
+    já carregadas (AudioPlayer -> Wire -> AudioEmitter num Attachment da âncora dos efeitos) e o AttackFxController chama
+    nos mesmos marcadores. **Áudio no Open Cloud não aceita versão nova e o upload tem limite** (100 por mês com
+    identidade verificada, 10 sem): som novo = gerar o arquivo inteiro, subir de novo e trocar o id e os trechos (o
+    script imprime). Ruído branco deixa o "vuuush" chiado (centro em ~8 kHz): use o rosa e filtros em série. Meça o
+    equilíbrio com a ponderação A: o grave quase não se ouve no celular, então o "pá" de 0,6 a 2,5 kHz manda.
+    Recém-subido, o áudio fica em moderação ("Reviewing"), mas já toca no Studio para o dono. Ouvinte = câmera
+    (`SoundService.DefaultListenerLocation = Camera`, no place). Conferir sem ouvir: um `AudioAnalyzer` ligado por Wire
+    ao `AudioListener` da câmera (no cliente) e ler `PeakLevel`/`RmsLevel` durante os golpes.
   - **Fornax (etapa 4):** o BossService escala o modelo vestido para `modelHeight` (Attribute `Escala` no modelo; o
     cliente escala a subida e descida das poses). Fases, ultimate, janela exposta e sono são dados do BossDef
     (`phases`, `ultimate`, `exposed`, `sleeps`, `comboFromPhase`); Attributes do modelo: `Dormindo`, `Exposto`,
