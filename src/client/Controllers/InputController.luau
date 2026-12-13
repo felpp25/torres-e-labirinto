@@ -100,7 +100,6 @@ local function onAttack(_: string, state: Enum.UserInputState, _: InputObject): 
 	local direction = aimDirection(root, range)
 	face(root, direction)
 	Remotes.get("AttackRequest"):FireServer()
-	CombatFeedbackController.playSwing(root, direction, hit.range, hit.width, hit.isFinisher)
 	AttackAnimationController.combo(comboIndex, hit.recovery + Combat.comboWindow)
 	return Enum.ContextActionResult.Sink
 end
@@ -165,16 +164,11 @@ local function makeAbilityHandler(abilityId: string)
 		nextAttackAt = t + def.recovery
 		comboExpiresAt = 0
 
-		if def.kind == "Strike" and def.shape == "Circle" then
-			Remotes.get("AbilityRequest"):FireServer(abilityId)
-			CombatFeedbackController.playSpin(root, def.range)
-			AttackAnimationController.ability(abilityId, def.recovery + Combat.comboWindow)
-		elseif def.kind == "Strike" then
+		if def.kind == "Strike" and def.shape ~= "Circle" then
 			local range = def.range + Combat.rangeTolerance
 			local direction = aimDirection(root, range)
 			face(root, direction)
 			Remotes.get("AbilityRequest"):FireServer(abilityId)
-			CombatFeedbackController.playSwing(root, direction, def.range, def.width, true)
 			AttackAnimationController.ability(abilityId, def.recovery + Combat.comboWindow)
 		elseif def.kind == "Barrage" then
 			local duration = def.hits * def.hitInterval
@@ -184,10 +178,9 @@ local function makeAbilityHandler(abilityId: string)
 			local direction = aimDirection(root, range)
 			face(root, direction)
 			Remotes.get("AbilityRequest"):FireServer(abilityId)
-			CombatFeedbackController.playBarrage(root, direction, def.range, def.width, def.hits, def.hitInterval)
 			AttackAnimationController.ability(abilityId, duration + def.recovery + Combat.comboWindow)
 		else
-			-- Efeito em si mesmo: a cura (número verde) e a aura vêm do servidor.
+			-- Golpe em círculo (Chute Giratório) e efeito em si mesmo (a cura e a aura vêm do servidor): sem mira.
 			Remotes.get("AbilityRequest"):FireServer(abilityId)
 			AttackAnimationController.ability(abilityId, def.recovery + Combat.comboWindow)
 		end

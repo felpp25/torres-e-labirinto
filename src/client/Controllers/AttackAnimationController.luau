@@ -2,11 +2,11 @@
 -- Animações de golpe do Lutador (punho sempre fechado). As animações são montadas por código em
 -- scripts/animacoes-lutador.py e sobem pelo Open Cloud como assets de Animação: os ids ficam aqui.
 --
--- O InputController chama `combo`/`ability` no mesmo instante em que o pedido vai para o servidor (o impacto de cada
--- golpe cai em ~0,09 s). Animação tocada no Animator do próprio personagem replica sozinha para os outros jogadores.
--- "Guarda" (Action, em laço) fica por baixo enquanto o combo está aberto; os golpes (Action2) começam e terminam
--- nela, então nada salta quando um golpe acaba. Só o tronco para cima é animado (as pernas continuam andando), menos
--- no Chute Giratório.
+-- O InputController chama `combo`/`ability` no mesmo instante em que o pedido vai para o servidor (o impacto cai em
+-- ~0,09 s nos socos leves e ~0,14 s nos pesados). Animação tocada no Animator do próprio personagem replica sozinha
+-- para os outros jogadores, com os marcadores que o AttackFxController usa para os efeitos.
+-- "Guarda" (Action, em laço, só do tronco para cima) fica por baixo enquanto o combo está aberto; os golpes (Action2)
+-- usam o corpo todo (passo, agachada) e começam e terminam na guarda com as pernas em repouso.
 
 local Players: Players = game:GetService("Players")
 
@@ -110,6 +110,21 @@ local function play(name: string, holdFor: number)
 	end
 	current = track
 	holdGuard(holdFor)
+end
+
+-- Nome do golpe de um AnimationId ("rbxassetid://..."), em qualquer personagem (o AttackFxController usa nas animações
+-- replicadas dos outros jogadores). nil = não é golpe nosso (a Guarda também devolve nil: não tem efeito).
+function AttackAnimationController.moveFromAnimationId(animationId: string): string?
+	local id = tonumber(string.match(animationId, "%d+$"))
+	if not id then
+		return nil
+	end
+	for name, known in IDS do
+		if known == id and name ~= "Guarda" then
+			return name
+		end
+	end
+	return nil
 end
 
 -- Golpe `index` do combo (1 = primeiro); a guarda fica `holdFor` segundos (recuperação + janela do combo).

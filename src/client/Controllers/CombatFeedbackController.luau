@@ -2,7 +2,8 @@
 -- Feedback visual do combate (só no cliente; nada aqui decide resultado de jogo).
 -- - número de dano flutuante e flash no alvo: quando o servidor avisa que algo foi atingido (cura: número verde);
 -- - tremor de câmera: no golpe final do combo do PRÓPRIO jogador;
--- - rastro do golpe e "fantasma" da esquiva: chamados pelo InputController na hora do input.
+-- - "fantasma" da esquiva: chamado pelo InputController na hora do input. Os efeitos dos golpes (ondas, rastros)
+--   saem das animações: client/Controllers/AttackFxController.
 
 local Debris: Debris = game:GetService("Debris")
 local Players: Players = game:GetService("Players")
@@ -17,84 +18,16 @@ local Combat = require(Shared:WaitForChild("Balance"):WaitForChild("Combat"))
 
 local localPlayer = Players.LocalPlayer
 
-local SWING_COLOR = Color3.fromRGB(255, 255, 255)
-local FINISHER_COLOR = Color3.fromRGB(255, 170, 60)
 local NUMBER_COLOR = Color3.fromRGB(255, 255, 255)
 local CRIT_COLOR = Color3.fromRGB(255, 220, 60)
 local PLAYER_HIT_COLOR = Color3.fromRGB(255, 70, 70)
 local REWARD_COLOR = Color3.fromRGB(120, 255, 140)
 local HEAL_COLOR = Color3.fromRGB(90, 230, 110)
 local REWARD_TEXT_DURATION = 1.4
-local SWING_FADE_TIME = 0.15
 
 local CombatFeedbackController = {}
 
 local rng = Random.new()
-
--- Faixa brilhante no chão mostrando a área do golpe (greybox: substitui a animação por enquanto).
-function CombatFeedbackController.playSwing(
-	root: BasePart,
-	direction: Vector3,
-	range: number,
-	width: number,
-	isBig: boolean
-)
-	local origin = root.Position
-	local part = Instance.new("Part")
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
-	part.Material = Enum.Material.Neon
-	part.Color = if isBig then FINISHER_COLOR else SWING_COLOR
-	part.Size = Vector3.new(width, 0.2, range)
-	part.CFrame = CFrame.lookAt(origin, origin + direction) * CFrame.new(0, -1, -range / 2)
-	part.Transparency = 0.4
-	part.Parent = workspace
-	TweenService:Create(part, TweenInfo.new(SWING_FADE_TIME), { Transparency = 1 }):Play()
-	Debris:AddItem(part, SWING_FADE_TIME + 0.05)
-end
-
--- Golpe em círculo (Chute Giratório): disco brilhante no chão em volta do personagem.
-function CombatFeedbackController.playSpin(root: BasePart, radius: number)
-	local part = Instance.new("Part")
-	part.Shape = Enum.PartType.Cylinder
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
-	part.Material = Enum.Material.Neon
-	part.Color = FINISHER_COLOR
-	-- O eixo do cilindro é o X: deitado (girado 90° em Z), vira um disco no chão.
-	part.Size = Vector3.new(0.2, radius * 2, radius * 2)
-	part.CFrame = CFrame.new(root.Position - Vector3.new(0, 1, 0)) * CFrame.Angles(0, 0, math.rad(90))
-	part.Transparency = 0.5
-	part.Parent = workspace
-	TweenService:Create(part, TweenInfo.new(SWING_FADE_TIME * 2), { Transparency = 1 }):Play()
-	Debris:AddItem(part, SWING_FADE_TIME * 2 + 0.05)
-end
-
--- Sequência de golpes (Rajada de Cem Punhos): um rastro por golpe; o último é o grande.
-function CombatFeedbackController.playBarrage(
-	root: BasePart,
-	direction: Vector3,
-	range: number,
-	width: number,
-	hits: number,
-	interval: number
-)
-	task.spawn(function()
-		for i = 1, hits do
-			if not root.Parent then
-				return
-			end
-			CombatFeedbackController.playSwing(root, direction, range, width, i == hits)
-			task.wait(interval)
-		end
-	end)
-end
 
 -- Personagem fica semitransparente durante a invencibilidade da esquiva.
 function CombatFeedbackController.playDodge(character: Model, duration: number)

@@ -202,6 +202,7 @@ function GearVisualService.dress(character: Model, wearing: { Wearing }): { Piec
 			model:SetAttribute("Escala", plan.fit.scale)
 			model:SetAttribute("EscalaEixos", plan.fit.scaleAxes)
 			model:SetAttribute("Veredito", plan.fit.verdict)
+			model:SetAttribute("CorEfeito", theme.light) -- cor dos efeitos de golpe (client/AttackFxController)
 			model.Parent = character
 			if plan.category.hideBodyPart then
 				hide(bodyPart)

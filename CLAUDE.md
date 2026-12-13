@@ -249,9 +249,24 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     InputController chama junto com o pedido ao servidor (combo de 3, Palma, Chute, Foco, Rajada). "Guarda" (Action,
     em laço) fica por baixo enquanto o combo está aberto; os golpes (Action2) começam e terminam nela. Pose = Transform
     da junta em graus (`CFrame.Angles`); as poses que só seguram a hierarquia vão com Weight 0. Conferir o que subiu:
-    `KeyframeSequenceProvider:GetKeyframeSequenceAsync("rbxassetid://id")` no Edit. Gravar para avaliar: câmera presa
-    de LADO (de frente o soco esticado não se lê), `video_capture` + clique/teclas reais e folha de quadros com OpenCV
-    (o vídeo sai a ~15 quadros/s).
+    `KeyframeSequenceProvider:GetKeyframeSequenceAsync("rbxassetid://id")` no Edit, MAS ele guarda em cache a 1ª
+    versão lida na sessão (e `Destroy` na cópia esvazia o cache: a 2ª leitura volta com 0 quadros); a versão nova se
+    confere no Play pelo `track.Length`. Gravar para avaliar: câmera presa de LADO (de frente o soco esticado não se
+    lê), `video_capture` + clique/teclas reais e folha de quadros com OpenCV (o vídeo sai a 15-30 quadros/s).
+    **Versão 2 "anime" + efeitos (12/12, pedido do designer: "ondas de soco saindo, bem chamativo", sem pacote pago):**
+    golpes de corpo inteiro (raiz e pernas: passo, agachada, ponta dos pés; a Guarda segue só do tronco para cima) e
+    marcadores `KeyframeMarker` no .rbxmx ("Impacto" = "<E|D>:<leve|pesado|final|rajada>", "giro", "foco"; "Carga").
+    O `client/Controllers/AttackFxController` escuta o `AnimationPlayed` do Animator de CADA jogador e liga o
+    `GetMarkerReachedSignal`: anéis de choque saindo do punho, estrela de impacto, riscos, onda no chão com poeira,
+    punhos fantasmas (Rajada), rastros, carga; no próprio jogador, nos pesados, FOV, linhas na tela e hitstop. Cor =
+    Attribute `CorEfeito` da arma no corpo (GearVisualService). Marcador no tempo 0 pode não disparar (a Carga da Palma
+    fica num quadro em 0,02 s). Texturas brancas de `scripts/golpes-texturas.py`, subidas com `assetType "Image"` (o
+    id serve direto em Texture; "Decal" não serve) e pré-carregadas (sem isso, as primeiras partículas saem como
+    quadrados brancos; imagem recém-subida leva vários minutos em "content representation is being generated").
+    Medido: com o Studio em rotação "relativa à câmera" (`UserGameSettings.RotationType = CameraRelative`), a câmera
+    presa faz o personagem virar para onde ela olha (no mesmo teste ele também andou ~9 studs sozinho, causa não
+    confirmada): para gravar, force `MovementRelative` no mesmo
+    `RenderStepped` da câmera, ancore o `HumanoidRootPart` só no cliente e devolva tudo no fim.
   - **Fornax (etapa 4):** o BossService escala o modelo vestido para `modelHeight` (Attribute `Escala` no modelo; o
     cliente escala a subida e descida das poses). Fases, ultimate, janela exposta e sono são dados do BossDef
     (`phases`, `ultimate`, `exposed`, `sleeps`, `comboFromPhase`); Attributes do modelo: `Dormindo`, `Exposto`,
