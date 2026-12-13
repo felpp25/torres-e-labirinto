@@ -1176,7 +1176,8 @@ temas").
 - **Nível mínimo + acesso:** a Torre 2 exige o **nível 10** e o **acesso**, que é **vitalício e da conta** (todos os
   personagens da conta; cada um ainda precisa do nível). No portal, **cada um do grupo** precisa ter os dois.
 - **O acesso vem só da missão** (decisão do designer): a **Chave de Cristal** nunca cai do chefão; quem a forja é a
-  Ariadne, no fim da missão "O Caminho de Cristal" (ver "Missão e história"). Todo jogador leva ~15 runs (~4,5 h).
+  Ariadne, no fim da missão "O Caminho de Cristal" (ver "Missão e história"). Todo jogador leva ~7 runs (~2 h; até
+  13/12, com as etapas em ordem, eram ~15 runs).
   - Antes era chave OU missão: a chave caía do chefão da torre anterior com 5% por jogador (em média 20 vitórias; 10%
     dos jogadores passariam de 45). Somando os dois caminhos, o acesso vinha em média com ~10,7 vitórias; só pela
     missão é ~15 para todos (+40% na média, sem sorte). Descartados: só a chave (azar sem saída) e chave OU missão.
@@ -1297,9 +1298,26 @@ temas").
 - Descartados: os nomes Nyx e Vael; a história curta proposta antes (substituída pelas Crônicas); conversa opcional.
 
 ### Missão: O Caminho de Cristal (acesso à Torre 2)
-- **Capítulos com NPCs, em ordem** (decisão do designer), ~15 runs (~4,5 h), começando depois da **1ª vitória na
-  Torre 1**. Ensina sistemas (Forja, venda) e conta a história. Descartados: só juntar 15 fragmentos (quase sem
-  eventos) e etapas abertas em paralelo (números maiores, menos história).
+- **Uma lista em vez de etapas em ordem** (decisão do designer, 13/12): metade do tempo, **~7 runs (~1,7 a 2,1 h)**,
+  começando depois da **1ª vitória na Torre 1**. Ariadne entrega a lista inteira de uma vez e os itens contam todos ao
+  mesmo tempo, em qualquer ordem: cada vitória conta para vários itens. Ensina sistemas (Forja, venda) e conta a
+  história.
+  - Antes (até 13/12): 9 capítulos com NPCs, em ordem, ~14,5 runs (~3,5 a 4,4 h). Era o gargalo da Torre 2: o nível
+    10 chega em ~4 runs.
+  - Simulado (todas as runs vencidas, ~110 mobs por run, 40% de chance de vencer sem perder vida):
+
+    | Opção | Runs (média) | 90% dos jogadores em até |
+    |---|---|---|
+    | Antes: em ordem, números cheios | 14,5 | 17 |
+    | Em ordem, metade dos números | 9,5 | 12 |
+    | Lista, metade dos números | 4,5 | 6 |
+    | Lista, 5 vitórias e 250 mobs | 6,2 | 6 |
+    | **Lista, 6 vitórias e 300 mobs (escolhida)** | **7,1** | **7** |
+
+  - Descartados: só juntar 15 fragmentos (quase sem eventos); em ordem com metade dos números; a lista com metade dos
+    números (curta demais) e o meio-termo de 5 vitórias. (Antes, "etapas abertas em paralelo" tinha sido descartada
+    por pedir números maiores; com a lista, os números ficaram MENORES que os antigos, porque as vitórias contam em
+    vários itens de uma vez.)
 - **NPCs no lobby** (decisão do designer): o Observador, **Ariadne** (a Guia; grega, deu a Teseu o fio para sair do
   Labirinto), **Brokk** (o Ferreiro, na Forja; o anão nórdico que forjou o martelo de Thor) e **Tanu** (o Mercador, na
   loja; um tanuki, bicho da sorte nos negócios do folclore japonês). Descartados: só o Guia; Guia + Ferreiro.
@@ -1307,24 +1325,37 @@ temas").
 | # | NPC | Objetivo | Tamanho |
 |---|---|---|---|
 | 1 | Observador | ouvir o Capítulo 1, "A Cidade de Luz" | história |
-| 2 | Ariadne | conversar: a Torre 2 está selada por cristal de Áuren; só a Chave de Cristal abre | — |
-| 3 | — | derrotar o Guardião da Torre 4 vezes | 4 vitórias |
-| 4 | Ariadne | derrotar 200 mobs na Torre 1 | ~2 runs |
-| 5 | Tanu | vender 2 peças na loja | o Gold ajuda na Forja |
-| 6 | Brokk | fortalecer uma peça até +3 | 700 Gold |
-| 7 | Ariadne | vencer a Torre 1 sem o grupo perder vida | ~2-3 vitórias |
-| 8 | Ariadne | juntar 5 Fragmentos de Cristal (1 por vitória na Torre 1) | 5 vitórias |
-| 9 | Ariadne | conversar: ela forja a Chave de Cristal; Torre 2 liberada para a conta | acesso vitalício |
+| 2 | Ariadne | conversar: a Torre 2 está selada por cristal de Áuren; só a Chave de Cristal abre; ela entrega a lista | — |
+| 3 | **a lista** | os 5 itens abaixo, todos ao mesmo tempo, em qualquer ordem | ~7 runs |
+| | — | Fragmentos do Fornax: 1 por vitória na Torre 1 (as vitórias e os Fragmentos de antes viraram um item só) | 6 vitórias |
+| | — | derrotar 300 mobs na Torre 1 | ~3 runs |
+| | — | vencer a Torre 1 sem o grupo perder vida | ~2-3 vitórias |
+| | Tanu | vender 2 peças na loja (só conta depois de falar com ele) | o Gold ajuda na Forja |
+| | Brokk | fortalecer uma peça até +3 (só conta depois de falar com ele; uma peça +3 que já existe vale) | 700 Gold |
+| 4 | Ariadne | conversar: ela forja a Chave de Cristal; Torre 2 liberada para a conta | acesso vitalício |
 
 - **Regras:** o progresso é da **conta** (vale para todos os personagens, como o acesso). Em grupo, cada um avança por
   si: a vitória conta para quem estava na run antes do andar do chefão (a regra do item); o mob conta para quem recebe
-  o XP dele. O HUD mostra o objetivo atual (ex.: "Guardião 2/4"); o NPC com algo a dizer ganha um "!" em cima.
+  o XP dele. O HUD mostra uma linha por item que falta (ex.: "Fragmentos do Fornax (2/6)", "Fale com Tanu, na
+  loja"); o NPC com algo a dizer (inclusive quem libera um item da lista) ganha um "!" em cima.
+- **Falar libera o item** (decisão do designer, 13/12): a venda e a Forja só começam a contar depois da conversa com o
+  Tanu e com o Brokk (a conversa ensina o sistema). Os outros três itens já contam desde a conversa com a Ariadne.
+- Save v12: o contador de cada item fica no progresso da missão. Quem estava no meio das 14 etapas antigas foi para a
+  lista com crédito do que já tinha feito (etapa antiga cumprida = item cheio; as 4 vitórias e os Fragmentos somam no
+  item de 6).
 - Falas: as do Observador vêm das Crônicas; as de Ariadne, Brokk e Tanu foram aprovadas pelo designer (no código).
+  13/12: a fala de entrada da Ariadne passou a entregar a lista inteira, o Brokk não cita mais o Tanu, a chave pede
+  "Seis fragmentos" e saíram as 3 conversas do meio da Ariadne (mobs, sem perder vida, fragmentos). **Essas falas
+  novas aguardam a aprovação do designer.**
 - *Implementado:* os 4 NPCs no lobby (greybox; "Falar" com F), a caixa de conversa (máquina de escrever, câmera no
   rosto do NPC, o próprio personagem some só na tela dele, prompts e chat escondidos), o menu das Crônicas, o quadro da
   missão no canto direito (pisca quando a etapa muda) e o "!" em cima de quem tem algo novo. O aviso "TORRE 2
-  LIBERADA!" espera a última conversa fechar. Testado do começo ao fim no Studio: capítulo 1 na 1ª vitória; as 4
-  vitórias contam uma a uma; mob de uma run real da Torre 1 conta (199 → 200); 2 vendas; Forja +2 mostra "+2/+3" e o
+  LIBERADA!" espera a última conversa fechar. A lista (13/12) foi testada no Studio do começo ao fim: a vitória sem
+  perder vida conta nos Fragmentos e no "sem perder vida" juntos; cada conversa (Tanu, Brokk) libera o seu item uma vez
+  só e apaga o "!"; vendas e Forja +2/+3 contam; a 6ª vitória fecha a lista e vai para a Ariadne; a chave libera a
+  Torre 2; falar com o Brokk com uma peça +3 no baú, quando só faltava ele, fecha a lista na hora. A janela Missões
+  mostra os itens recuados, os cumpridos apagados.
+  Teste das etapas em ordem (antes da lista): capítulo 1 na 1ª vitória; as 4 vitórias contam uma a uma; mob de uma run real da Torre 1 conta (199 → 200); 2 vendas; Forja +2 mostra "+2/+3" e o
   +3 conclui; vitória com wipe e vitória na Torre 2 não contam no "sem perder vida"; 5 vitórias dão os 5 fragmentos;
   a conversa final libera a Torre 2 (save `"towers":[2]`). A fala mais longa das Crônicas (99 letras) cabe na caixa
   em 2 linhas.
