@@ -300,7 +300,7 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     lá e os efeitos e sons saem no cliente dele. Receita: Jogador 1 preso (`Anchored` no cliente dele) olhando para
     oeste em (−6, y, 80); Jogador 2 em (−6, y, 66) com a câmera presa de lado; registros e `video_capture` na janela do
     Jogador 2; clique e teclas na do Jogador 1. No Server & Clients, a 1ª tentativa subiu só o servidor (nenhum
-    cliente entrou em 60 s): fechar e abrir de novo resolveu. v315 = golpes com cores por golpe e sons.
+    cliente entrou em 60 s): fechar e abrir de novo resolveu. v315 = golpes com cores por golpe e sons; v317 = soco com gravações da Pro Sound Effects (aprovado).
   - **Fornax (etapa 4):** o BossService escala o modelo vestido para `modelHeight` (Attribute `Escala` no modelo; o
     cliente escala a subida e descida das poses). Fases, ultimate, janela exposta e sono são dados do BossDef
     (`phases`, `ultimate`, `exposed`, `sleeps`, `comboFromPhase`); Attributes do modelo: `Dormindo`, `Exposto`,
