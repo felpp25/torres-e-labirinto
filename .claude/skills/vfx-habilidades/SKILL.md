@@ -83,10 +83,21 @@ Python (`grid` dá o peso por vértice = ruído de nuvens, `carve` aplica Mask +
    escuro faz o miolo brilhante saltar. → tipo de partícula `"sombra"` (no `onOrb`: atrás do orbe e no estouro).
 
 **AURA, NÃO FOGO (designer, 13/12):** chama de partícula (`fogo`) em volta do corpo ou da flecha "parece que está
-pegando fogo, um fogaréu". O que ele quer é "aparência flamejante" em forma de AURA de anime (ki): `Vfx.aura`, as cascas
-`Anime_Aura1-4` (gota aberta nos pés, faixas finas e compridas que acabam em ponta acima da cabeça: `aura()` no
-`vfx_anime.py`, freq 7, vfreq 0,5, fade 0,55, limiar 0,45; escolhida no Blender aberto entre 3 desenhos: manchas
-largas e faixas que paravam no peito foram descartadas). Não use o tipo `fogo` em habilidade nova sem o designer pedir.
+pegando fogo, um fogaréu". O que ele quer é "aparência flamejante" em forma de AURA de anime (ki). Não use o tipo
+`fogo` em habilidade nova sem o designer pedir. A 1ª aura (cascas entalhadas `Anime_Aura1-4`, faixas finas que sobem)
+foi reprovada no mesmo dia: **"fragmentada demais"**. A atual (v2) segue as referências dele.
+
+**ESTILO DAS REFERÊNCIAS (designer, 13/12: "isso vale para todo o resto").** As 8 imagens estão em
+`Referencias de VFX/aura-referencias-13-12/` (raiz, fora do git). O que elas pedem:
+- forma INTEIRA e sólida, nunca picotada em fiapos ou buracos de ruído (1, 4, 6);
+- gradiente de dentro para fora: miolo branco, cor principal, cor de destaque na borda (azul e roxo nas imagens);
+- borda recortada em LASCAS de cristal, com planos em tons e um fio claro no corte (1, 4);
+- línguas grossas, curvas e afiadas, com mármore por dentro e borda clara, e línguas chapadas de outra cor atrás (2, 3);
+- pontinhos em coluna subindo e lasquinhas soltas em volta (1, 6);
+- formas ESCURAS (preto) com contorno neon e linhas de luz por dentro: cortes, chifres e asas (5, 7, 8).
+Técnica que funciona: desenho 2D modelado no Blender aberto (malha 2D + luz por canto de face, renderizada de cima:
+`scripts/blender/aura_texturas.py`) em partículas presas ao corpo, PINTADAS (ver as regras da aura abaixo). Os efeitos
+entalhados (v3: corte, tornado, esfera, raio) ainda são do estilo antigo: converter um por um, com aprovação.
 
 **E o que já valia (v2):** tempo de anime (abre em 0,05 a 0,15 s com `outCubic`/`outQuint`, some no último terço);
 partículas de flipbook desenhadas; impacto que se SENTE (flash, tremor, impact frame, FOV, cratera, poeira; os fortes
@@ -129,13 +140,22 @@ só no próprio jogador); antecipação antes do golpe grande (círculo rúnico,
   fundos). Cada cor de partícula precisa do SEU emissor (mudar a cor de um emissor muda as partículas já soltas).
 - **Malha do importador gira 180° em Y:** o `Vfx.place` já compensa (`cframe * CFrame.new(Centro * escala) *
   CFrame.Angles(0, π, 0)`). Attachment num ponto da malha: `FLIP_Y:PointToObjectSpace(p - centro)`.
-- **Aura (`Vfx.aura`):** uma língua (uma das 4 cascas, girada ao acaso, nunca a mesma duas vezes seguidas) a cada
-  0,1 s, viva 0,45 s: nasce, sobe 6% da altura, estica de 0,78 a 1,1 e some; a cada 3ª, o tom do meio; a cada 2ª, uma
-  de dentro (raio 0,78, miolo). No corpo: raio 2 e altura 8 × (quadril + meia raiz) / 3 (com 7 as pontas paravam na
-  cabeça), base nos pés (`raiz - (Size.Y/2 + HipHeight)`), mais um `Highlight` na cor (preenchimento 0,82, contorno
-  0,2; é o items[1] da aura: some com o corpo). Projétil rápido (150 studs/s cruza 20 studs em 0,13 s): aura PRESA a
-  ele quase não aparece; use `trail = true` (cada língua fica onde nasceu, acesa já no nascimento) a cada quadro, com
-  a base na ponta e o +Y para trás: `CFrame.lookAt(ponta, ponta + dir) * CFrame.Angles(π/2, 0, 0)`.
+- **Aura v2 (`Vfx.auraBody`, partículas):** um Attachment 0,4 × escala acima da raiz com os emissores PRESOS
+  (`LockedToPart`) e empurrados para trás (`ZOffset` −2,9 / −2,6 / −1,3): de qualquer ângulo a aura fica ATRÁS do
+  corpo. Camadas: manto na cor de destaque (escala 1,22: só a faixa da borda aparece), manto na cor principal, brilho
+  branco (escala 0,88), línguas, pontinhos e lascas. Flipbook 2 × 2 PARADO (`FlipbookFramerate` 0 e
+  `FlipbookStartRandom`): cada partícula fica num desenho; a troca entre elas é o "tremor" da aura.
+- **Manto SOMANDO luz não serve** (medido em 4 tentativas): `LightEmission` 1 com ~5 vivas por camada = bloco branco;
+  com poucas e transparentes = véu claro e lavado (o dourado sobre o fundo roxo vira rosado); `LightEmission` 0,3 com
+  textura de tons escuros = manchas marrons. O que deu certo: manto PINTADO (`LightEmission` 0, `LightInfluence` 0,
+  `Brightness` 1,6, transparência 0,1 → 0,2, 2,5 por segundo vivendo 0,8 a 1 s = 2 a 3 vivas) com textura CLARA por
+  inteiro (0,78 a 1; fio claro na borda). Só o brilho do meio soma (`Brightness` 0,6 no corpo: com 1 a 2 ele lavava a
+  cabeça do personagem). Línguas: pintadas em geral (cometa da flecha, estouro), mas SOMANDO no corpo (pintadas por
+  cima do manto da mesma cor, o mármore escuro sujava o meio).
+- **Textura de partícula pintada: nada de tom escuro.** Na mistura normal o tom escuro vira mancha suja na cor da
+  classe; a variação (riscos, lascas) fica entre 0,66 e 1.
+- **Projétil rápido** (150 studs/s): emissor na flecha soltando línguas para trás (`EmissionDirection` Back,
+  `Acceleration` zero, Rate 120, vida 0,7) = cometa sólido; aura presa a ele quase não aparece.
 - **O sino (`boom`) abre para +Z:** para ele subir do chão, `CFrame.lookAt(alvo + Vector3.new(0, 2, 0), alvo)`.
 - A "bola branca" que pisca no mob a cada golpe é o hit flash do próprio jogo, não um VFX.
 
@@ -151,15 +171,16 @@ só no próprio jogador); antecipação antes do golpe grande (círculo rúnico,
   girando), `pillar` (feixe de Beams + `wall`), `sphere` (esfera que cresce; `hold`; com `texture` = uma esfera só),
   `orb(raio, cor, vida)` + `orbAt(orb, pos, t)` + `orbEnd(orb)` (esfera que segue um projétil), `tornado` (3 cascas +
   redemoinho; `layers`), `lightning(a, b, cor, largura, vida, hold?)` (`hold` = fração acesa antes de sumir: feixe
-  contínuo usa `duração / vida`), `aura(frameOf, cor, AuraOpts)` → função que para (`frameOf()` = base da gota com +Y
-  para onde as línguas sobem, nil = acabou; `radius`, `height`, `rate`, `life`, `duration`, `inner`, `opacity`,
-  `trail`). No controller: `bodyAura(personagem, raiz, cor)` = aura do corpo + contorno.
+  contínuo usa `duração / vida`), `auraBody(raiz, cor, destaque, escala)` → peças da aura (o Attachment primeiro; para
+  apagar: `Enabled = false` e destruir depois de ~1 s). No controller: `bodyAura(personagem, raiz, cor, destaque)` =
+  aura do corpo + contorno `Highlight` (preenchimento 0,85, contorno 0,15).
 - Prontos (textura, v2): `dome`, `spiral` (fita que segue um CFrame), `boom` (sino de choque), `spikes` (espinhos do
   chão), `crater` (pedras e buraco), `beam(a0, a1, textura, largura, cor, velocidade)`, `rune` (círculo rúnico),
   `lightningBeam` (raio antigo por Beam).
 - Partículas: `Vfx.emitter(pai, tipo, cor, opts)` (fica ligado) e `Vfx.burst(cframe, tipo, n, cor, opts)` (uma
   vez). Tipos: `faisca`, `brilho`, `risco`, `fumaca`, `sombra` (fumaça escura atrás do brilho: passe o tom escuro),
-  `fogo`, `impacto`, `eletrico`, `pena`. `opts`: `scale`, `speed`, `life`, `spread`, `color2`.
+  `fogo`, `impacto`, `eletrico`, `pena` e os da aura (texturas `PAura*`): `manto`, `linguas`, `auraBrilho`,
+  `pontos`, `lasca`. `opts`: `scale`, `speed`, `life`, `spread`, `color2`.
 - Sensação: `flash(pos, cor, alcance, brilho, vida)`, `near(pos, dist)`, `shake(força, dur)`,
   `impactFrame(cor?)`, `afterimage(personagem, cor, vida)`; no `AttackFxController.kit`: `fovKick`, `screenLines`.
 

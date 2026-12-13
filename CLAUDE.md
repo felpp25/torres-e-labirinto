@@ -585,9 +585,14 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     `ReplicatedStorage.ClasseFxModelos.Vfx` por `scripts/classes-vfx-modelos.luau` (rodar no Edit; vive SÓ no place:
     salvar o place depois; v355 = cache da v3). Vídeos de aprovação em `build/videos-vfx/v3/`. Textura em malha de efeito = SÓ `SurfaceAppearance` (montada no Edit, clonada no jogo).
     **Aura, não fogo (13/12, pedido do designer):** a chama de partículas do Bastião, da Veloz e da Flecha Perfurante
-    "parecia pegando fogo"; agora é `Vfx.aura` (cascas `Anime_Aura1-4`, revisão 4 do asset, v358 = cache com a aura) +
-    contorno `Highlight`. Malha de efeito nova se modela no **Blender aberto pelo MCP** (o designer quer ver), não só
-    com `blender -b`. Vídeos em `build/videos-vfx/v4/`.
+    "parecia pegando fogo". A 1ª aura (cascas entalhadas `Anime_Aura1-4`, ainda no asset e no cache, sem uso) foi
+    reprovada: "fragmentada demais". **Aura v2 = referências do designer** (`Referencias de VFX/aura-referencias-13-12/`,
+    fora do git; "isso vale para todo o resto": forma inteira, miolo branco, cor, lascas de cristal na borda, línguas
+    grossas com mármore, pontinhos, formas escuras com contorno neon): texturas 2D de `scripts/blender/aura_texturas.py`
+    (renderizadas no Blender aberto; Image: PAuraManto `71876654536316`, PAuraLinguas `111789281647800`, PAuraBrilho
+    `94006039606611`, PAuraPontos `130408337089077`, PAuraLasca `80569219435060`) em partículas presas ao corpo e
+    atrás dele (`Vfx.auraBody`); o manto é PINTADO (LightEmission 0), não soma luz. Vídeos em `build/videos-vfx/v5/`.
+    Malha ou textura de efeito nova se faz no **Blender aberto pelo MCP** (o designer quer ver), não só com `blender -b`.
     Receitas, o que cada tutorial ensina, regras medidas e o roteiro do vídeo de aprovação: skill
     `.claude/skills/vfx-habilidades`.
   - **Todo campo novo salvo aumenta `PlayerSchema.VERSION`** (mesmo opcional), e também todo valor novo num campo
