@@ -10,6 +10,8 @@ Keys.Tags = table.freeze({
 	-- peça que os golpes acertam sem ser inimigo (a boca oculta de um segredo: parede, raiz, cristal); o
 	-- CombatService avisa o SecretService
 	Breakable = "Breakable",
+	-- mob morto (o corpo fica ~1,5 s): flechas e magias passam por ele (EnemyService põe ao tirar a tag Enemy)
+	Corpse = "Corpo",
 	-- caixa de água com correnteza (o canal das Cisternas): Attributes Direcao (Vector3) e Velocidade (studs/s); o
 	-- client/Controllers/CurrentController empurra o próprio personagem, o HazardService empurra os mobs
 	Current = "Correnteza",
@@ -55,6 +57,15 @@ Keys.PlayerAttr = table.freeze({
 	Roster = "Roster", -- JSON com os personagens da conta (Shared/RosterSnapshot)
 	ActiveSlot = "ActiveSlot", -- vaga do personagem ativo (1 = a primeira)
 	ChooseClass = "ChooseClass", -- true = conta nova que ainda não escolheu a classe (a tela da 1ª vez abre)
+	-- Efeitos ativos das habilidades (CombatService; relógio do servidor). O cliente prevê e desenha (auras, escudo).
+	Aura = "Aura", -- aura do efeito em si mesmo (Balance/Abilities > aura): "Bastiao", "Veloz"...; "" = nenhuma
+	AuraUntil = "AuraUntil",
+	DamageReduction = "DamageReduction", -- fração do dano recebido cortada (Bastião Dourado), até AuraUntil
+	SpeedBonus = "SpeedBonus", -- velocidade de andar a mais (Flecha Veloz), até AuraUntil
+	AttackSpeedBonus = "AttackSpeedBonus", -- recuperação do combo menor (Flecha Veloz), até AuraUntil
+	Shield = "Shield", -- escudo atual (Proteção Mágica): absorve dano antes da vida
+	ShieldMax = "ShieldMax",
+	ShieldUntil = "ShieldUntil",
 })
 
 -- Attributes do Player com o estado da RUN dele (várias runs por servidor: cada participante recebe o estado da
@@ -163,6 +174,14 @@ Keys.DialogueOpenAttr = "DialogueOpen"
 function Keys.abilityReadyAttr(abilityId: string): string
 	return `AbilityReadyAt_{abilityId}`
 end
+
+-- Habilidade com cargas (Investida Rubra): quantos usos ainda cabem na sequência atual.
+function Keys.abilityChargesAttr(abilityId: string): string
+	return `AbilityCharges_{abilityId}`
+end
+
+-- Attribute de um MOB (CombatService põe; EnemyService lê): atordoado até este horário (relógio do servidor).
+Keys.StunUntilAttr = "StunUntil"
 
 -- Attribute do Player com o valor atual do recurso que uma habilidade gasta (stamina, mana ou barra de ultimate).
 function Keys.resourceAttr(resource: "Stamina" | "Mana" | "Ultimate"): string

@@ -189,6 +189,80 @@ local IRON_KNUCKLES: Types.GearDef = {
 	model = "Soco",
 }
 
+-- Linhas Ágil (Força ++, Destreza +: o Arqueiro) e Arcano (Inteligência ++, Sabedoria +: o Mago), 13/12. Mesmos pontos
+-- por slot das outras linhas (GDD > Pontos por slot). Os nomes base levam o adjetivo da linha ("Capuz Ágil de Osso").
+local function linePiece(
+	id: string,
+	displayName: string,
+	slot: Types.EquipSlot,
+	line: Types.GearLine,
+	p: PartialAttributes
+): Types.GearDef
+	return {
+		id = id,
+		displayName = displayName,
+		slot = slot,
+		line = line,
+		power = 0,
+		attributes = points(p),
+		minLevel = 1,
+		tower = 1,
+	}
+end
+
+local AGILE_HOOD = linePiece("AgileHood", "Capuz Ágil", "Helmet", "Agile", { Strength = 2 })
+local AGILE_VEST = linePiece("AgileVest", "Colete Ágil", "Armor", "Agile", { Strength = 2, Dexterity = 1 })
+local AGILE_PANTS = linePiece("AgilePants", "Calças Ágeis", "Pants", "Agile", { Strength = 1, Dexterity = 1 })
+local AGILE_BOOTS = linePiece("AgileBoots", "Botas Ágeis", "Boots", "Agile", { Strength = 1, Dexterity = 1 })
+local AGILE_BRACELET = linePiece("AgileBracelet", "Pulseira Ágil", "Bracelet", "Agile", { Strength = 1, Luck = 1 })
+local AGILE_NECKLACE = linePiece("AgileNecklace", "Colar Ágil", "Necklace", "Agile", { Dexterity = 1, Luck = 1 })
+
+local ARCANE_HAT = linePiece("ArcaneHat", "Chapéu Arcano", "Helmet", "Arcane", { Intelligence = 2 })
+local ARCANE_ROBE = linePiece("ArcaneRobe", "Manto Arcano", "Armor", "Arcane", { Intelligence = 2, Wisdom = 1 })
+local ARCANE_PANTS = linePiece("ArcanePants", "Calças Arcanas", "Pants", "Arcane", { Intelligence = 1, Wisdom = 1 })
+local ARCANE_SHOES = linePiece("ArcaneShoes", "Sapatos Arcanos", "Boots", "Arcane", { Intelligence = 1, Wisdom = 1 })
+local ARCANE_BRACELET =
+	linePiece("ArcaneBracelet", "Pulseira Arcana", "Bracelet", "Arcane", { Intelligence = 1, Luck = 1 })
+local ARCANE_NECKLACE = linePiece("ArcaneNecklace", "Colar Arcano", "Necklace", "Arcane", { Wisdom = 1, Luck = 1 })
+
+-- Armas das classes novas (13/12), no padrão do Lutador: a inicial (Poder +5% e pontos de sustentação) e a
+-- intermediária (Poder +10% e 1 ponto de dano), que também cai na Torre 1 enquanto ela for a única torre.
+local function weapon(
+	id: string,
+	displayName: string,
+	classId: string,
+	damageType: Types.DamageType,
+	power: number,
+	p: PartialAttributes,
+	model: string
+): Types.GearDef
+	return {
+		id = id,
+		displayName = displayName,
+		slot = "Weapon",
+		classId = classId,
+		damageType = damageType,
+		power = power,
+		attributes = points(p),
+		minLevel = 1,
+		tower = 1,
+		model = model,
+	}
+end
+
+-- Guerreiro: Espada Média (Força + Defesa, sustentação) -> Espada Longa (dano).
+local MEDIUM_SWORD = weapon("MediumSword", "Espada Média", "Warrior", "Physical", 0.05, {
+	Strength = 1,
+	Defense = 2,
+}, "Espada")
+local LONG_SWORD = weapon("LongSword", "Espada Longa", "Warrior", "Physical", 0.10, { Strength = 1 }, "EspadaLonga")
+-- Mago: Orbe (Inteligência + Sabedoria, mais mana) -> Cajado (dano mágico).
+local ORB = weapon("Orb", "Orbe", "Mage", "Magical", 0.05, { Intelligence = 1, Wisdom = 2 }, "Orbe")
+local STAFF = weapon("Staff", "Cajado", "Mage", "Magical", 0.10, { Intelligence = 1 }, "Cajado")
+-- Arqueiro: Arco (Força + Destreza, mais stamina) -> Besta (dano).
+local BOW = weapon("Bow", "Arco", "Archer", "Physical", 0.05, { Strength = 1, Dexterity = 2 }, "Arco")
+local CROSSBOW = weapon("Crossbow", "Besta", "Archer", "Physical", 0.10, { Strength = 1 }, "Besta")
+
 local TOWER_1: { Types.GearDef } = {
 	COMBATANT_HEADBAND,
 	COMBATANT_JERKIN,
@@ -202,8 +276,26 @@ local TOWER_1: { Types.GearDef } = {
 	GUARDIAN_BOOTS,
 	GUARDIAN_BRACELET,
 	GUARDIAN_NECKLACE,
+	AGILE_HOOD,
+	AGILE_VEST,
+	AGILE_PANTS,
+	AGILE_BOOTS,
+	AGILE_BRACELET,
+	AGILE_NECKLACE,
+	ARCANE_HAT,
+	ARCANE_ROBE,
+	ARCANE_PANTS,
+	ARCANE_SHOES,
+	ARCANE_BRACELET,
+	ARCANE_NECKLACE,
 	LEATHER_GLOVES,
 	IRON_KNUCKLES,
+	MEDIUM_SWORD,
+	LONG_SWORD,
+	ORB,
+	STAFF,
+	BOW,
+	CROSSBOW,
 }
 
 -- Torre 2 (GDD > Torre 2 e escolha de torre; decisões do designer): as mesmas peças e linhas com o DOBRO dos pontos e
@@ -252,6 +344,24 @@ local TOWER_2: { Types.GearDef } = {
 	towerVersion(GUARDIAN_NECKLACE, "GuardianNecklace2"),
 	towerVersion(LEATHER_GLOVES, "LeatherGloves2"),
 	towerVersion(IRON_KNUCKLES, "IronKnuckles2"),
+	towerVersion(AGILE_HOOD, "AgileHood2"),
+	towerVersion(AGILE_VEST, "AgileVest2"),
+	towerVersion(AGILE_PANTS, "AgilePants2"),
+	towerVersion(AGILE_BOOTS, "AgileBoots2"),
+	towerVersion(AGILE_BRACELET, "AgileBracelet2"),
+	towerVersion(AGILE_NECKLACE, "AgileNecklace2"),
+	towerVersion(ARCANE_HAT, "ArcaneHat2"),
+	towerVersion(ARCANE_ROBE, "ArcaneRobe2"),
+	towerVersion(ARCANE_PANTS, "ArcanePants2"),
+	towerVersion(ARCANE_SHOES, "ArcaneShoes2"),
+	towerVersion(ARCANE_BRACELET, "ArcaneBracelet2"),
+	towerVersion(ARCANE_NECKLACE, "ArcaneNecklace2"),
+	towerVersion(MEDIUM_SWORD, "MediumSword2"),
+	towerVersion(LONG_SWORD, "LongSword2"),
+	towerVersion(ORB, "Orb2"),
+	towerVersion(STAFF, "Staff2"),
+	towerVersion(BOW, "Bow2"),
+	towerVersion(CROSSBOW, "Crossbow2"),
 }
 
 local BY_TOWER: { [number]: { Types.GearDef } } = { [1] = TOWER_1, [2] = TOWER_2 }
@@ -290,6 +400,19 @@ end
 -- Arma que todo personagem da classe recebe ao ser criado (e na migração do save v3 -> v4).
 local STARTING_WEAPON: { [string]: string } = {
 	Fighter = "LeatherGloves",
+	Warrior = "MediumSword",
+	Mage = "Orb",
+	Archer = "Bow",
+}
+
+-- Linha de equipamento de cada classe (GDD > As 4 classes do lançamento). O drop (GearService.rollDefId) dá a linha da
+-- classe em `classLineChance` das peças que não são arma e sorteia as outras linhas no resto: com 4 linhas, o conjunto
+-- da própria linha sai no mesmo ritmo de quando havia 2 (simulação no GDD: 22,5 runs em média).
+local CLASS_LINE: { [string]: Types.GearLine } = {
+	Fighter = "Combatant",
+	Warrior = "Guardian",
+	Mage = "Arcane",
+	Archer = "Agile",
 }
 
 -- Indexados por Types.Rarity (string), como Shop.items: evita atrito do verificador com chaves literais.
@@ -338,6 +461,8 @@ export type GearBalance = {
 	slots: { Types.EquipSlot },
 	dropPool: { [number]: { string } }, -- torre -> peças que caem nela
 	startingWeapon: { [string]: string },
+	classLine: { [string]: Types.GearLine },
+	classLineChance: number,
 	rarityMultiplier: { [string]: number },
 	sellPrice: { [string]: number },
 	resonanceFromTower: number,
@@ -353,6 +478,8 @@ local GEAR: GearBalance = {
 	slots = table.freeze(SLOTS),
 	dropPool = table.freeze(DROP_POOL),
 	startingWeapon = table.freeze(STARTING_WEAPON),
+	classLine = table.freeze(CLASS_LINE),
+	classLineChance = 0.5,
 	rarityMultiplier = table.freeze(RARITY_MULTIPLIER),
 	-- Gold pago pela loja ao vender uma peça da Torre 1 (e quando o baú está cheio no drop). Nas outras torres, vezes
 	-- a recompensa da torre (Balance/Towers; Torre 2: o dobro, 20 / 100).

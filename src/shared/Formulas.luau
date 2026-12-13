@@ -346,8 +346,61 @@ function Formulas.rollCrit(luck: number, roll: number): boolean
 	return roll < Formulas.critChance(luck)
 end
 
-function Formulas.maxHealth(classDef: Types.ClassDef, attributes: Types.Attributes): number
-	return classDef.baseHealth + Progression.healthPerVitality * attributes.Vitality
+-- Vida máxima: a da classe, a que ela ganha por nível (as classes sem Vitalidade ★) e a Vitalidade.
+function Formulas.maxHealth(classDef: Types.ClassDef, attributes: Types.Attributes, level: number?): number
+	local levels = math.max((level or 1) - 1, 0)
+	return classDef.baseHealth + classDef.healthPerLevel * levels + Progression.healthPerVitality * attributes.Vitality
+end
+
+-- Defesa total de um personagem: a dos atributos (pontos + equipamento) + a armadura da classe (Guerreiro).
+function Formulas.totalDefense(classDef: Types.ClassDef, attributes: Types.Attributes): number
+	return attributes.Defense + classDef.baseDefense
+end
+
+-- Fração do dano que o personagem RECEBE (antes de escudos, buffs e Ressonância): a Defesa total corta e a fragilidade
+-- da classe (Mago, Arqueiro) aumenta. 1 = todo o dano; 0,8 = corta 20%; 1,15 = 15% a mais.
+function Formulas.damageTakenFactor(classDef: Types.ClassDef, attributes: Types.Attributes): number
+	return (1 - Formulas.defenseReduction(Formulas.totalDefense(classDef, attributes))) * classDef.damageTaken
+end
+
+-- Mana por segundo da classe.
+function Formulas.manaRegen(classDef: Types.ClassDef): number
+	return classDef.manaRegen or Combat.manaRegenPerSecond
+end
+
+-- Assistência de mira à distância: a direção para o inimigo de `targets` mais perto da linha da mira (até `maxAngleDeg`
+-- graus dela e `range` studs). Devolve a direção 3D até ele (o tiro sobe e desce com o terreno) e a distância; sem
+-- alvo, a própria mira (horizontal) e nil.
+function Formulas.snapAim(
+	origin: Vector3,
+	aim: Vector3,
+	targets: { Vector3 },
+	range: number,
+	maxAngleDeg: number
+): (Vector3, number?)
+	local flat = Vector3.new(aim.X, 0, aim.Z)
+	if flat.Magnitude < 1e-3 then
+		flat = Vector3.new(0, 0, -1)
+	end
+	flat = flat.Unit
+	local cosLimit = math.cos(math.rad(maxAngleDeg))
+	local best: Vector3? = nil
+	local bestCos = -2
+	local bestDistance: number? = nil
+	for _, position in targets do
+		local offset = position - origin
+		local flatOffset = Vector3.new(offset.X, 0, offset.Z)
+		local distance = offset.Magnitude
+		if flatOffset.Magnitude > 1e-3 and distance <= range then
+			local c = flatOffset.Unit:Dot(flat)
+			if c >= cosLimit and c > bestCos then
+				best = offset.Unit
+				bestCos = c
+				bestDistance = distance
+			end
+		end
+	end
+	return best or flat, bestDistance
 end
 
 function Formulas.maxMana(classDef: Types.ClassDef, attributes: Types.Attributes): number

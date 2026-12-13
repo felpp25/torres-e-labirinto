@@ -60,6 +60,9 @@
 --      (migrateCrystalPath).
 --  13  Tela de personagem (classChosen). Migração: true (quem já jogava continua com o Lutador; a tela da 1ª vez é
 --      só para contas novas).
+--  14  Classes Guerreiro, Mago e Arqueiro (valores novos de classId) e as peças novas (armas delas e as linhas Ágil e
+--      Arcano: defIds novos). Sem migração: o formato não muda. Um servidor v13 trocaria um Guerreiro por Lutador e
+--      deixaria as peças novas inertes; com a versão maior ele recusa carregar.
 --
 -- REGRA: todo campo NOVO salvo (mesmo opcional, ex.: a gema da peça) e todo VALOR novo num campo
 -- que o reconcile valida (ex.: raridade "Epic", classe ou slot novos) aumenta VERSION. O servidor que encontra dados
@@ -154,7 +157,7 @@ export type DeleteOutcome = "Deleted" | "NotFound" | "Active" | "ChestFull"
 
 local PlayerSchema = {}
 
-PlayerSchema.VERSION = 13
+PlayerSchema.VERSION = 14
 
 local WEAPON_SLOT: Types.EquipSlot = "Weapon"
 local MAX_TOWER_ID = 99 -- ids de torre aceitos no save (mesmo os que este servidor ainda não conhece)

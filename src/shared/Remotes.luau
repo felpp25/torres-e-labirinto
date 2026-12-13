@@ -4,9 +4,14 @@
 -- Usar sempre Remotes.get("Nome"): um nome errado vira erro de tipo, não um bug silencioso.
 --
 -- Direção e payload de cada Remote (o servidor VALIDA tudo que vem do cliente):
---   AttackRequest   cliente -> servidor  ()                       quero dar o próximo golpe do combo
+--   AttackRequest   cliente -> servidor  (aim: Vector3?)          quero dar o próximo golpe do combo (`aim` = para onde
+--                                                                  miro, só nas classes à distância; o servidor confere)
 --   DodgeRequest    cliente -> servidor  ()                       quero esquivar (servidor cobra stamina/recarga)
---   AbilityRequest  cliente -> servidor  (abilityId: string)      quero usar uma habilidade
+--   AbilityRequest  cliente -> servidor  (abilityId: string, aim: Vector3?, target: Vector3?)  quero usar uma
+--                                                                  habilidade (`aim` = direção da mira; `target` = ponto
+--                                                                  escolhido, na Chuva de Flechas; o servidor limita)
+--   SkillFx         servidor -> clientes (SkillFxPayload)          efeito de uma habilidade com posição (projétil, área,
+--                                                                  espada do céu): o cliente só desenha
 --   CombatFeedback  servidor -> clientes (CombatFeedbackPayload)  algo foi atingido (ou curado): número/flash/tremor
 --   RewardGranted   servidor -> 1 cliente (RewardPayload)         você ganhou XP/Gold: mostrar texto flutuante
 --   LevelUp         servidor -> 1 cliente (LevelUpPayload)        você subiu de nível: mostrar aviso
@@ -102,6 +107,7 @@ export type RemoteName =
 	| "SelectCharacter"
 	| "DeleteCharacter"
 	| "CharacterResult"
+	| "SkillFx"
 
 export type CombatFeedbackPayload = {
 	target: Model, -- quem foi atingido (inimigo ou personagem de jogador)
@@ -110,6 +116,22 @@ export type CombatFeedbackPayload = {
 	isCrit: boolean,
 	isFinisher: boolean, -- golpe final do combo: o atacante treme a câmera
 	isHeal: boolean?, -- true = cura: `damage` é quanto curou (número verde, sem flash nem tremor)
+	isShield: boolean?, -- true = o escudo (Proteção Mágica) segurou `damage` (número azul, sem flash)
+}
+
+-- Efeito de habilidade com posição (client/Controllers/ClassFxController desenha). `fx` diz qual; os campos usados
+-- dependem dele. O próprio jogador que usou já desenhou os efeitos que ele prevê (projéteis, feixe, investida).
+export type SkillFxPayload = {
+	caster: Player,
+	fx: string,
+	origin: Vector3?,
+	target: Vector3?, -- ponto final (tiro) ou ponto da área
+	value: number?, -- velocidade do tiro, atraso, altura...
+	radius: number?,
+	duration: number?,
+	index: number?, -- golpe do combo (1, 2, 3)
+	targets: { Model }?, -- quem foi preso (Correntes) ou protegido (Proteção Mágica)
+	at: number?, -- quando o servidor mandou (workspace:GetServerTimeNow): o efeito acerta o relógio pelo atraso da rede
 }
 
 export type RewardPayload = {
@@ -170,6 +192,7 @@ local REMOTE_NAMES: { RemoteName } = {
 	"SelectCharacter",
 	"DeleteCharacter",
 	"CharacterResult",
+	"SkillFx",
 }
 
 -- Conversa com um NPC (os textos ficam em Shared/Story; o cliente só mostra). Um destes: `dialogue`, `chapter` ou

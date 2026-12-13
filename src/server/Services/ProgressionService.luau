@@ -219,8 +219,11 @@ local function applyHealth(player: Player, fillToMax: boolean)
 	if not humanoid or humanoid.Health <= 0 then
 		return
 	end
-	local newMax =
-		Formulas.maxHealth(ProgressionService.getClass(player), ProgressionService.getEffectiveAttributes(player))
+	local newMax = Formulas.maxHealth(
+		ProgressionService.getClass(player),
+		ProgressionService.getEffectiveAttributes(player),
+		getData(player).level
+	)
 	local gained = math.max(newMax - humanoid.MaxHealth, 0)
 	humanoid.MaxHealth = newMax
 	humanoid.Health = if fillToMax then newMax else math.min(humanoid.Health + gained, newMax)
@@ -240,6 +243,7 @@ function ProgressionService.addXp(player: Player, amount: number)
 		data.unspentPoints += points
 		local payload: Remotes.LevelUpPayload = { level = newLevel, points = points }
 		Remotes.get("LevelUp"):FireClient(player, payload)
+		applyHealth(player, false) -- classes com vida por nível (Guerreiro, Mago, Arqueiro)
 	end
 	replicate(player, data)
 end
@@ -264,6 +268,7 @@ function ProgressionService.debugSetLevel(player: Player, level: number): number
 	local data = getData(player)
 	data.level = math.clamp(math.floor(level), 1, Progression.maxLevel)
 	data.xp = 0
+	applyHealth(player, false)
 	replicate(player, data)
 	return data.level
 end

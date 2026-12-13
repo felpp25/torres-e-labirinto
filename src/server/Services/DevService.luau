@@ -210,6 +210,12 @@ local COMMANDS: { [string]: Command } = {
 		return true
 	end,
 
+	-- Zera as recargas das habilidades e devolve as cargas (Investida Rubra).
+	ResetCooldowns = function(player: Player): boolean
+		CombatService.debugResetCooldowns(player)
+		return true
+	end,
+
 	GiveGold = function(player: Player, amount: number): number
 		ProgressionService.addGold(player, amount)
 		return ProgressionService.getGold(player)

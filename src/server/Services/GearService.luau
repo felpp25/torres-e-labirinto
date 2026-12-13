@@ -171,6 +171,25 @@ function GearService.rollDefId(classId: string, towerId: number): string
 			end
 		end
 	end
+	-- Peça com linha: a da classe sai em `classLineChance` das vezes; o resto se divide entre as outras linhas (com 4
+	-- linhas, o conjunto da própria linha continua no ritmo de quando havia 2; GDD > As 4 classes do lançamento).
+	local classLine = Gear.classLine[classId]
+	if classLine then
+		local own: { string } = {}
+		local others: { string } = {}
+		for _, defId in options do
+			local line = Gear.byId[defId].line
+			if line == classLine then
+				table.insert(own, defId)
+			elseif line ~= nil then
+				table.insert(others, defId)
+			end
+		end
+		if #own > 0 and #others > 0 then
+			local list = if rng:NextNumber() < Gear.classLineChance then own else others
+			return list[rng:NextInteger(1, #list)]
+		end
+	end
 	return options[rng:NextInteger(1, #options)]
 end
 

@@ -76,6 +76,9 @@ local HAND_LIMITS: Limits = table.freeze({ min = 0.35, max = 1.6, hardMin = 0.25
 -- pé esquerdo e o Esbelto 1,64; com o máximo 1,6 a bota ficava baixa e a sola flutuava. O menor medido: 0,34 (cano do
 -- Pinguim, sobe para 0,35). Abaixo de 0,25 a bota não aparece: o pé do Chibi tem 0,19 de altura e 0,10 de comprimento.
 local FOOT_LIMITS: Limits = table.freeze({ min = 0.35, max = 2.0, hardMin = 0.25, hardMax = 2.2 })
+-- Arma empunhada (espada, orbe, cajado, arco, besta): acompanha o braço só um pouco (uma espada não pode encolher até
+-- virar um palito num avatar fino, nem crescer demais num avatar em bloco); fora disso fica presa no limite.
+local HELD_LIMITS: Limits = table.freeze({ min = 0.7, max = 1.3, hardMin = 0.2, hardMax = 2.5 })
 
 -- Locais anotados: sem o tipo, o verificador alarga "Junta" / "E" para string.
 local CATEGORIES: { [string]: Category } = {
@@ -99,6 +102,18 @@ local CATEGORIES: { [string]: Category } = {
 		limits = HAND_LIMITS,
 		hideBodyPart = false,
 		below = { E = "LeftHand", D = "RightHand" },
+	},
+	-- Arma empunhada (Guerreiro, Mago, Arqueiro; 13/12): presa no pulso, a mão do avatar CONTINUA no corpo (segura a
+	-- arma). Modelada vestida na mão do avatar de referência: o cabo passa pelo meio da mão fechada, de trás para a
+	-- frente, e a lâmina (o orbe acima da mão, os braços do arco) sai para o lado do polegar (-Z da mão em repouso: com o
+	-- braço esticado à frente, para cima). As animações das classes (scripts/animacoes-classes.py) contam com isso.
+	Empunhada = {
+		bodyPart = { E = "LeftHand", D = "RightHand" },
+		attachment = { E = "RPG_LeftHand_Grip", D = "RPG_RightHand_Grip" },
+		anchor = "Junta",
+		measure = "GrossuraDoPai",
+		limits = HELD_LIMITS,
+		hideBodyPart = false,
 	},
 	-- Bota: substitui o pé (presa no tornozelo; esticada por eixo para a sola ficar no chão).
 	Bota = {
@@ -149,9 +164,18 @@ local HAND_PIECES: { PieceRef } = {
 	{ category = "Bracal", side = "E" },
 	{ category = "Bracal", side = "D" },
 }
+-- Armas das outras classes: uma peça na mão da arma (espada, orbe e cajado na direita; arco e besta na esquerda).
+local RIGHT_HELD: { PieceRef } = { { category = "Empunhada", side = "D" } }
+local LEFT_HELD: { PieceRef } = { { category = "Empunhada", side = "E" } }
 local SHAPES: { [string]: { PieceRef } } = {
 	Luvas = HAND_PIECES,
 	Soco = HAND_PIECES,
+	Espada = RIGHT_HELD,
+	EspadaLonga = RIGHT_HELD,
+	Orbe = RIGHT_HELD,
+	Cajado = RIGHT_HELD,
+	Arco = LEFT_HELD,
+	Besta = LEFT_HELD,
 	BotasCombatente = BOOT_PIECES,
 	BotasGuardiao = BOOT_PIECES,
 }

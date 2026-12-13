@@ -21,21 +21,31 @@ export type ResourceType = "Stamina" | "Mana"
 -- Recurso que uma habilidade gasta. "Ultimate" = a barra de ultimate (enche lutando; `cost` 100 = barra cheia).
 export type AbilityResource = ResourceType | "Ultimate"
 
--- Um golpe do combo do ataque básico.
+-- Um golpe do combo do ataque básico. Corpo a corpo: caixa `range` × `width` à frente. À distância (classe com
+-- `ranged`): um projétil que voa `range` studs na mira e acerta o primeiro inimigo do caminho.
 export type ComboHitDef = {
 	baseDamage: number,
-	range: number, -- profundidade da hitbox à frente do personagem (studs)
-	width: number, -- largura da hitbox (studs)
+	range: number, -- profundidade da hitbox à frente do personagem (studs); à distância: alcance do projétil
+	width: number, -- largura da hitbox (studs); à distância: grossura do projétil
 	recovery: number, -- tempo mínimo até o próximo golpe (s)
 	knockback: number, -- velocidade do empurrão aplicado no alvo (studs/s); 0 = nenhum
 	isFinisher: boolean, -- golpe final do combo (tremor de câmera)
+	splashRadius: number?, -- à distância: o projétil explode e acerta todos neste raio (0/nil = só o alvo)
+}
+
+-- Ataque básico à distância (Mago e Arqueiro): projétil na mira do jogador.
+export type RangedDef = {
+	projectileSpeed: number, -- studs/s (o dano chega depois de distância ÷ velocidade)
+	aimAngle: number, -- graus em volta da mira em que o servidor "gruda" o tiro no inimigo mais perto do ângulo
+	fx: string, -- efeito do projétil no cliente (client/Controllers/ClassFxController)
 }
 
 -- Habilidades. Cada uma declara o próprio recurso pela NATUREZA dela (GDD > Atributos > Recursos): golpes, armas
 -- e movimento gastam stamina; Chi, sagrado, elemental e cura gastam mana. `kind` diz o que a habilidade faz.
 
--- Área de um golpe: "Front" = retângulo à frente do personagem; "Circle" = círculo em volta dele.
-export type StrikeShape = "Front" | "Circle"
+-- Área de um golpe: "Front" = retângulo à frente do personagem; "Circle" = círculo em volta dele; "Cone" = leque à
+-- frente (`range` = alcance, `angle` = abertura em graus).
+export type StrikeShape = "Front" | "Circle" | "Cone"
 
 -- "Strike": golpe único com dano numa área.
 export type StrikeAbilityDef = {
@@ -50,9 +60,13 @@ export type StrikeAbilityDef = {
 	damageType: DamageType,
 	baseDamage: number,
 	shape: StrikeShape,
-	range: number, -- Front: profundidade da área; Circle: raio (studs)
-	width: number, -- Front: largura da área (Circle ignora)
-	knockback: number, -- Front: empurra para a frente; Circle: empurra para longe do personagem
+	range: number, -- Front: profundidade da área; Circle: raio; Cone: alcance (studs)
+	width: number, -- Front: largura da área (Circle e Cone ignoram)
+	knockback: number, -- Front: empurra para a frente; Circle e Cone: empurra para longe do personagem
+	angle: number?, -- Cone: abertura (graus)
+	stun: number?, -- s em que os atingidos ficam atordoados (parados, sem atacar); chefões não
+	maxTargets: number?, -- no máximo este número de alvos (os mais perto); nil = todos
+	aimed: boolean?, -- usa a mira do jogador (habilidade à distância); nil = assistência de mira do corpo a corpo
 }
 
 -- "Barrage": sequência de golpes à frente com o personagem PARADO (não anda, não ataca, não esquiva) até acabar.
@@ -76,7 +90,8 @@ export type BarrageAbilityDef = {
 	finalKnockback: number,
 }
 
--- "SelfBuff": efeito no próprio jogador: cura na hora e bônus de dano por um tempo.
+-- "SelfBuff": efeito no próprio jogador por `duration` segundos (cura na hora e bônus). Usar de novo com o efeito ativo
+-- renova a duração (não acumula).
 export type SelfBuffAbilityDef = {
 	kind: "SelfBuff",
 	id: string,
@@ -88,19 +103,177 @@ export type SelfBuffAbilityDef = {
 	recovery: number,
 	healFraction: number, -- cura na hora: fração da vida máxima (0,12 = 12%)
 	damageBonus: number, -- dano extra enquanto durar (0,12 = +12%), em todo golpe e habilidade
-	duration: number, -- s do bônus de dano
+	duration: number, -- s do efeito
+	damageReduction: number?, -- corta esta fração do dano recebido (0,4 = -40%)
+	speedBonus: number?, -- velocidade de andar a mais (0,3 = +30%)
+	attackSpeedBonus: number?, -- recuperação dos golpes do combo menor (0,3 = 30% mais curta)
+	aura: string, -- aura no corpo, vista por todos (client/Controllers/ClassFxController > AURAS)
 }
 
-export type AbilityDef = StrikeAbilityDef | BarrageAbilityDef | SelfBuffAbilityDef
+-- "Dash": avanço com a arma; acerta quem está no caminho. `charges` usos seguidos; a recarga começa depois do último
+-- (ou quando a janela acaba sem usar todos).
+export type DashAbilityDef = {
+	kind: "Dash",
+	id: string,
+	displayName: string,
+	shortName: string,
+	resource: AbilityResource,
+	cost: number, -- por uso
+	cooldown: number, -- s depois do último uso
+	recovery: number,
+	damageType: DamageType,
+	baseDamage: number,
+	distance: number, -- studs (o cliente move o personagem; o servidor mede a faixa)
+	duration: number, -- s do avanço
+	width: number, -- largura da faixa que acerta
+	charges: number,
+	chainWindow: number, -- s depois do 1º uso para gastar os outros
+	chainGap: number, -- s mínimos entre dois usos seguidos
+}
+
+-- "SkyStrike": golpe que cai do céu num ponto (o inimigo mais perto na mira, até `targetRange`; sem ninguém, `fallback`
+-- studs à frente) depois de `delay` segundos e acerta todos no raio.
+export type SkyStrikeAbilityDef = {
+	kind: "SkyStrike",
+	id: string,
+	displayName: string,
+	shortName: string,
+	resource: AbilityResource,
+	cost: number,
+	cooldown: number,
+	recovery: number,
+	damageType: DamageType,
+	baseDamage: number,
+	targetRange: number,
+	fallback: number,
+	delay: number,
+	radius: number,
+	knockback: number,
+	stun: number?,
+	root: number, -- s em que o personagem fica parado conjurando
+}
+
+-- "Beam": feixe contínuo na mira por `ticks` × `tickInterval` segundos, com o personagem parado; cada pulso acerta todos
+-- na linha.
+export type BeamAbilityDef = {
+	kind: "Beam",
+	id: string,
+	displayName: string,
+	shortName: string,
+	resource: AbilityResource,
+	cost: number,
+	cooldown: number,
+	recovery: number,
+	damageType: DamageType,
+	tickDamage: number,
+	ticks: number,
+	tickInterval: number,
+	length: number,
+	width: number,
+}
+
+-- "Line": um tiro que atravessa e acerta todos numa linha na mira (o dano chega com o tiro: distância ÷ velocidade).
+export type LineAbilityDef = {
+	kind: "Line",
+	id: string,
+	displayName: string,
+	shortName: string,
+	resource: AbilityResource,
+	cost: number,
+	cooldown: number,
+	recovery: number,
+	damageType: DamageType,
+	baseDamage: number,
+	length: number,
+	width: number,
+	speed: number,
+	knockback: number,
+}
+
+-- "Ward": escudo em si mesmo e nos aliados perto. Absorve `shieldFlat` + `shieldFraction` × vida máxima de cada um.
+export type WardAbilityDef = {
+	kind: "Ward",
+	id: string,
+	displayName: string,
+	shortName: string,
+	resource: AbilityResource,
+	cost: number,
+	cooldown: number,
+	recovery: number,
+	radius: number,
+	shieldFlat: number,
+	shieldFraction: number,
+	duration: number,
+}
+
+-- "Rain": chuva numa área escolhida pelo jogador (até `maxRange` studs): `ticks` pulsos de dano a cada `tickInterval`,
+-- o primeiro depois de `delay`. Pode ser usada andando ou no ar.
+export type RainAbilityDef = {
+	kind: "Rain",
+	id: string,
+	displayName: string,
+	shortName: string,
+	resource: AbilityResource,
+	cost: number,
+	cooldown: number,
+	recovery: number,
+	damageType: DamageType,
+	tickDamage: number,
+	ticks: number,
+	tickInterval: number,
+	delay: number,
+	maxRange: number,
+	radius: number,
+}
+
+-- "Volley": o personagem salta, fica parado no ar e atira `shots` vezes no inimigo mais perto (até `range`); cada tiro
+-- acerta todos em `splashRadius` em volta do alvo.
+export type VolleyAbilityDef = {
+	kind: "Volley",
+	id: string,
+	displayName: string,
+	shortName: string,
+	resource: AbilityResource,
+	cost: number,
+	cooldown: number,
+	recovery: number,
+	damageType: DamageType,
+	baseDamage: number,
+	shots: number,
+	firstShot: number, -- s do salto até o 1º tiro
+	shotInterval: number,
+	range: number,
+	splashRadius: number,
+	riseHeight: number, -- studs que o personagem sobe
+	speed: number, -- velocidade das flechas (visual e atraso do dano)
+}
+
+export type AbilityDef =
+	StrikeAbilityDef
+	| BarrageAbilityDef
+	| SelfBuffAbilityDef
+	| DashAbilityDef
+	| SkyStrikeAbilityDef
+	| BeamAbilityDef
+	| LineAbilityDef
+	| WardAbilityDef
+	| RainAbilityDef
+	| VolleyAbilityDef
 
 export type ClassDef = {
 	id: string,
 	displayName: string,
 	scalingAttributes: { AttributeName }, -- 2 atributos com M = 1,5
 	baseHealth: number,
+	healthPerLevel: number, -- vida a mais por nível acima do 1 (o Lutador ganha vida pela Vitalidade ★: 0)
+	baseDefense: number, -- Defesa da classe, somada à dos atributos (armadura do tank)
+	damageTaken: number, -- multiplica o dano recebido (1 = normal; 1,15 = classe frágil)
 	baseMana: number,
 	baseStamina: number,
+	manaRegen: number?, -- mana por segundo (nil = Balance/Combat > manaRegenPerSecond)
 	walkSpeed: number,
+	comboDamageType: DamageType, -- tipo de dano do ataque básico (o Poder da arma vale se for o mesmo)
+	ranged: RangedDef?, -- ataque básico à distância (nil = corpo a corpo)
 	combo: { ComboHitDef },
 	abilities: { string }, -- ids em Balance/Abilities (as 3 habilidades, na ordem dos atalhos)
 	ultimate: string, -- id em Balance/Abilities (gasta a barra de ultimate)
@@ -232,7 +405,7 @@ export type ConsumableDef = {
 export type EquipSlot = "Weapon" | "Helmet" | "Armor" | "Pants" | "Boots" | "Bracelet" | "Necklace"
 export type Rarity = "Common" | "Rare"
 -- Linha da peça (o "scaling" dela: quais atributos dá). Armas não têm linha.
-export type GearLine = "Combatant" | "Guardian"
+export type GearLine = "Combatant" | "Guardian" | "Agile" | "Arcane"
 
 -- Peça do catálogo, com os valores da raridade COMUM (a Rara multiplica por Gear.rarityMultiplier).
 export type GearDef = {

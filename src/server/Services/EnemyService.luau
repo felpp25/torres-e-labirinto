@@ -181,6 +181,13 @@ local function stop(enemy: Enemy)
 	enemy.humanoid:MoveTo(enemy.root.Position)
 end
 
+-- Atordoado (Correntes de Mana, Juízo do Dragão; o CombatService põe o horário no modelo): parado e sem atacar. Golpe
+-- com aviso em andamento quando o atordoamento chega não sai.
+local function isStunned(enemy: Enemy): boolean
+	local untilTime = enemy.model:GetAttribute(Keys.StunUntilAttr)
+	return typeof(untilTime) == "number" and workspace:GetServerTimeNow() < untilTime
+end
+
 local function setTelegraphColor(enemy: Enemy, active: boolean)
 	for part, color in enemy.originalColors do
 		part.Color = if active then Telegraph.COLOR else color
@@ -216,7 +223,9 @@ local function meleeAttack(enemy: Enemy, target: BasePart)
 
 	if enemy.humanoid.Health > 0 then
 		setTelegraphColor(enemy, false)
-		hitPlayersInBox(enemy, hitCFrame, size)
+		if not isStunned(enemy) then
+			hitPlayersInBox(enemy, hitCFrame, size)
+		end
 		enemy.humanoid.AutoRotate = true
 		enemy.humanoid.WalkSpeed = enemy.def.walkSpeed
 	end
@@ -272,6 +281,12 @@ local function chargeAttack(enemy: Enemy, target: BasePart)
 		return
 	end
 	setTelegraphColor(enemy, false)
+	if isStunned(enemy) then
+		enemy.humanoid.AutoRotate = true
+		enemy.humanoid.WalkSpeed = enemy.def.walkSpeed
+		enemy.nextAttackAt = os.clock() + enemy.def.attackCooldown
+		return
+	end
 	-- investida: o mob atravessa a faixa (para antes de paredes); quem está nela leva a cabeçada
 	local chargeTime = enemy.def.chargeTime or 0.3
 	enemy.model:SetAttribute("Investida", true)
@@ -313,8 +328,14 @@ local function leapAttack(enemy: Enemy, target: BasePart)
 	setTelegraphColor(enemy, true)
 	local indicator = Telegraph.circle(center, radius, groundY)
 	task.wait(enemy.def.leapTelegraph or 0.7)
-	if enemy.humanoid.Health <= 0 then
+	if enemy.humanoid.Health <= 0 or isStunned(enemy) then
 		indicator:Destroy()
+		if enemy.humanoid.Health > 0 then
+			setTelegraphColor(enemy, false)
+			enemy.humanoid.AutoRotate = true
+			enemy.humanoid.WalkSpeed = enemy.def.walkSpeed
+			enemy.nextLeapAt = os.clock() + (enemy.def.leapCooldown or 5)
+		end
 		return
 	end
 	setTelegraphColor(enemy, false)
@@ -382,6 +403,11 @@ end
 
 local function runAI(enemy: Enemy)
 	while enemy.humanoid.Health > 0 and enemy.model.Parent do
+		if isStunned(enemy) then
+			stop(enemy)
+			task.wait(Combat.enemyThinkInterval)
+			continue
+		end
 		local target = nearestTarget(enemy)
 		if target then
 			local distance = flatDistance(target.Position, enemy.root.Position)
@@ -433,6 +459,7 @@ end
 local function onDied(enemy: Enemy)
 	-- Sem a tag, o mob morto sai da hitbox e da assistência de mira na hora.
 	CollectionService:RemoveTag(enemy.model, Keys.Tags.Enemy)
+	CollectionService:AddTag(enemy.model, Keys.Tags.Corpse) -- tiros e magias passam pelo corpo
 	setTelegraphColor(enemy, false)
 	grantRewards(enemy)
 	local parent = enemy.model.Parent
