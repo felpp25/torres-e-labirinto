@@ -442,6 +442,23 @@ Cada classe primária evolui para uma classe avançada (detalhes de habilidades 
   - Referência no andar 1: ~1 ultimate por andar só batendo; ~2 durante o boss.
   - A barra **fica com o jogador ao morrer** e **zera ao entrar na torre** (carregar nos bonecos do lobby não vale).
   - HUD: ícone com a % de carga; dourado quando cheia.
+- **Animações e efeitos dos golpes (decidido pelo designer, 12/12):** feitos por nós, sem pacote pago, no estilo anime
+  e "bem chamativo". A 1ª versão (só os braços, faixa no chão) foi reprovada por ser fraca.
+  - **Animações:** golpes de corpo inteiro (passo, agachada, ponta dos pés, salto no Chute). Enquanto o combo está
+    aberto, a guarda fica por baixo, só do tronco para cima.
+  - **Efeitos:** ondas de soco (anéis de choque) saindo do punho, estrela no impacto, riscos de velocidade, rastro nos
+    punhos (no pé, no Chute) e carga antes da Palma e do Foco. Nos golpes pesados (Palma, gancho do combo, golpe final
+    da Rajada) há também onda no chão com poeira. Na Rajada aparecem punhos fantasmas. Quem golpeia sente o peso nos
+    pesados: a câmera abre, linhas na tela e uma pausa curta no impacto.
+  - **Cores:** cada golpe tem uma cor dominante e uma de destaque (ART BIBLE: uma cor dominante por elemento), e a cor
+    não depende da arma.
+    - Combo: azul, rosa e amarelo (o gancho com destaque rosa).
+    - Palma: amarelo com branco.
+    - Chute: azul com rosa.
+    - Foco: branco com amarelo.
+    - Rajada (a ultimate): passa por todas, soco a soco (azul, rosa, amarelo, branco, lilás), e o golpe final sai
+      amarelo com rosa.
+  - *A definir:* som dos golpes. Os efeitos foram feitos para o grupo ver, mas ainda falta conferir com 2 jogadores.
 
 ## Morte e checkpoint
 
