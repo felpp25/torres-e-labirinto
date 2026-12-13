@@ -458,15 +458,20 @@ Cada classe primária evolui para uma classe avançada (detalhes de habilidades 
     - Foco: branco com amarelo.
     - Rajada (a ultimate): passa por todas, soco a soco (azul, rosa, amarelo, branco, lilás), e o golpe final sai
       amarelo com rosa.
-  - **Sons (aprovados pelo designer, 12/12):** os primeiros sons do jogo, feitos por nós. São sintetizados, sem pacote
-    e sem sons da loja, porque muitos de lá foram tirados de outros jogos.
-    - Combo: corte do ar e "pá" nos dois primeiros socos; corte mais grave e estrondo no gancho.
-    - Palma: energia subindo e estrondo.
-    - Chute: corte do ar de dois picos e estrondo mais agudo.
-    - Foco: brilho que sobe e explosão de energia com sino e brilhinhos.
-    - Rajada: socos secos, carga e estrondo no golpe final.
-    - Cada soco varia um pouco a altura. O "pá" médio é reforçado, porque o grave quase não se ouve no celular. Quem
-      está perto também ouve: o volume cai com a distância e some a 120 studs.
+  - **Sons (aprovados pelo designer, 12/12):** os primeiros sons do jogo.
+    - **Soco que acerta = gravação real de soco**, seco e sem eco. Vem da biblioteca Pro Sound Effects, que o Roblox
+      licenciou para todas as experiências (grátis, sem upload): soco em saco de pancada no jab, no direto e na Rajada;
+      soco encorpado nos golpes pesados. Cada golpe tem 3 ou 4 versões, sorteadas sem repetir a anterior.
+    - Duas versões feitas por nós foram reprovadas: a sintetizada "parecia bateria virtual" e a de camadas (pedras,
+      sopro, eco por cima do soco) não soava como soco de verdade. **Regra:** som de impacto parte de gravação real; som
+      mágico (habilidade) pode ser feito por nós. Sons de usuários da loja não: muitos foram tirados de outros jogos.
+    - Feitos por nós (ficaram): o corte do ar dos socos e do Chute, a carga da Palma e da Rajada, e o Foco Interior
+      inteiro (brilho que sobe e explosão de energia com sino e brilhinhos).
+    - Combo: corte do ar e soco seco nos dois primeiros; corte mais grave e soco encorpado no gancho. Palma: energia
+      subindo e soco encorpado. Chute: corte do ar de dois picos e soco encorpado mais agudo. Rajada: socos secos e
+      curtos, carga e soco encorpado no golpe final.
+    - Cada soco varia um pouco a altura. O equilíbrio é medido pelo volume que o ouvido percebe: o pesado é o mais forte,
+      o corte do ar fica abaixo do soco. Quem está perto também ouve: o volume cai com a distância e some a 120 studs.
   - **Conferido com 2 jogadores (12/12):** quem está perto vê os efeitos (cores, rastros, punhos fantasmas, onda no
     chão) e ouve os sons dos golpes dos outros, na hora do golpe. A câmera, as linhas na tela e a pausa no impacto
     ficam só para quem golpeia.
