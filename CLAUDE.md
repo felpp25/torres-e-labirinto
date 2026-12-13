@@ -543,7 +543,7 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     pede conversa não aparece). O Caminho de Cristal virou 4 etapas, a 3ª uma lista (13/12); a migração dá crédito
     pelas 14 etapas antigas (`PlayerSchema.migrateCrystalPath`). O `PlayerData_Studio` já está em v12 (13/12):
     commits anteriores (v11) recusam carregar. Testar a lista: `"MissionStep"(player, "CrystalPath", 3)` abre os
-    itens sem conversa; `"MissionTask"(player, "CrystalPath", "Mobs", 300)` põe um item num contador (sem contador =
+    itens sem conversa; `"MissionTask"(player, "CrystalPath", "Mobs", 150)` põe um item num contador (sem contador =
     fecha de novo); `"Talk"(player, "Tanu")` libera a venda. Attributes `Mission_CrystalPath_Task_<id>` no jogador.
   - **Todo campo novo salvo aumenta `PlayerSchema.VERSION`** (mesmo opcional), e também todo valor novo num campo
     validado (ex.: raridade "Epic"). O servidor que acha dados de versão maior recusa carregar (joga "sem salvar")
