@@ -554,7 +554,22 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     no mesmo lugar (`LifeService.respawnInPlace`). Cliente: `client/ClassState` (classe ativa) e
     `client/Controllers/CharacterSelectController` (menu lateral "Personagens"). Testar: `"ResetClassChoice"(player)`
     abre a tela da 1ª vez; `"Roster"(player)` = JSON. O `RestoreProfile` devolve também a lista de personagens.
-    Falta (fase do Guerreiro): HUD, teclas e janela de pontos montam a classe UMA vez; refazer quando `ClassId` mudar.
+    HUD, teclas e painel de pontos se refazem quando `ClassId` muda (13/12).
+  - Formato **v14** (13/12): classes Guerreiro, Mago e Arqueiro (`classId` novos) e as peças delas (armas e as linhas
+    Ágil e Arcano). Sem migração: o formato não muda; um servidor v13 recusa carregar. O `PlayerData_Studio` já está
+    em v14. Kits e números no GDD > "Números das classes novas" (`Balance/Abilities`, `Balance/Classes`).
+    Efeitos e sons das habilidades: `client/Controllers/ClassFxController` (marcadores das animações de
+    `scripts/animacoes-classes.py`, Remote `SkillFx` e Attributes de aura/escudo); texturas de
+    `scripts/classes-texturas.py` (Image: FxLua2 `138531057074945`, FxRuna `137658482106772`, FxPena
+    `87871542892257`, FxChama `115427814400646`). Peças grandes dos efeitos: `ReplicatedStorage.ClasseFxModelos`
+    (Espada Colossal do Juízo do Dragão: `scripts/blender/espada_colossal.py` -> asset `140156013124438` ->
+    `scripts/classes-fx-modelos.luau`; sem o modelo, o controller monta uma de blocos). Armas na mão: peça
+    `Empunhada` do `scripts/blender/equipamentos.py` (Attachments `Ponta`/`Base`/`Aura` do `Equipamentos-pontos.json`,
+    Attribute `CorBrilho` = cor da classe: o papel "Brilho" e a aura saem nela; "Runa" e "Brilho" são Neon em toda
+    raridade: `GearVisuals.glow`). Ícones: `scripts/blender/icones_classes.py` (habilidades e armas; atlas Image
+    `107516314975345`; `UiTheme.gearIcon` mostra a forma da arma). Testar uma classe: no cliente,
+    `Remotes.get("CreateCharacter"):FireServer("Warrior" | "Mage" | "Archer")` (o `RestoreProfile` desfaz);
+    `"ResetCooldowns"(player)` zera as recargas.
   - **Todo campo novo salvo aumenta `PlayerSchema.VERSION`** (mesmo opcional), e também todo valor novo num campo
     validado (ex.: raridade "Epic"). O servidor que acha dados de versão maior recusa carregar (joga "sem salvar")
     em vez de apagar o que não conhece.

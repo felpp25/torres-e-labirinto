@@ -440,10 +440,10 @@ A Torre 2 ficou para depois: o próximo passo são as classes, as habilidades e 
   XP, atributos e equipamento próprios; Gold, baú, história, missões e acesso às torres são da conta. O save já guarda
   vários personagens por conta. Descartados: só o Lutador no começo, com as outras liberadas na 1ª vitória contra o
   Fornax; e uma missão de um NPC-mestre para liberar cada classe (mais história, mas atrasa quem quer jogar com amigos).
-- **Ordem: uma classe por vez,** cada uma aprovada no jogo antes da próxima: tela de personagem → Guerreiro → Mago →
-  Arqueiro. Em cada classe: kit com números para o designer aprovar → código → animações, efeitos e sons → arma no
-  corpo. Descartados: desenhar os kits das 3 no papel antes de programar; começar pelo Mago (que já tem o kit do Orbe no
-  [Ideias.md](Ideias.md)).
+- **Ordem:** o plano era uma classe por vez, cada uma aprovada no jogo antes da próxima. **Mudou em 13/12:** o designer
+  pediu as três juntas (Guerreiro, Mago e Arqueiro), com o kit do Guerreiro e do Arqueiro descrito por ele, o do Mago
+  vindo do [Ideias.md](Ideias.md) e os números (dano, recarga, escala) decididos por mim. Kits e números abaixo, em
+  "Guerreiro → Paladino", "Mago → Arcanista" e "Arqueiro → Caçador".
 - **Todas as classes precisam vencer a torre sozinhas** (o GDD já pedia isso do tank).
 - **Tela de personagem (decisão do designer, 13/12):**
   - **4 vagas por conta** (dá uma de cada classe; pode repetir classe). Vagas extras podem virar Game Pass quando houver
@@ -459,8 +459,10 @@ A Torre 2 ficou para depois: o próximo passo são as classes, as habilidades e 
   - Regras que vieram junto (eu propus, o designer não mudou): personagem novo começa no nível 1 com a arma inicial da
     classe; a aparência continua a do avatar (só a arma muda); Gold, baú, poções, história, missões e o acesso às
     torres são da conta; a Torre 2 continua pedindo nível 10 do personagem, além do acesso da conta.
-- **A decidir na fase de equipamentos (drop com 4 linhas):** hoje o drop sorteia o slot e depois a linha. Com 4 linhas
-  em vez de 2, cada peça cai com metade da chance. Simulação (20 mil jogadores, 1 chefão + ~110 mobs por run, ~17 min
+- **Drop com 4 linhas: 50% da linha da classe (13/12).** O drop sorteia o slot; numa peça com linha, a da classe do
+  personagem sai em metade das vezes e as outras 3 linhas dividem o resto (`Gear.classLineChance`). Assim o conjunto da
+  própria linha sai no mesmo ritmo de quando havia 2 linhas (tabela abaixo). Armas continuam só da classe do personagem.
+  Com 4 linhas em vez de 2, sem essa regra, cada peça cairia com metade da chance. Simulação (20 mil jogadores, 1 chefão + ~110 mobs por run, ~17 min
   por run), tempo até o conjunto Comum completo da linha do jogador:
 
   | Sorteio da linha | Média | 90% dos jogadores até |
@@ -472,6 +474,74 @@ A Torre 2 ficou para depois: o próximo passo são as classes, as habilidades e 
 
   O "~33 runs" de "Obtenção" é de uma conta anterior; esta simulação segue as regras de hoje (`GearService.rollDefId`:
   slot ao acaso, depois a peça; 0,5% por mob).
+
+### Números das classes novas (13/12)
+
+O designer descreveu o kit e deixou os números comigo. Referência = o Lutador com os pontos no recomendado (mesmo nível,
+mesmas peças da Torre 1). Regra pedida: **Mago** com menos vida e defesa e mais dano; **Guerreiro** com mais vida e
+defesa e menos dano; **Arqueiro** com menos vida e defesa, mais dano e mais stamina.
+
+| Classe | Atributos ★ | Vida | Defesa | Dano recebido | Recursos | Dano (1 alvo / grupo) | Vida efetiva |
+|---|---|---|---|---|---|---|---|
+| Lutador | Força, Vitalidade | 100 (+ Vitalidade) | 0 | 100% | 100 stamina, 100 mana | 1 / 1 | 1 |
+| Guerreiro | Força, Defesa | 130 + 12 por nível | 10 | 100% | 100 / 100 | 0,84 / 1,26 | 1,9 |
+| Mago | Inteligência, Sabedoria | 80 + 12 por nível | 0 | 115% | 100 stamina, 130 mana (5/s) | 1,11 / 1,21 | 0,7 |
+| Arqueiro | Força, Destreza | 85 + 12 por nível | 0 | 110% | 130 stamina, 100 mana | 1,15 / 1,12 | 0,75 |
+
+- A vida por nível dos três novos faz o papel da Vitalidade ★ do Lutador: eles põem os pontos em outros atributos e
+  continuam aguentando as torres de cima.
+- Ultimate: a mesma barra do Lutador (enche lutando). Teclas: 1, 2, 3 e 4 (controle: Y, R1, L2, L1), como o Lutador.
+- O Guerreiro anda um pouco mais devagar (17; os outros 18).
+
+### Guerreiro → Paladino
+
+- **Papel:** tank. Combo de 3 cortes largos corpo a corpo (9, 9 e 15; o último empurra).
+- **Arma:** Espada Média (Força 1, Defesa 2, Poder 5%) → Espada Longa (Força 1, Poder 10%). Valores Comum; o Raro é o
+  dobro.
+
+| Habilidade | O que faz | Custo | Recarga | Dano base |
+|---|---|---|---|---|
+| 1. Tempestade de Lâminas | 5 cortes à frente numa área larga (9 × 9), parado; o último empurra. Rajada de luas de aura vermelha e dourada | 30 stamina | 7 s | 4 × 6 + 14 = 38 |
+| 2. Bastião Dourado | −40% de dano recebido por 6 s; aura de chama amarela translúcida | 40 mana | 15 s | — |
+| 3. Investida Rubra | avanço de 16 studs atravessando os mobs, até 3 seguidos (4 s para emendar), depois a recarga; rastro de raios vermelhos | 15 stamina cada | 9 s | 14 em cada um no caminho |
+| Ultimate: Juízo do Dragão | a Espada Colossal (34 studs, dracônica, translúcida, várias cores) cai do céu no alvo (até 24 studs) em 0,9 s e se crava no chão: raio 13, empurra e atordoa 1,5 s (chefão não) | barra | — | 110 |
+
+### Mago → Arcanista
+
+- **Papel:** dano mágico à distância. Combo de 3 orbes (14, 14 e 22 com área pequena; alcance 36).
+- **Arma:** Orbe (Inteligência 1, Sabedoria 2, Poder 5%) → Cajado (Inteligência 1, Poder 10%).
+
+| Habilidade | O que faz | Custo | Recarga | Dano base |
+|---|---|---|---|---|
+| 1. Feixe de Mana | feixe de 30 studs que atravessa: 6 pulsos em 1,5 s | 25 mana | 6 s | 6 × 12 = 72 |
+| 2. Correntes de Mana | leque de 50° até 22 studs, até 5 alvos; atordoa 2 s (chefão não) | 20 mana | 10 s | 14 |
+| 3. Proteção Mágica | escudo em si e nos aliados a até 16 studs: absorve 10 + 20% da vida máxima de cada um por 8 s | 35 mana | 14 s | — |
+| Ultimate: Explosão Etérea | explosão no inimigo mais perto da mira (até 30 studs) em 1 s, raio 15 | barra | — | 130 |
+
+### Arqueiro → Caçador
+
+- **Papel:** dano físico à distância. Combo de 3 flechas (12, 12 e 19; alcance 40).
+- **Arma:** Arco (Força 1, Destreza 2, Poder 5%) → Besta (Força 1, Poder 10%). Os dois na mão esquerda.
+
+| Habilidade | O que faz | Custo | Recarga | Dano base |
+|---|---|---|---|---|
+| 1. Flecha Perfurante | flecha em chamas que atravessa todos numa linha de 45 studs | 30 stamina | 6 s | 34 |
+| 2. Chuva de Flechas | chove flechas num círculo de raio 9 onde o mouse aponta (até 40 studs; no celular e no controle, o inimigo mais perto); dá para lançar parado, andando ou pulando, olhando para cima: 6 × 7 em 1,5 s | 35 stamina | 10 s | 42 |
+| 3. Flecha Veloz | +30% de velocidade de movimento e de tiro por 6 s; aura espiritual de chamas verdes e azuis | 40 mana | 15 s | — |
+| Ultimate: Flecha de Ícaro | salta 14 studs e fica parado no ar com asas; um arco espiritual gigante atira 5 flechas gigantes (área 5 cada) | barra | — | 5 × 30 = 150 |
+
+### Aparência das armas das classes (13/12)
+
+- As 6 armas aparecem na mão (a do Arqueiro na esquerda), modeladas no mesmo estilo dos ícones. Cada uma tem **runas
+  na cor da torre** e um **brilho na cor da classe** (Guerreiro vermelho, Mago violeta, Arqueiro verde), os dois
+  sempre acesos, e uma **aura de faíscas** na cor da classe. No Raro a pedra cresce e brilha e a aura fica mais forte.
+  - Espada Média: lâmina dracônica com o fio aceso e guarda em asas. Espada Longa: guarda em cabeça de dragão com olhos
+    acesos e sulco de runa.
+  - Orbe: esfera acesa presa por garras, com dois aros. Cajado: lua crescente com o cristal aceso.
+  - Arco: recurvo com folhas nas pontas e a corda acesa. Besta: com a seta acesa.
+- Os efeitos das habilidades saem da ponta da arma (lâmina, orbe, flecha).
+- Ícones próprios para as 12 habilidades e para as 6 armas (a mochila, o painel e a forja mostram a forma da arma).
+- **Falta a aprovação do designer no jogo** (regra: aprovar a peça no avatar, não só na prévia).
 
 ### Lutador → Monge
 
