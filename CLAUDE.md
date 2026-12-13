@@ -545,6 +545,7 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     commits anteriores (v11) recusam carregar. Testar a lista: `"MissionStep"(player, "CrystalPath", 3)` abre os
     itens sem conversa; `"MissionTask"(player, "CrystalPath", "Mobs", 150)` põe um item num contador (sem contador =
     fecha de novo); `"Talk"(player, "Tanu")` libera a venda. Attributes `Mission_CrystalPath_Task_<id>` no jogador.
+    Place v322 = missão em lista (3 vitórias, 150 mobs; falas aprovadas).
   - **Todo campo novo salvo aumenta `PlayerSchema.VERSION`** (mesmo opcional), e também todo valor novo num campo
     validado (ex.: raridade "Epic"). O servidor que acha dados de versão maior recusa carregar (joga "sem salvar")
     em vez de apagar o que não conhece.
