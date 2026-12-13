@@ -1,0 +1,158 @@
+{
+ "EspadaColossal_Asas": {
+  "center": [
+   -0.0,
+   25.45,
+   -0.0
+  ],
+  "size": [
+   0.3,
+   5.5,
+   15.2
+  ]
+ },
+ "EspadaColossal_Aura": {
+  "center": [
+   0.0,
+   11.0,
+   -0.0
+  ],
+  "size": [
+   1.5,
+   23.4,
+   6.656
+  ]
+ },
+ "EspadaColossal_Cabo": {
+  "center": [
+   0.0,
+   27.75,
+   -0.0
+  ],
+  "size": [
+   1.179,
+   6.3,
+   1.24
+  ]
+ },
+ "EspadaColossal_Chifres": {
+  "center": [
+   0.0,
+   28.5,
+   -0.0
+  ],
+  "size": [
+   0.8,
+   11,
+   9.6
+  ]
+ },
+ "EspadaColossal_Escamas": {
+  "center": [
+   0.0,
+   12.865,
+   -0.0
+  ],
+  "size": [
+   1.26,
+   14.47,
+   7.2
+  ]
+ },
+ "EspadaColossal_Faixa": {
+  "center": [
+   0.0,
+   27.9,
+   -0.0
+  ],
+  "size": [
+   1.446,
+   4.6,
+   1.52
+  ]
+ },
+ "EspadaColossal_Fio": {
+  "center": [
+   0.0,
+   11.35,
+   -0.0
+  ],
+  "size": [
+   0.6,
+   22.7,
+   5.4
+  ]
+ },
+ "EspadaColossal_Gema": {
+  "center": [
+   0.0,
+   28.451,
+   -0.0
+  ],
+  "size": [
+   2.122,
+   10.552,
+   2.1
+  ]
+ },
+ "EspadaColossal_Guarda": {
+  "center": [
+   0.0,
+   24.563,
+   -0.0
+  ],
+  "size": [
+   1.7,
+   7.274,
+   15.2
+  ]
+ },
+ "EspadaColossal_Lamina": {
+  "center": [
+   0.0,
+   11.575,
+   -0.0
+  ],
+  "size": [
+   1.12,
+   22.25,
+   3.78
+  ]
+ },
+ "EspadaColossal_Olhos": {
+  "center": [
+   0.0,
+   22.45,
+   -0.0
+  ],
+  "size": [
+   1.88,
+   0.55,
+   1.48
+  ]
+ },
+ "EspadaColossal_Pomo": {
+  "center": [
+   0.023,
+   32.2,
+   -0.0
+  ],
+  "size": [
+   2.131,
+   2.8,
+   2.154
+  ]
+ },
+ "EspadaColossal_Runa": {
+  "center": [
+   0.0,
+   12.4,
+   -0.0
+  ],
+  "size": [
+   1.2,
+   17.2,
+   0.68
+  ]
+ }
+}
