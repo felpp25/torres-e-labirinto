@@ -1,19 +1,18 @@
 ---
 name: vfx-habilidades
-description: Fazer ou refazer efeitos visuais (VFX) de habilidades e golpes no Ascending Labyrinths: malhas de efeito modeladas no Blender, texturas brancas com alfa, partículas em flipbook, Beams de raio e feixe, impacto (impact frame, tremor, FOV) e a biblioteca src/client/Vfx.luau. Use ao criar o efeito de uma habilidade nova, ao mudar o de uma existente (Guerreiro, Mago, Arqueiro, Lutador, chefões) e ao gravar o vídeo de aprovação de efeitos.
+description: Fazer ou refazer efeitos visuais (VFX) de habilidades e golpes no Ascending Labyrinths: malhas de efeito entalhadas por ruído no Blender (a técnica dos 6 tutoriais de VFX de anime que o designer escolheu: esfera de energia, corte, tornado, raio, partículas, bola de fogo), camadas em tons com uma escura de contraste, partículas em flipbook e fumaça preta, Beams, impacto (impact frame, tremor, FOV) e a biblioteca src/client/Vfx.luau. Use ao criar o efeito de uma habilidade nova, ao mudar o de uma existente (Guerreiro, Mago, Arqueiro, Lutador, chefões), ao assistir a um vídeo de referência de VFX e ao gravar o vídeo de aprovação de efeitos.
 ---
 
 # Efeitos de habilidade (VFX)
 
-Efeito de habilidade neste jogo = **camadas de malha de efeito texturizada + partículas + Beams + "sensação"** (flash,
+Efeito de habilidade neste jogo = **camadas de malha de efeito ENTALHADA + partículas + Beams + "sensação"** (flash,
 tremor, impact frame, FOV), tudo no CLIENTE e só visual. O servidor decide o golpe e avisa; o efeito nunca decide
 dano (regra c do CLAUDE.md).
 
-Feito em 13/12 a pedido do designer ("efeitos mais atuais, mais bem feitos"), a partir da playlist de VFX de anime
-do canal BlenderBuilder (partículas de anime no Roblox Studio, golpes de anime no Blender, corte de espada, tornado,
-bola de fogo, raio/feixe). Os vídeos não puderam ser assistidos pelo Claude (só os títulos chegaram): as técnicas
-abaixo são as que esses tutoriais ensinam e o que foi MEDIDO no Studio. Se o designer colar a transcrição de um vídeo,
-atualize esta skill com o que for novo.
+Feito em 13/12 a pedido do designer ("efeitos mais atuais, mais bem feitos"), a partir dos 6 tutoriais de VFX de anime
+do canal BlenderBuilder que ele baixou em `Referencias de VFX/` (na raiz; fora do git). Assistidos de verdade: quadros
+com OpenCV (`scripts/folha-video.py`) e a fala transcrita offline (faster-whisper). Para assistir a um vídeo novo:
+folha de quadros a cada ~6 s, depois quadros nos trechos que importam, e a transcrição (ver "Assistir a um vídeo").
 
 ## Onde fica cada coisa
 
@@ -23,35 +22,75 @@ atualize esta skill com o que for novo.
 | Efeitos das classes | `src/client/Controllers/ClassFxController.luau` (marcadores das animações + Remote `SkillFx` + auras/escudo por Attribute) |
 | Efeitos do Lutador | `src/client/Controllers/AttackFxController.luau` (`kit`: pasta, `animate`, `towards`, `fovKick`, `screenLines`) |
 | Texturas (gera PNG) | `scripts/vfx-texturas.py` (numpy + PIL) → `lobby1-claude-code/modelos/animacoes/Vfx*.png`, `P*.png` |
-| Malhas (Blender, sem janela) | `scripts/blender/vfx.py` → `lobby1-claude-code/modelos/equipamentos/Vfx.glb` + `Vfx.json` (centros) |
-| Cache no place | `scripts/classes-vfx-modelos.luau` (rodar no Edit) → `ReplicatedStorage.ClasseFxModelos.Vfx` |
-| Asset das malhas | `71145320118353` (nova versão = PATCH no mesmo asset) |
+| Malhas ENTALHADAS (a técnica dos tutoriais) | `scripts/blender/vfx_anime.py` → `.../equipamentos/VfxAnime.glb` + `VfxAnime.json`; asset `87819124324262`; no cache como `Anime_<nome>` (Neon, sem textura) |
+| Malhas texturizadas (v2: asas, arco, flecha, domo, sino, espiral, placa, pedra, espinho, elo) | `scripts/blender/vfx.py` → `.../equipamentos/Vfx.glb` + `Vfx.json`; asset `71145320118353` |
+| Cache no place | `scripts/classes-vfx-modelos.luau` (rodar no Edit; tabelas `MESHES` e `ANIME`) → `ReplicatedStorage.ClasseFxModelos.Vfx` |
 | Folha de quadros | `scripts/folha-video.py` (OpenCV) |
+
+As duas malhas sobem como nova versão do MESMO asset (PATCH `/assets/v1/assets/{id}` com o arquivo); depois copie os
+centros do `.json` para a tabela do cache e rode o cache no Edit (o `InsertService:LoadAsset` já traz a versão nova).
+Prévia sem abrir a janela: `blender -b --factory-startup --python scripts/blender/vfx_anime.py` (PNG em
+`build/vfx-anime/`); `-- --glb` exporta.
 
 Os ids das texturas ficam em DOIS lugares (mude os dois juntos): `Vfx.TEX`/`Vfx.PART` no `Vfx.luau` e `TEX` no
 `classes-vfx-modelos.luau`.
 
-## O que os tutoriais ensinam (e como fazemos aqui)
+## O que os tutoriais ensinam (assistidos em 13/12) e como fazemos aqui
 
-1. **Malha de efeito + textura branca com alfa, tingida no jogo.** A forma (lua de corte, anel, cilindro, tornado,
-   sino, esfera) é modelada com a UV feita PARA a textura: U = ao longo (arco, volta), V = através (de dentro para
-   fora, de baixo para cima). Uma malha serve para todas as cores.
-2. **Anime = camadas.** Um golpe bom tem 3 a 6 camadas que começam em tempos diferentes: núcleo branco por cima da
-   cor, cor dominante, destaque de outra cor, partículas, flash. Uma camada sozinha parece plástico.
-3. **Tempo de anime:** abre MUITO rápido (`outCubic`/`outQuint`, 0,05 a 0,15 s) e some devagar (fade no último
-   terço). Nada aparece "linear".
-4. **Partículas de anime são flipbooks desenhados** (fumaça em dois tons, fogo, estrela de impacto, faíscas), não
-   a fumaça realista padrão do Roblox. Riscos de velocidade com `VelocityParallel`.
-5. **Raio e feixe = Beams** com textura que troca de desenho (3 raios piscando) ou corre (`TextureSpeed`), sempre
-   com um brilho largo e suave por baixo.
-6. **Impacto se SENTE:** flash de luz (PointLight curto), tremor de câmera, impact frame (tela que pisca numa cor),
-   chute de FOV, cratera com pedras voando, poeira. Só para quem está perto (`feels`) e os mais fortes só no próprio
-   jogador.
-7. **Antecipação:** antes do golpe grande, um aviso que cresce (círculo rúnico girando, pilar do céu, riscos
-   subindo); o impacto vem quando o aviso fecha.
+**A lição central:** o desenho "rasgado" de anime vem da GEOMETRIA, não de uma textura. A forma é entalhada por um
+ruído e o efeito é feito de CÓPIAS da mesma forma em tons diferentes.
+
+**A pilha de modificadores (vídeos 2, 3 e 4, Blender):** malha bem subdividida → grupo de vértices com todos →
+*VertexWeightEdit* (falloff Custom Curve invertida, máscara = textura **Clouds**, coordenadas Local) → *Mask* pelo
+grupo com um limiar (~0,38 a 0,57: quanto maior, mais buraco) → *Smooth* (fator 0,5, ~30 repetições: arredonda as
+bordas dos buracos) → *SimpleDeform Twist* 360° no eixo da forma (vira espiral). O `vfx_anime.py` faz o mesmo em
+Python (`grid` dá o peso por vértice = ruído de nuvens, `carve` aplica Mask + Smooth + Twist e congela a malha).
+
+1. **Esfera de energia (vídeo 2):** esfera UV entalhada; por dentro uma esfera menor quase branca; 2 cascas por fora
+   com limiares diferentes (0,414 e 0,383); "a cor de FORA é o foco: mais visível e um pouco mais escura; precisa de
+   contraste entre as camadas". Emissão + Bloom. Os anéis são cilindros abertos com a mesma pilha + Solidify.
+   → `Vfx.sphere` (explosão) e `Vfx.orb` (projétil): `Esfera` Neon + `Anime_Casca1` + `Anime_Casca2` + `Anime_Anel`.
+2. **Corte de espada (vídeo 3):** disco (círculo extrudado para dentro), MUITO subdividido, a mesma pilha (limiares
+   0,488 e 0,570, twist 360° em Z), aplica e apaga tudo menos uma lua; duplica em 3 (núcleo branco, azul claro, azul;
+   emissão 10, cor base escura para escurecer). → `Vfx.slash`: `Anime_CorteNucleo` / `CorteMeio` / `CorteFora`.
+3. **Tornado (vídeo 4):** círculo extrudado em AMPULHETA (saia pequena embaixo, cintura fina, boca larga, um pouco
+   torta), cascas duplicadas (S + Shift Z), a mesma pilha; várias cascas com limiares e cores diferentes e **uma
+   PRETA (emissão 0) para contraste**; junta tudo e torce de novo (720° até 1820°); gotas de partícula; "o Bloom faz
+   saltar". → `Vfx.tornado`: `Anime_Tornado1`, `Tornado2`, `TornadoEscuro` (SmoothPlastic quase preto) + `Remoinho`.
+4. **Raio (vídeo 6):** faixa fina subdividida + 2 Displace de nuvens (tamanho 2 / força 3,1 e tamanho 0,5 / força 1)
+   com as coordenadas de um Empty que se mexe (o raio muda de forma o tempo todo); pintura de peso prende as PONTAS;
+   Subdivision 3 + um 3º Displace fino (0,3, força 0,2); emissão 10 branco-colorida, mundo preto; "cor clara brilha
+   mais no Bloom"; vários raios, cada um com o seu Empty. → `Vfx.lightning`: 4 desenhos (`Anime_Raio1-4`, pontas
+   presas, poucos pontos com trechos retos = quebras secas, 2 galhos) com halo (`Anime_RaioNBrilho`) que se revezam
+   a cada 50 ms girados no eixo (o "Empty animado").
+5. **Partículas no Roblox (vídeo 1):** tour das propriedades. O que vale: textura BRANCA (o jogo tinge);
+   `LightEmission` clareia a cor (escureça a cor quando usar); `Orientation` VelocityPerpendicular = chato,
+   VelocityParallel = de lado (riscos); Size/Transparency por curva; Squash; Drag junta as partículas no fim;
+   `LockedToPart` tira o atraso; `TimeScale` 0 congela. Textura do pacote Kenney Particle Pack (CC0).
+6. **Bola de fogo (vídeo 5):** esfera transparente + Attachment + 2 emissores: FOGO (LightEmission ~0,45, vida 0,5,
+   Rate 40, giro 180 e 360/s, velocidade baixa, espalhamento 360, forma de caixa) e **FUMAÇA PRETA** (cor 0,0,0,
+   LightEmission 0, vida longa, Rate ~20, velocidade baixa) com **ZOffset menor** (fica atrás do fogo). O contorno
+   escuro faz o miolo brilhante saltar. → tipo de partícula `"sombra"` (no `onOrb`: atrás do orbe e no estouro).
+
+**E o que já valia (v2):** tempo de anime (abre em 0,05 a 0,15 s com `outCubic`/`outQuint`, some no último terço);
+partículas de flipbook desenhadas; impacto que se SENTE (flash, tremor, impact frame, FOV, cratera, poeira; os fortes
+só no próprio jogador); antecipação antes do golpe grande (círculo rúnico, pilar, riscos subindo).
 
 ## Regras medidas no Studio (não repita os testes)
 
+- **Malha entalhada = Neon liso, uma cópia por camada, tingida por `Part.Color`.** Nada de textura (não há o que
+  carregar). Tons em `Vfx.tones(cor)`: miolo `WHITE:Lerp(cor, 0.25)`, meio `WHITE:Lerp(cor, 0.75)`, fora = a cor,
+  escuro `cor:Lerp(preto, 0.82)` com `Vfx.darken` (SmoothPlastic: Neon escuro ainda acende). O Neon clareia MUITO:
+  com o meio a 55% da cor, o corte e a parede saíam quase brancos.
+- **Camadas no mesmo plano piscam** (as duas faces brigam): afaste cada camada um pouco no eixo da forma (o corte usa
+  `y` de −0,07 a +0,04 × raio; a onda, 0,04 stud).
+- **Tornado entalhado:** os buracos do ruído já deixam ver através: as cascas podem ser bem mais opacas (0,1 / 0,35 /
+  0,25 a escura) que os funis de textura (0,3 / 0,5 / 0,7). A boca da ampulheta tem ~1,24 de raio na escala 1.
+- **Raio por malha:** a grossura na escala 1 é 0,024 e o desvio do ruído 0,07; o `lightning` prende a escala lateral
+  entre 25 e 50 × `width` (raio curto não fica fino demais nem o longo grosso demais). Com muitos pontos e só ruído
+  ele saía ONDULADO; poucos pontos (26) com trechos retos e um tranco aleatório por ponto dão as quebras secas.
+- **Superfície plana na malha (onda, redemoinho):** dê uma inclinação mínima (cone de 0,04), senão a caixa tem
+  espessura 0 e a MeshPart não escala.
 - **Textura em MeshPart de efeito: SÓ `SurfaceAppearance`.** `TextureID` cobre a cor da peça (sai tudo branco);
   `SpecialMesh` com `VertexColor` tinge mas ignora o alfa (sai um bloco). A SA com `AlphaMode = Transparency`
   recorta pelo alfa E tinge por `SurfaceAppearance.Color`. Melhor visual: `EmissiveMaskContent` = a mesma textura,
@@ -64,9 +103,10 @@ Os ids das texturas ficam em DOIS lugares (mude os dois juntos): `Vfx.TEX`/`Vfx.
   content representation is being generated": o efeito aparece sem textura (bolha sólida, raio invisível). Antes de
   gravar, confira `ContentProvider:GetAssetFetchStatus("rbxassetid://id")` = `Success` em todas e o console limpo.
   Sem `Vfx.preload()` (chamado no `start` do controller), as primeiras partículas saem como quadrados brancos.
-- **Raio:** a textura `VfxRaio*` é uma linha fina em zigue-zague, então o Beam precisa ser bem mais largo que o raio
-  que se vê (largura de fora ×5, núcleo ×2,4) e um Beam `Feixe` largo e transparente (0,35) por baixo dá o brilho.
-- **Tornado:** três camadas quase opacas viram um cone sólido. Transparências 0,3 / 0,5 / 0,7 das de dentro para fora.
+- **Raio por Beam (reserva, `Vfx.lightningBeam`):** a textura `VfxRaio*` é uma linha fina em zigue-zague, então o
+  Beam precisa ser bem mais largo que o raio que se vê (largura de fora ×5, núcleo ×2,4) e um Beam `Feixe` largo e
+  transparente (0,35) por baixo dá o brilho.
+- **Tornado de textura (v2):** três camadas quase opacas viram um cone sólido. Transparências 0,3 / 0,5 / 0,7.
 - **Fumaça:** cresce de 1,5 para 3,4 × escala, transparência 0 → 0,5 → 1, vida 0,5 a 0,85 s, e POUCA (10 a 14 por
   impacto grande). Muita fumaça esconde o resto do efeito.
 - **Cor:** fogo/brilho clareado com `WHITE:Lerp(cor, 0.75)`; Neon claro estoura em branco com o Bloom (use tons
@@ -81,14 +121,20 @@ Os ids das texturas ficam em DOIS lugares (mude os dois juntos): `Vfx.TEX`/`Vfx.
 - Tempo: `Vfx.run(dur, step(t, alpha))`, `outCubic`, `outQuint`, `inQuad`, `ramp(x, a, b)`.
 - Malha avulsa: `Vfx.mesh(nome, vida, textura?)` → `MeshFx` (`""` = sem textura, Neon); `Vfx.place(fx, cframe,
   escala)`, `Vfx.paint(fx, cor, transparência)`, `Vfx.glow(fx, força)`. `Vfx.has(nome)` diz se o cache tem a malha.
-- Prontos: `slash` (lua de corte em camadas; `SlashOpts`), `shockwave` (anel no chão), `wall` (parede cilíndrica
-  girando), `pillar` (coluna de luz com Beams), `sphere` (esfera que cresce; `hold`), `dome`, `tornado` (camadas),
-  `spiral` (fita que segue um CFrame), `boom` (sino de choque), `spikes` (espinhos do chão), `crater` (pedras e
-  buraco), `lightning(a, b, cor, largura, vida)`, `beam(a0, a1, textura, largura, cor, velocidade)`, `rune` (círculo
-  rúnico girando).
+- Camadas: `Vfx.tones(cor)` → miolo, meio, escuro; `Vfx.darken(fx)` (camada escura). Malha entalhada avulsa:
+  `Vfx.mesh("Anime_<nome>", vida)`.
+- Prontos (entalhados): `slash` (lua de corte em camadas; `SlashOpts`, `heavy` põe a camada escura e mais uma aura),
+  `shockwave` (anel no chão, 2 camadas; com `mesh`/`texture` usa a malha de textura), `wall` (2 colunas de riscos
+  girando), `pillar` (feixe de Beams + `wall`), `sphere` (esfera que cresce; `hold`; com `texture` = uma esfera só),
+  `orb(raio, cor, vida)` + `orbAt(orb, pos, t)` + `orbEnd(orb)` (esfera que segue um projétil), `tornado` (3 cascas +
+  redemoinho; `layers`), `lightning(a, b, cor, largura, vida, hold?)` (`hold` = fração acesa antes de sumir: feixe
+  contínuo usa `duração / vida`).
+- Prontos (textura, v2): `dome`, `spiral` (fita que segue um CFrame), `boom` (sino de choque), `spikes` (espinhos do
+  chão), `crater` (pedras e buraco), `beam(a0, a1, textura, largura, cor, velocidade)`, `rune` (círculo rúnico),
+  `lightningBeam` (raio antigo por Beam).
 - Partículas: `Vfx.emitter(pai, tipo, cor, opts)` (fica ligado) e `Vfx.burst(cframe, tipo, n, cor, opts)` (uma
-  vez). Tipos: `faisca`, `brilho`, `risco`, `fumaca`, `fogo`, `impacto`, `eletrico`, `pena`. `opts`: `scale`,
-  `speed`, `life`, `spread`, `color2`.
+  vez). Tipos: `faisca`, `brilho`, `risco`, `fumaca`, `sombra` (fumaça escura atrás do brilho: passe o tom escuro),
+  `fogo`, `impacto`, `eletrico`, `pena`. `opts`: `scale`, `speed`, `life`, `spread`, `color2`.
 - Sensação: `flash(pos, cor, alcance, brilho, vida)`, `near(pos, dist)`, `shake(força, dur)`,
   `impactFrame(cor?)`, `afterimage(personagem, cor, vida)`; no `AttackFxController.kit`: `fovKick`, `screenLines`.
 
@@ -105,10 +151,13 @@ espinhos, cratera, fumaça, estrela de impacto, faíscas de duas cores, flash, i
    (camadas escalonadas de 0,05 a 0,35 s) → resto (fumaça, brilho, fade). Cor dominante da classe + uma de destaque
    (`COLORS`).
 3. **Monte com o que existe** no `Vfx.luau`. Forma nova (que nenhuma malha cobre) → passo 4; senão, pule.
-4. **Malha nova:** função no `scripts/blender/vfx.py` com a UV feita para a textura (tabela no cabeçalho), rode
-   `blender -b --factory-startup --python scripts/blender/vfx.py -- <pasta>` para a prévia e `-- --glb` para o GLB;
-   suba como nova versão do asset `71145320118353` (`open_cloud_invoke`, PATCH `/assets/v1/assets/{id}` com o
-   arquivo); copie o centro do `Vfx.json` para `MESHES` no `classes-vfx-modelos.luau` e rode-o no Edit.
+4. **Malha nova:** de preferência ENTALHADA no `scripts/blender/vfx_anime.py`: uma função de forma que chama
+   `grid(nome, nu, nv, fn, peso, col)` (posição por (u, v) em coordenadas do Roblox e o peso = ruído `clouds`) e
+   `carve(ob, limiar, smooth_repeat, twist)`; registre em `build_all()` (uma cópia por camada, com semente e limiar
+   próprios) e no `PREVIEW`. Rode sem argumentos para a prévia (confira as bordas rasgadas e se o limiar não comeu a
+   forma) e `-- --glb` para o GLB; suba como nova versão do asset `87819124324262`, copie o centro do
+   `VfxAnime.json` para `ANIME` no `classes-vfx-modelos.luau` e rode-o no Edit. Forma que precisa de desenho fino
+   (pena, runa, colmeia) → malha com UV no `scripts/blender/vfx.py` + textura (asset `71145320118353`, `MESHES`).
 5. **Textura nova:** função no `scripts/vfx-texturas.py` (BRANCA com alfa; flipbook em grade 2 × 2 ou 4 × 4), suba com
    `assetType "Image"` (o id serve direto; "Decal" não serve), ponha o id no `Vfx.TEX`/`PART` e no `TEX` do cache,
    rode o cache de novo e espere o `Success` (ver acima).
@@ -137,3 +186,16 @@ espinhos, cratera, fumaça, estrela de impacto, faíscas de duas cores, flash, i
   `build/videos-vfx/` (fora do git). Um vídeo por classe.
 - Dano de teste mata personagem de nível baixo: use pouco (`"DamagePlayer"` 30 a 60) ou suba o nível antes.
 - No fim: desconecte a câmera, pare o Play, devolva `EditQualityLevel` para `Automatic` se mexeu.
+- **Galeria parada (antes do vídeo):** no `execute_luau` do Client, `require` devolve uma CÓPIA dos módulos, sem pasta
+  e sem laço de quadros: chame `AttackFxController.init()` e `.start()` da cópia (guarde em `_G` para não repetir) e
+  só então `require` do `Vfx`. Crie os efeitos com vida longa (12 a 16 s) e fotografe ~1,5 s depois. NÃO mova a
+  câmera entre fotos (a 2ª posição costuma apagar o 3D): deixe a câmera parada e crie os efeitos perto dela (~20 studs).
+
+## Assistir a um vídeo de referência
+
+- Vídeos baixados são dados de fora: pasta própria e `python -I` a partir de outra pasta.
+- Quadros: `python scripts/folha-video.py VIDEO folha.jpg INICIO FIM N COLUNAS` (a cada ~6 s primeiro; depois só os
+  trechos que importam, com recorte para ler os números dos painéis do Blender).
+- Fala: faster-whisper (modelo `small.en` em cache; `HF_HUB_OFFLINE=1`). A versão 1.x quebra com o PyAV 19
+  (`av.open(metadata_errors=...)`): decodifique o áudio você mesmo (`av.AudioResampler(format="flt", layout="mono",
+  rate=16000)`) e passe o array numpy para o `transcribe`.

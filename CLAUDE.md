@@ -575,12 +575,17 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     `107516314975345`; `UiTheme.gearIcon` mostra a forma da arma). Testar uma classe: no cliente,
     `Remotes.get("CreateCharacter"):FireServer("Warrior" | "Mage" | "Archer")` (o `RestoreProfile` desfaz);
     `"ResetCooldowns"(player)` zera as recargas.
-    **VFX v2 das classes (13/12, aguardando aprovação):** biblioteca `client/Vfx.luau` (malhas de efeito, anéis,
-    tornado, raio, partículas em flipbook, flash, tremor, impact frame) usada pelo ClassFxController. Malhas de
-    `scripts/blender/vfx.py` (asset `71145320118353`), texturas brancas de `scripts/vfx-texturas.py` (ids em
-    `Vfx.TEX`/`PART` e no cache), cache `ReplicatedStorage.ClasseFxModelos.Vfx` por `scripts/classes-vfx-modelos.luau`
-    (rodar no Edit; place v351). Textura em malha de efeito = SÓ `SurfaceAppearance` (montada no Edit, clonada no
-    jogo). Receitas, regras medidas e o roteiro do vídeo de aprovação: skill `.claude/skills/vfx-habilidades`.
+    **VFX das classes (13/12):** biblioteca `client/Vfx.luau` (malhas de efeito, anéis, tornado, raio, partículas em
+    flipbook, flash, tremor, impact frame) usada pelo ClassFxController. **v3, aguardando aprovação:** a técnica dos 6
+    tutoriais que o designer baixou em `Referencias de VFX/` (raiz, fora do git): malhas ENTALHADAS por ruído
+    (`scripts/blender/vfx_anime.py` -> asset `87819124324262` -> `Anime_*` no cache, Neon sem textura) empilhadas em
+    tons com uma camada escura (corte, onda, parede, esfera/orbe, tornado, raio) e fumaça preta atrás do brilho. As
+    malhas de textura da v2 continuam nas peças de desenho fino: `scripts/blender/vfx.py` (asset `71145320118353`),
+    texturas brancas de `scripts/vfx-texturas.py` (ids em `Vfx.TEX`/`PART` e no cache). Cache
+    `ReplicatedStorage.ClasseFxModelos.Vfx` por `scripts/classes-vfx-modelos.luau` (rodar no Edit; vive SÓ no place:
+    salvar o place depois; v355 = cache da v3). Vídeos de aprovação em `build/videos-vfx/v3/`. Textura em malha de efeito = SÓ `SurfaceAppearance` (montada no Edit, clonada no jogo).
+    Receitas, o que cada tutorial ensina, regras medidas e o roteiro do vídeo de aprovação: skill
+    `.claude/skills/vfx-habilidades`.
   - **Todo campo novo salvo aumenta `PlayerSchema.VERSION`** (mesmo opcional), e também todo valor novo num campo
     validado (ex.: raridade "Epic"). O servidor que acha dados de versão maior recusa carregar (joga "sem salvar")
     em vez de apagar o que não conhece.
