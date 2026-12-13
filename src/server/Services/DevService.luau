@@ -44,7 +44,9 @@
 --   História e missão: "Victory"(player, torre, semPerderVida?) (avisa a história e a missão como uma vitória real,
 --   sem jogar a torre), "Talk"(player, npcId) (fala com o NPC sem distância: conta a etapa e mostra a conversa;
 --   devolve o JSON do que foi mostrado), "UnlockChapter"(player, n), "MissionStep"(player, "CrystalPath", etapa,
---   contador?) (0 apaga o progresso; acima do total = concluída) e "Story"(player) (JSON: capítulos e missões).
+--   contador?) (0 apaga o progresso; acima do total = concluída; na lista, os itens sem conversa começam abertos),
+--   "MissionTask"(player, "CrystalPath", "Mobs", contador?) (um item da lista atual; sem contador = volta a pedir a
+--   conversa; com a lista cheia, a etapa conclui) e "Story"(player) (JSON: capítulos e missões).
 --   Forja: "Enhance"(player, id, forçar?) (uma tentativa REAL, cobra Gold; forçar = true/false fixa o sorteio;
 --   ignora a distância e o anti-spam), "SetEnhance"(player, id, nível) (define direto, sem custo),
 --   "TransferEnhance"(player, deId, paraId) (troca real dos níveis, cobra Gold; ignora a distância)
@@ -463,6 +465,10 @@ local COMMANDS: { [string]: Command } = {
 
 	MissionStep = function(player: Player, missionId: string, step: number, count: number?): boolean
 		return MissionService.debugSetStep(player, missionId, step, count)
+	end,
+
+	MissionTask = function(player: Player, missionId: string, taskId: string, count: number?): boolean
+		return MissionService.debugSetTask(player, missionId, taskId, count)
 	end,
 
 	Story = function(player: Player): string

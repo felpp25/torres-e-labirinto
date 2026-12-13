@@ -14,7 +14,8 @@
 --   towers         torres LIBERADAS na conta (acesso vitalício, pela missão): lista de ids, ex.: { 2 }
 --   chapters       capítulos das Crônicas do Observador LIBERADOS na conta (1 por torre concluída): ex.: { 1, 2 }
 --   chaptersSeen   capítulos já ouvidos (o Observador mostra "!" nos liberados e não vistos)
---   missions       progresso das missões da conta: { ["CrystalPath"] = { step, count, done } } (id texto)
+--   missions       progresso das missões da conta: { ["CrystalPath"] = { step, count, done, tasks } } (id texto;
+--                  tasks = itens liberados de uma etapa "lista": { ["Mobs"] = contador })
 --   tools          ferramentas COMPRADAS na conta (compra única, vitalícia): lista de ids, ex.: { "Compass" }
 --   tablets        Tábuas dos Poceiros ACHADAS na conta (segredos da Torre 1; Story/Tablets): ids, ex.: { 1, 2 }
 --   trophies       troféus da conta (ex.: a Picareta do Último Poço, do Fornax): ids texto, ex.: { "Picareta" }
@@ -52,6 +53,9 @@
 --      não conheça a Tábua (uma Tábua nova não exige versão nova).
 --  11  Troféus da conta (trophies; o primeiro é a Picareta do Último Poço). Migração: nenhum. Ids de texto curtos que
 --      este servidor ainda não conhece são mantidos (um troféu novo não exige versão nova).
+--  12  Itens da etapa "lista" das missões (missions[id].tasks). O Caminho de Cristal passou de 14 etapas em ordem para
+--      4, a 3ª uma lista (13/12, decisão do designer). Migração: o que o jogador já fez vira crédito nos itens
+--      (migrateCrystalPath).
 --
 -- REGRA: todo campo NOVO salvo (mesmo opcional, ex.: a gema da peça) e todo VALOR novo num campo
 -- que o reconcile valida (ex.: raridade "Epic", classe ou slot novos) aumenta VERSION. O servidor que encontra dados
@@ -70,6 +74,7 @@ local Shop = require(Shared.Balance.Shop)
 local Gear = require(Shared.Balance.Gear)
 local Forge = require(Shared.Balance.Forge)
 local Gems = require(Shared.Balance.Gems)
+local Missions = require(Shared.Balance.Missions)
 
 export type Character = {
 	classId: string,
@@ -86,11 +91,14 @@ export type Session = {
 }
 
 -- Progresso de uma missão da conta (as etapas ficam em Balance/Missions). `step` = etapa atual (1 = a primeira);
--- `count` = contador da etapa atual (ex.: mobs derrotados), zerado a cada etapa; `done` = concluída.
+-- `count` = contador da etapa atual (ex.: mobs derrotados), zerado a cada etapa; `done` = concluída; `tasks` = na etapa
+-- "lista", o contador de cada item já liberado (id do item -> contador; item que ainda pede conversa não está aqui),
+-- vazio nas outras etapas.
 export type MissionProgress = {
 	step: number,
 	count: number,
 	done: boolean,
+	tasks: { [string]: number },
 }
 
 export type Profile = {
@@ -138,7 +146,7 @@ export type FuseOutcome = "Fused" | "CannotFuse" | "NotEnough" | "ChestFull" | "
 
 local PlayerSchema = {}
 
-PlayerSchema.VERSION = 11
+PlayerSchema.VERSION = 12
 
 local WEAPON_SLOT: Types.EquipSlot = "Weapon"
 local MAX_TOWER_ID = 99 -- ids de torre aceitos no save (mesmo os que este servidor ainda não conhece)
@@ -150,6 +158,7 @@ local MAX_TABLET_ID = 99 -- ids de Tábua aceitos no save (mesmo os que este ser
 local MAX_TROPHY_ID_LENGTH = 32
 local MAX_TROPHIES = 50
 local MAX_MISSION_STEP = 1000
+local MAX_MISSION_TASKS = 16 -- itens de uma lista guardados no save
 local MAX_DEF_ID_LENGTH = 64 -- defId salvo maior que isto é lixo (os ids do catálogo são curtos)
 
 function PlayerSchema.newCharacter(classId: string): Character
@@ -802,6 +811,49 @@ end
 
 -- Valida e MIGRA o que veio do DataStore para a versão atual. Nunca falha: campos ausentes ou inválidos recebem o
 -- valor padrão. `raw` nil = jogador novo.
+-- Migração v11 -> v12 do Caminho de Cristal. Antes eram 14 etapas em ordem (números só aqui): 1 Observador, 2 Ariadne,
+-- 3 vencer o Fornax 4 vezes, 4 Ariadne, 5 derrotar 200 mobs, 6 Tanu, 7 vender 2 peças, 8 Brokk, 9 fortalecer até +3,
+-- 10 Ariadne, 11 vencer sem perder vida, 12 Ariadne, 13 juntar 5 Fragmentos, 14 Ariadne (a chave). Agora: 1 Observador,
+-- 2 Ariadne, 3 a lista, 4 Ariadne. Etapa antiga já cumprida = item cheio; vitórias e Fragmentos viram um item só (6).
+local function migrateCrystalPath(old: MissionProgress): MissionProgress
+	local def = Missions.byId.CrystalPath
+	local listIndex = 0
+	for index, step in def.steps do
+		if step.kind == "List" then
+			listIndex = index
+		end
+	end
+	if listIndex == 0 then
+		return old
+	end
+	if old.done then
+		return { step = #def.steps, count = 0, done = true, tasks = {} }
+	elseif old.step <= 2 then
+		return { step = old.step, count = old.count, done = false, tasks = {} }
+	elseif old.step >= 14 then
+		return { step = listIndex + 1, count = 0, done = false, tasks = {} }
+	end
+	local s, c = old.step, old.count
+	local credit: { [string]: number? } = {
+		Fragments = if s == 3 then c else 4 + (if s == 13 then c else 0),
+		Mobs = if s < 5 then 0 elseif s == 5 then c else math.huge,
+		Sell = if s <= 6 then nil elseif s == 7 then c else math.huge,
+		Forge = if s <= 8 then nil elseif s == 9 then c else math.huge,
+		Flawless = if s <= 11 then 0 else math.huge,
+	}
+	local tasks: { [string]: number } = {}
+	local items = def.steps[listIndex].tasks
+	if items then
+		for _, item in items do
+			local value = credit[item.id]
+			if value ~= nil then
+				tasks[item.id] = math.min(value, item.target)
+			end
+		end
+	end
+	return { step = listIndex, count = 0, done = false, tasks = tasks }
+end
+
 function PlayerSchema.reconcile(raw: unknown): Profile
 	if typeof(raw) ~= "table" then
 		return PlayerSchema.newProfile()
@@ -917,11 +969,30 @@ function PlayerSchema.reconcile(raw: unknown): Profile
 				and typeof(rawProgress) == "table"
 			then
 				local progress = rawProgress :: { [string]: unknown }
-				profile.missions[missionId] = {
+				local tasks: { [string]: number } = {}
+				if typeof(progress.tasks) == "table" then
+					local kept = 0
+					for taskId, rawCount in progress.tasks :: { [unknown]: unknown } do
+						if
+							kept < MAX_MISSION_TASKS
+							and typeof(taskId) == "string"
+							and #taskId > 0
+							and #taskId <= Missions.maxTaskIdLength
+						then
+							tasks[taskId] = wholeNumber(rawCount, 0, math.huge, 0)
+							kept += 1
+						end
+					end
+				end
+				local entry: MissionProgress = {
 					step = wholeNumber(progress.step, 1, MAX_MISSION_STEP, 1),
 					count = wholeNumber(progress.count, 0, math.huge, 0),
 					done = progress.done == true,
+					tasks = tasks,
 				}
+				profile.missions[missionId] = if version < 12 and missionId == "CrystalPath"
+					then migrateCrystalPath(entry)
+					else entry
 			end
 		end
 	end

@@ -3,9 +3,12 @@
 -- etapa e o contador de cada missão; o StoryService, os capítulos liberados e ouvidos. O servidor conta tudo.
 -- - Janela "Missões" (menu lateral ou tecla J): cada missão com as etapas feitas, a atual e quantas faltam (as próximas
 --   não aparecem, para não contar a história antes).
--- - Quadro no canto direito: o nome da missão e o objetivo atual ("Derrote o Fornax (2/4)", "Fale com
---   Tanu, na loja"); pisca em dourado quando a etapa muda; some sem missão ou com ela concluída.
--- - "!" dourado em cima de quem tem algo novo: o Observador com capítulo liberado e não ouvido; o NPC da etapa atual.
+-- - Quadro no canto direito: o nome da missão e o objetivo atual ("Fale com Ariadne, perto dos portais"); numa etapa
+--   "lista", uma linha por item que falta ("Derrote mobs na Torre 1 (120/300)"; item que pede conversa: "Fale com
+--   Tanu, na loja"). Pisca em dourado quando a etapa muda e quando um item é liberado ou cumprido; some sem missão ou
+--   com ela concluída.
+-- - "!" dourado em cima de quem tem algo novo: o Observador com capítulo liberado e não ouvido; o NPC da etapa atual;
+--   na lista, quem libera um item ainda fechado.
 -- O jogo usa Streaming: as peças dos NPCs chegam (e saem) aos poucos. O "!" é criado quando a cabeça chega e de novo
 -- se ela sair e voltar (medido: no começo do jogo as cabeças ainda não tinham chegado e o "!" não aparecia).
 
@@ -39,6 +42,8 @@ local PHONE_HEIGHT = 420
 local COLORS = UiTheme.colors
 local MARKER_NAME = "NewsMarker"
 local NPC_WAIT = 30 -- s esperando os NPCs do lobby aparecerem
+local BULLET = "• "
+local NO_TASKS: { Missions.MissionTask } = {}
 
 type Tracker = { frame: Frame, title: TextLabel, objective: TextLabel, flash: Frame }
 
@@ -49,7 +54,7 @@ local window: UiKit.Window? = nil
 local list: ScrollingFrame? = nil
 local menuEntry: SideMenu.Entry? = nil
 local markers: { [string]: BillboardGui } = {}
-local shownStep: { [string]: number } = {}
+local shownState: { [string]: string } = {} -- etapa e estado dos itens mostrados (para piscar quando mudam)
 
 local function idList(attribute: string): { number }
 	local raw = localPlayer:GetAttribute(attribute)
@@ -76,16 +81,48 @@ local function currentStep(def: Missions.MissionDef): (Missions.MissionStep?, nu
 	return def.steps[step], step, if typeof(count) == "number" then count else 0
 end
 
+-- Contador de um item da lista atual (nil = ainda pede a conversa).
+local function taskCount(def: Missions.MissionDef, item: Missions.MissionTask): number?
+	local count = localPlayer:GetAttribute(Keys.missionTaskAttr(def.id, item.id))
+	return if typeof(count) == "number" then count else nil
+end
+
+local function countText(objective: string, kind: Missions.CountKind | Missions.StepKind, count: number, target: number)
+	if kind == "Enhance" then
+		return `{objective} (+{count}/+{target})`
+	elseif target > 1 then
+		return `{objective} ({count}/{target})`
+	end
+	return objective
+end
+
 local function objectiveText(step: Missions.MissionStep, count: number): string
 	if step.kind == "Talk" or step.kind == "Chapter" then
 		local npc = if step.npc then Npcs.byId[step.npc] else nil
 		return if npc then `{step.objective}, {npc.place}` else step.objective
-	elseif step.kind == "Enhance" then
-		return `{step.objective} (+{count}/+{step.target})`
-	elseif step.target > 1 then
-		return `{step.objective} ({count}/{step.target})`
+	elseif step.kind == "List" then
+		return step.objective
 	end
-	return step.objective
+	return countText(step.objective, step.kind, count, step.target)
+end
+
+-- Texto de um item da lista: fechado = falar com quem libera; aberto = objetivo e contador.
+local function taskText(item: Missions.MissionTask, count: number?): string
+	if count == nil then
+		local npc = if item.unlockNpc then Npcs.byId[item.unlockNpc] else nil
+		return if npc then `Fale com {npc.displayName}, {npc.place}` else item.objective
+	end
+	return countText(item.objective, item.kind, count, item.target)
+end
+
+-- Estado da lista para piscar o quadro: muda quando um item é liberado ou cumprido (não a cada mob).
+local function listState(def: Missions.MissionDef, step: Missions.MissionStep): string
+	local parts: { string } = {}
+	for _, item in step.tasks or NO_TASKS do
+		local count = taskCount(def, item)
+		table.insert(parts, if count == nil then "f" elseif count >= item.target then "c" else "a")
+	end
+	return table.concat(parts)
 end
 
 local function npcsWithNews(): { [string]: boolean }
@@ -100,6 +137,12 @@ local function npcsWithNews(): { [string]: boolean }
 		local step = currentStep(def)
 		if step and (step.kind == "Talk" or step.kind == "Chapter") and step.npc then
 			news[step.npc] = true
+		elseif step and step.kind == "List" then
+			for _, item in step.tasks or NO_TASKS do
+				if item.unlockNpc and taskCount(def, item) == nil then
+					news[item.unlockNpc] = true
+				end
+			end
 		end
 	end
 	return news
@@ -128,9 +171,10 @@ local function listText(order: number, text: string, size: number, color: Color3
 	return label
 end
 
-local function stepLine(order: number, iconName: string, text: string, color: Color3)
-	local label = listText(order, text, 20, color, 34)
-	local icon = UiKit.icon(label, iconName, 22, UDim2.fromOffset(-32, 1))
+local function stepLine(order: number, iconName: string, text: string, color: Color3, indent: number?)
+	local left = indent or 34
+	local label = listText(order, text, if indent then 18 else 20, color, left)
+	local icon = UiKit.icon(label, iconName, 22, UDim2.fromOffset(-32, 1)) -- o UIPadding já empurra o ícone
 	icon.ImageColor3 = if color == COLORS.dim then COLORS.dim else Color3.new(1, 1, 1)
 end
 
@@ -170,6 +214,15 @@ local function rebuildList()
 			elseif i == current then
 				local progress = if typeof(count) == "number" then count else 0
 				stepLine(nextOrder(), "Objetivo", objectiveText(step, progress), COLORS.text)
+				-- lista: um item por linha; os cumpridos apagados, como as etapas feitas
+				for _, item in step.tasks or NO_TASKS do
+					local itemCount = taskCount(def, item)
+					if itemCount and itemCount >= item.target then
+						stepLine(nextOrder(), "Feito", taskText(item, item.target), COLORS.dim, 66)
+					else
+						stepLine(nextOrder(), "Objetivo", taskText(item, itemCount), COLORS.text, 66)
+					end
+				end
 			end
 		end
 		local left = #def.steps - current
@@ -244,24 +297,39 @@ local function refresh()
 		local visible = false
 		for _, def in Missions.list do
 			local step, index, count = currentStep(def)
+			local state = tostring(index)
 			if step and not visible then
 				visible = true
 				view.title.Text = def.displayName
-				view.objective.Text = objectiveText(step, count)
-				-- o quadro cresce se o objetivo não couber numa linha
+				if step.kind == "List" then
+					-- uma linha por item que falta
+					local lines: { string } = {}
+					for _, item in step.tasks or NO_TASKS do
+						local itemCount = taskCount(def, item)
+						if itemCount == nil or itemCount < item.target then
+							table.insert(lines, BULLET .. taskText(item, itemCount))
+						end
+					end
+					view.objective.Text = if #lines > 0 then table.concat(lines, "\n") else step.objective
+					state ..= ":" .. listState(def, step)
+				else
+					view.objective.Text = objectiveText(step, count)
+				end
+				-- o quadro cresce com o texto do objetivo
 				local needed = TextService:GetTextSize(
 					view.objective.Text,
 					view.objective.TextSize,
 					UiTheme.fontEnum,
-					Vector2.new(TRACKER_WIDTH - 70, 200)
+					Vector2.new(TRACKER_WIDTH - 70, 1000)
 				)
-				local lines = if needed.Y > view.objective.TextSize * 1.6 then 2 else 1
-				view.frame.Size = UDim2.fromOffset(TRACKER_WIDTH, 46 + lines * 19)
-				if shownStep[def.id] ~= nil and shownStep[def.id] ~= index then
+				local height = math.max(needed.Y, 19)
+				view.objective.Size = UDim2.new(1, -56, 0, height + 4)
+				view.frame.Size = UDim2.fromOffset(TRACKER_WIDTH, 46 + height)
+				if shownState[def.id] ~= nil and shownState[def.id] ~= state then
 					flash(view)
 				end
 			end
-			shownStep[def.id] = index
+			shownState[def.id] = state
 		end
 		view.frame.Visible = visible
 	end

@@ -5,34 +5,42 @@
 -- Tipos de etapa (o contador zera a cada etapa):
 --   "Chapter"      ouvir o capítulo `chapter` das Crônicas com o Observador
 --   "Talk"         falar com `npc` (a fala `dialogue`, em Story/Dialogues)
+--   "List"         uma LISTA: os itens `tasks` contam todos ao mesmo tempo, em qualquer ordem; a etapa acaba quando todos
+--                  acabam (13/12, decisão do designer). Um item com `unlockNpc` só começa a contar depois de falar com
+--                  esse NPC (a fala `unlockDialogue`). Cada item tem o seu contador no save, pelo `id`.
+-- Tipos que contam (etapa sozinha ou item da lista):
 --   "BossWins"     vencer a torre `towerId` (contam os que estavam na run antes do andar do chefão: a regra do item)
 --   "MobKills"     derrotar mobs na torre `towerId` (conta para quem recebe o XP do mob)
 --   "SellGear"     vender peças na loja
 --   "Enhance"      ter uma peça fortalecida até `target` (conta a maior da conta; se já tiver, conclui na hora)
 --   "FlawlessWins" vencer a torre `towerId` sem o grupo perder vida (nenhum wipe na run)
---   "Fragments"    juntar Fragmentos de Cristal: 1 por vitória na torre `towerId` (mesma regra de "BossWins")
 
 local Npcs = require(script.Parent.Parent.Story.Npcs)
 local Dialogues = require(script.Parent.Parent.Story.Dialogues)
 local Chronicles = require(script.Parent.Parent.Story.Chronicles)
 
-export type StepKind =
-	"Chapter"
-	| "Talk"
-	| "BossWins"
-	| "MobKills"
-	| "SellGear"
-	| "Enhance"
-	| "FlawlessWins"
-	| "Fragments"
+export type CountKind = "BossWins" | "MobKills" | "SellGear" | "Enhance" | "FlawlessWins"
+export type StepKind = "Chapter" | "Talk" | "List" | CountKind
+
+-- Item de uma etapa "List".
+export type MissionTask = {
+	id: string, -- vai para o save (chave texto, até 24 letras): NUNCA renomear
+	kind: CountKind,
+	target: number, -- quantas vezes (Enhance: o nível do fortalecimento)
+	towerId: number?, -- BossWins, MobKills e FlawlessWins
+	objective: string, -- texto do HUD, com "(2/6)" depois
+	unlockNpc: Npcs.NpcId?, -- o item só começa a contar depois de falar com este NPC
+	unlockDialogue: string?, -- a fala dessa conversa (id em Story/Dialogues)
+}
 
 export type MissionStep = {
 	kind: StepKind,
-	target: number, -- quantas vezes (Talk e Chapter: 1; Enhance: o nível do fortalecimento)
+	target: number, -- quantas vezes (Talk, Chapter e List: 1; Enhance: o nível do fortalecimento)
 	npc: Npcs.NpcId?, -- Talk e Chapter: com quem falar
 	dialogue: string?, -- Talk: id em Story/Dialogues
 	chapter: number?, -- Chapter: id em Story/Chronicles
-	towerId: number?, -- BossWins, MobKills, FlawlessWins e Fragments
+	towerId: number?, -- BossWins, MobKills e FlawlessWins
+	tasks: { MissionTask }?, -- List: os itens
 	objective: string, -- texto do HUD; as etapas com contador mostram "(2/4)" depois
 }
 
@@ -44,7 +52,44 @@ export type MissionDef = {
 	steps: { MissionStep },
 }
 
--- O Caminho de Cristal (acesso à Torre 2): ~15 runs (~4,5 h) contando a 1ª vitória. A Chave de Cristal só sai daqui.
+-- Os itens da lista do Caminho de Cristal (a ordem é a do HUD).
+local CRYSTAL_PATH_LIST: { MissionTask } = {
+	{
+		id = "Fragments",
+		kind = "BossWins",
+		target = 6,
+		towerId = 1,
+		objective = "Fragmentos do Fornax", -- 1 por vitória (a fala da Ariadne explica)
+	},
+	{ id = "Mobs", kind = "MobKills", target = 300, towerId = 1, objective = "Derrote mobs na Torre 1" },
+	{
+		id = "Flawless",
+		kind = "FlawlessWins",
+		target = 1,
+		towerId = 1,
+		objective = "Vença a Torre 1 sem perder vida",
+	},
+	{
+		id = "Sell",
+		kind = "SellGear",
+		target = 2,
+		objective = "Venda peças na loja",
+		unlockNpc = "Tanu",
+		unlockDialogue = "CrystalPath_Sell",
+	},
+	{
+		id = "Forge",
+		kind = "Enhance",
+		target = 3,
+		objective = "Fortaleça uma peça até +3",
+		unlockNpc = "Brokk",
+		unlockDialogue = "CrystalPath_Forge",
+	},
+}
+
+-- O Caminho de Cristal (acesso à Torre 2). A Chave de Cristal só sai daqui. 13/12 (designer): metade do tempo e uma
+-- LISTA em vez de etapas em ordem: ~7 runs (~1,7 a 2,1 h) contando a 1ª vitória (antes, ~14,5 runs em 14 etapas).
+-- Numa lista, cada vitória conta para vários itens ao mesmo tempo; as vitórias e os Fragmentos viraram um item só.
 local CRYSTAL_PATH: MissionDef = {
 	id = "CrystalPath",
 	displayName = "O Caminho de Cristal",
@@ -53,34 +98,18 @@ local CRYSTAL_PATH: MissionDef = {
 	steps = {
 		{ kind = "Chapter", target = 1, npc = "Observer", chapter = 1, objective = "Fale com o Observador" },
 		{ kind = "Talk", target = 1, npc = "Ariadne", dialogue = "CrystalPath_Intro", objective = "Fale com Ariadne" },
-		{ kind = "BossWins", target = 4, towerId = 1, objective = "Derrote o Fornax" },
-		{ kind = "Talk", target = 1, npc = "Ariadne", dialogue = "CrystalPath_Mobs", objective = "Fale com Ariadne" },
-		{ kind = "MobKills", target = 200, towerId = 1, objective = "Derrote mobs na Torre 1" },
-		{ kind = "Talk", target = 1, npc = "Tanu", dialogue = "CrystalPath_Sell", objective = "Fale com Tanu" },
-		{ kind = "SellGear", target = 2, objective = "Venda peças na loja" },
-		{ kind = "Talk", target = 1, npc = "Brokk", dialogue = "CrystalPath_Forge", objective = "Fale com Brokk" },
-		{ kind = "Enhance", target = 3, objective = "Fortaleça uma peça até +3" },
 		{
-			kind = "Talk",
+			kind = "List",
 			target = 1,
-			npc = "Ariadne",
-			dialogue = "CrystalPath_Flawless",
-			objective = "Fale com Ariadne",
+			objective = "A lista de Ariadne",
+			tasks = CRYSTAL_PATH_LIST,
 		},
-		{ kind = "FlawlessWins", target = 1, towerId = 1, objective = "Vença a Torre 1 sem perder vida" },
-		{
-			kind = "Talk",
-			target = 1,
-			npc = "Ariadne",
-			dialogue = "CrystalPath_Fragments",
-			objective = "Fale com Ariadne",
-		},
-		{ kind = "Fragments", target = 5, towerId = 1, objective = "Fragmentos de Cristal" },
 		{ kind = "Talk", target = 1, npc = "Ariadne", dialogue = "CrystalPath_Key", objective = "Fale com Ariadne" },
 	},
 }
 
 local LIST: { MissionDef } = { CRYSTAL_PATH }
+local MAX_TASK_ID_LENGTH = 24 -- o save (PlayerSchema) aceita até este tamanho
 
 local BY_ID: { [string]: MissionDef } = {}
 for _, def in LIST do
@@ -94,6 +123,27 @@ for _, def in LIST do
 			local dialogue = if step.dialogue then Dialogues[step.dialogue] else nil
 			assert(dialogue, `Missions: etapa {index} de {def.id} com fala desconhecida`)
 			assert(dialogue.npc == step.npc, `Missions: a fala da etapa {index} de {def.id} é de outro NPC`)
+		elseif step.kind == "List" then
+			local tasks = step.tasks
+			assert(tasks and #tasks > 0, `Missions: a lista da etapa {index} de {def.id} está vazia`)
+			local ids: { [string]: boolean } = {}
+			for _, item in tasks do
+				assert(#item.id > 0 and #item.id <= MAX_TASK_ID_LENGTH, `Missions: id de item inválido em {def.id}`)
+				assert(not ids[item.id], `Missions: item repetido {item.id} em {def.id}`)
+				ids[item.id] = true
+				assert(item.target >= 1, `Missions: alvo inválido no item {item.id} de {def.id}`)
+				assert(
+					(item.unlockNpc == nil) == (item.unlockDialogue == nil),
+					`Missions: o item {item.id} de {def.id} precisa do NPC e da fala juntos`
+				)
+				if item.unlockDialogue then
+					local dialogue = Dialogues[item.unlockDialogue]
+					assert(dialogue, `Missions: o item {item.id} de {def.id} tem fala desconhecida`)
+					assert(dialogue.npc == item.unlockNpc, `Missions: a fala do item {item.id} é de outro NPC`)
+				end
+				table.freeze(item)
+			end
+			table.freeze(tasks)
 		elseif step.kind == "Chapter" then
 			local chapter = if step.chapter then Chronicles.byId[step.chapter] else nil
 			assert(chapter, `Missions: etapa {index} de {def.id} com capítulo desconhecido`)
@@ -111,11 +161,13 @@ end
 export type MissionsBalance = {
 	list: { MissionDef },
 	byId: { [string]: MissionDef },
+	maxTaskIdLength: number,
 }
 
 local MISSIONS: MissionsBalance = {
 	list = table.freeze(LIST),
 	byId = table.freeze(BY_ID),
+	maxTaskIdLength = MAX_TASK_ID_LENGTH,
 }
 
 return table.freeze(MISSIONS)

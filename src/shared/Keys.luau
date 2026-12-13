@@ -99,6 +99,12 @@ function Keys.missionAttr(missionId: string, field: "Step" | "Count" | "Done"): 
 	return `Mission_{missionId}_{field}`
 end
 
+-- Contador de um item da etapa "lista" atual (Balance/Missions > tasks). nil = o item ainda pede conversa (ou a etapa
+-- atual não é a lista dele).
+function Keys.missionTaskAttr(missionId: string, taskId: string): string
+	return `Mission_{missionId}_Task_{taskId}`
+end
+
 -- O acesso da conta à torre (true = liberada: a chave, que sai da missão). Só torres que exigem acesso.
 function Keys.towerAccessAttr(towerId: number): string
 	return `TowerAccess_{towerId}`
