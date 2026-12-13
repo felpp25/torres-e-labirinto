@@ -489,7 +489,7 @@ local function refreshPieceHeader(header: PieceHeader?)
 	header.label.Text = if def then "" else "?"
 	header.icon.Visible = def ~= nil
 	if def then
-		header.icon.ImageRectOffset = UiTheme.icons[UiTheme.slotIcons[def.slot]] or Vector2.zero
+		header.icon.ImageRectOffset = UiTheme.icons[UiTheme.gearIcon(def.slot, def.model)] or Vector2.zero
 	end
 	header.badge.Text = if entry then GearInfo.enhanceLabel(entry.enhance) else ""
 	header.stroke.Color = if entry then GearInfo.rarityColor(entry.rarity) else COLORS.disabled
@@ -752,7 +752,7 @@ local function makePieceCell(parent: Instance, entry: Types.GearEntry, order: nu
 	cell.Parent = parent
 	UiKit.skinCell(cell)
 	local stroke = makeStroke(cell, GearInfo.rarityColor(entry.rarity))
-	local icon = UiKit.icon(cell, UiTheme.slotIcons[def.slot], CELL_SIZE, UDim2.fromScale(0.5, 0.5))
+	local icon = UiKit.icon(cell, UiTheme.gearIcon(def.slot, def.model), CELL_SIZE, UDim2.fromScale(0.5, 0.5))
 	icon.AnchorPoint = Vector2.new(0.5, 0.5)
 	icon.Size = UDim2.fromScale(0.7, 0.7)
 	makeBadge(cell, 11).Text = GearInfo.enhanceLabel(entry.enhance)

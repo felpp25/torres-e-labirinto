@@ -383,7 +383,7 @@ local function refreshDetail()
 			setIcon(big, if isGem then "Gema" else "Removedor", if isGem then stackColor else WHITE)
 			UiKit.setItemBorder(big, stackColor, false)
 		elseif entry and entryDef then
-			setIcon(big, SLOT_ICONS[entryDef.slot], WHITE)
+			setIcon(big, UiTheme.gearIcon(entryDef.slot, entryDef.model), WHITE)
 			big.badge.Text = GearInfo.enhanceLabel(entry.enhance)
 			setGemMark(big, entry.gem)
 			UiKit.setItemBorder(big, GearInfo.rarityColor(entry.rarity), false)
@@ -424,7 +424,8 @@ local function refreshSlots()
 		if view then
 			local entry = equippedEntry(slot)
 			if entry then
-				setIcon(view, SLOT_ICONS[slot], WHITE)
+				local def = Gear.byId[entry.defId]
+				setIcon(view, UiTheme.gearIcon(slot, if def then def.model else nil), WHITE)
 			else
 				setIcon(view, SLOT_ICONS[slot] .. "Vazio", EMPTY_ICON)
 			end
@@ -752,7 +753,7 @@ local function rebuildChest()
 		end
 		index += 1
 		local rarity: Types.Rarity = entry.rarity
-		local slot = makeCell(`Item_{entry.id}`, index, SLOT_ICONS[def.slot])
+		local slot = makeCell(`Item_{entry.id}`, index, UiTheme.gearIcon(def.slot, def.model))
 		slot.badge.Text = GearInfo.enhanceLabel(entry.enhance)
 		setGemMark(slot, entry.gem)
 		cells[entry.id] = slot
@@ -774,7 +775,7 @@ local function rebuildChest()
 					entry.enhance
 				)} Gold). `
 				else "",
-			icon = SLOT_ICONS[def.slot],
+			icon = UiTheme.gearIcon(def.slot, def.model),
 			iconColor = WHITE,
 			color = GearInfo.rarityColor(rarity),
 			blocked = if entry.gem then "Peça com gema: extraia a gema na Forja antes de destruir" else nil,

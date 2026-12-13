@@ -42,6 +42,25 @@ local ICON_NAMES: { string } = {
 	"Dano",
 	"Defesa",
 	"Critico",
+	-- classes (13/12): habilidades do Guerreiro, do Mago e do Arqueiro e as armas (ícone da peça pela forma)
+	"Laminas",
+	"Bastiao",
+	"Investida",
+	"Juizo",
+	"Feixe",
+	"Correntes",
+	"Protecao",
+	"Explosao",
+	"Perfurante",
+	"Chuva",
+	"Veloz",
+	"Icaro",
+	"Espada",
+	"EspadaLonga",
+	"Orbe",
+	"Cajado",
+	"Arco",
+	"Besta",
 	-- silhuetas brancas das peças (compartimento vazio; o jogo tinge)
 	"ArmaVazio",
 	"CapaceteVazio",
@@ -54,6 +73,26 @@ local ICON_NAMES: { string } = {
 local ICONS: { [string]: Vector2 } = {}
 for index, name in ICON_NAMES do
 	ICONS[name] = Vector2.new((index - 1) % 8 * 128, math.floor((index - 1) / 8) * 128)
+end
+
+-- Ícone de cada tipo de peça (painel Personagem e Forja)
+local SLOT_ICONS: { [string]: string } = table.freeze({
+	Weapon = "Arma",
+	Helmet = "Capacete",
+	Armor = "Armadura",
+	Pants = "Calcas",
+	Boots = "Botas",
+	Bracelet = "Pulseira",
+	Necklace = "Colar",
+})
+
+-- Ícone de uma peça: o da FORMA quando o atlas tem um (armas das classes: "Espada", "Orbe", "Arco"...), senão o do
+-- tipo de peça (as Luvas e o Soco do Lutador usam o punho de "Arma").
+local function gearIcon(slot: string, shape: string?): string
+	if shape and ICONS[shape] then
+		return shape
+	end
+	return SLOT_ICONS[slot]
 end
 
 local INK = Color3.fromRGB(74, 60, 58) -- tinta sobre o pergaminho
@@ -69,7 +108,7 @@ return table.freeze({
 	iconCell = 128,
 	icons = table.freeze(ICONS),
 	images = table.freeze({
-		icons = "rbxassetid://74910359450352", -- atlas do kit-icones-cartoon (Decal 112074303189368)
+		icons = "rbxassetid://107516314975345", -- atlas do kit-icones-cartoon (Image; 13/12: com as classes)
 		glow = "rbxassetid://80518924452066", -- brilho radial branco (tinge)
 		paper = "rbxassetid://132864355040957", -- 01_papel: janelas e quadros (marfim, sem tingir)
 		recess = "rbxassetid://82415701370521", -- 02_afundado: área afundada no pergaminho
@@ -87,16 +126,8 @@ return table.freeze({
 		Color3.fromRGB(222, 248, 234),
 		Color3.fromRGB(255, 244, 212),
 	}),
-	-- Ícone de cada tipo de peça (painel Personagem e Forja)
-	slotIcons = table.freeze({
-		Weapon = "Arma",
-		Helmet = "Capacete",
-		Armor = "Armadura",
-		Pants = "Calcas",
-		Boots = "Botas",
-		Bracelet = "Pulseira",
-		Necklace = "Colar",
-	}),
+	slotIcons = SLOT_ICONS,
+	gearIcon = gearIcon,
 	-- Medidas das peças em px da imagem (scripts/hud-cartoon.py imprime e grava em kit-cartoon/medidas.json).
 	-- Desenhadas no dobro: SliceScale 0,5 = o tamanho da prévia aprovada.
 	kit = table.freeze({

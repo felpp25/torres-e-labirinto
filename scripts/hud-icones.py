@@ -8,7 +8,7 @@ Uso:
         --python scripts/blender/icones.py -- lobby1-claude-code/hud/kit-icones-cartoon/render facetado
     python scripts/hud-icones.py
 Sai lobby1-claude-code/hud/kit-icones-cartoon/<Nome>.png (128, com contorno) e Icones.png (o atlas que sobe como Decal).
-Depois dos 31 ícones vêm as silhuetas das 7 peças ("<Nome>Vazio", brancas: o jogo tinge) para o compartimento vazio:
+Depois dos 49 ícones vêm as silhuetas das 7 peças ("<Nome>Vazio", brancas: o jogo tinge) para o compartimento vazio:
 tingir o ícone colorido deixava um borrão marrom.
 """
 
@@ -26,6 +26,10 @@ NAMES = [
     "Feito", "Vidas", "Esquiva", "Palma", "Foco", "Chute", "Rajada", "PocaoVida",
     "PocaoMana", "PocaoStamina", "Ataque", "Arma", "Capacete", "Armadura", "Calcas", "Botas",
     "Pulseira", "Colar", "Gema", "Removedor", "Dano", "Defesa", "Critico",
+    # classes (13/12, scripts/blender/icones_classes.py): habilidades do Guerreiro, do Mago e do Arqueiro e as armas
+    "Laminas", "Bastiao", "Investida", "Juizo", "Feixe", "Correntes", "Protecao", "Explosao",
+    "Perfurante", "Chuva", "Veloz", "Icaro", "Espada", "EspadaLonga", "Orbe", "Cajado",
+    "Arco", "Besta",
 ]  # fmt: skip
 SILHOUETTES = ["Arma", "Capacete", "Armadura", "Calcas", "Botas", "Pulseira", "Colar"]
 
