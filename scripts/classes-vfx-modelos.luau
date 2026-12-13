@@ -100,6 +100,10 @@ local MESHES: { [string]: Spec } = {
 local ANIME_ASSET_ID = 87819124324262
 local ANIME: { [string]: { center: Vector3, size: Vector3 } } = {
 	Anel = { center = Vector3.new(-0.0, -0.015, 0.0), size = Vector3.new(1.997, 0.208, 1.997) },
+	Aura1 = { center = Vector3.new(0.001, 0.422, -0.0), size = Vector3.new(1.981, 0.794, 1.984) },
+	Aura2 = { center = Vector3.new(-0.01, 0.369, 0.003), size = Vector3.new(1.96, 0.687, 1.986) },
+	Aura3 = { center = Vector3.new(0.001, 0.438, 0.0), size = Vector3.new(1.977, 0.824, 1.982) },
+	Aura4 = { center = Vector3.new(-0.011, 0.379, -0.006), size = Vector3.new(1.956, 0.715, 1.974) },
 	Casca1 = { center = Vector3.new(0.002, -0.008, -0.003), size = Vector3.new(1.972, 1.972, 1.971) },
 	Casca2 = { center = Vector3.new(0.007, 0.004, 0.003), size = Vector3.new(2.122, 2.111, 2.137) },
 	Coluna = { center = Vector3.new(-0.003, 0.429, 0.001), size = Vector3.new(1.993, 0.838, 1.998) },

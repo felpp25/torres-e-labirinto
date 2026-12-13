@@ -1283,23 +1283,21 @@ local function onArrow(payload: Remotes.SkillFxPayload, lag: number)
 	end)
 end
 
--- Flecha Perfurante (técnica da bola de fogo): flecha em chamas com espiral de fogo girando em volta, rastro e luz; no
--- fim, explosão de fogo com fumaça.
+-- Flecha Perfurante: flecha envolta numa AURA (o designer, 13/12: aparência flamejante, mas aura, não labaredas). A
+-- aura de Vfx.aura deitada: as línguas nascem na ponta e correm para trás como um cometa, com a espiral de vento, o
+-- rastro e a luz; no fim, estouro de energia (esfera entalhada, onda, estrela e uma aura que sobe do ponto).
 local function onPiercingArrow(payload: Remotes.SkillFxPayload, lag: number)
 	local origin, target = payload.origin, payload.target
 	if not origin or not target then
 		return
 	end
 	AttackSounds.play("Flecha", origin, 0.9)
-	AttackSounds.play("Fogo", origin)
+	AttackSounds.play("Brilho", origin, 0.8)
 	local direction = if (target - origin).Magnitude > 0.1 then (target - origin).Unit else Vector3.zAxis
 	Vfx.boom(CFrame.lookAt(origin, origin + direction), 2, COLORS.Brasa, 0.3)
 	Vfx.boom(CFrame.lookAt(origin + direction, origin + direction * 2), 2.8, COLORS.Amarelo, 0.35)
 	local arrow = arrowModel(2.2, COLORS.Brasa, COLORS.Amarelo, 5)
 	local trail = addTrail(arrow.body, 0.8, ColorSequence.new(COLORS.Amarelo, COLORS.Vermelho), 0.35, 1.2)
-	local fire = Vfx.emitter(arrow.body, "fogo", COLORS.Brasa, { scale = 1.6, speed = 0.3, color2 = COLORS.Vermelho })
-	fire.Rate = 70
-	fire.Enabled = true
 	local embers = Vfx.emitter(arrow.body, "faisca", COLORS.Amarelo, { scale = 0.4, speed = 0.15 })
 	embers.Rate = 30
 	embers.Enabled = true
@@ -1309,19 +1307,30 @@ local function onPiercingArrow(payload: Remotes.SkillFxPayload, lag: number)
 	light.Brightness = 3
 	light.Parent = arrow.body
 	local position = origin
+	local heading = direction
 	local alive = true
 	Vfx.spiral(function(): CFrame?
 		if not alive then
 			return nil
 		end
-		return CFrame.lookAt(position, position - direction)
+		return CFrame.lookAt(position, position - heading)
 	end, 1.3, 5, COLORS.Brasa, 5, 18)
+	-- rastro de aura: a cada quadro uma língua nasce na ponta da flecha e fica no lugar, deitada para trás (base da
+	-- gota na ponta, +Y para trás: Angles(π/2) leva o +Y local para o +Z = -frente). A flecha cruza 20 studs em ~0,13 s:
+	-- uma aura presa a ela quase não aparecia
+	Vfx.aura(function(): CFrame?
+		if not alive then
+			return nil
+		end
+		local base = position + heading * 1.2
+		return CFrame.lookAt(base, base + heading) * CFrame.Angles(math.pi / 2, 0, 0)
+	end, COLORS.Brasa, { radius = 1, height = 5.5, rate = 0.015, life = 0.42, opacity = 0.9, trail = true })
 	fly(origin, target, payload.value or 150, lag, function(p: Vector3, d: Vector3)
 		position = p
+		heading = d
 		arrow.set(CFrame.lookAt(p, p + d))
 	end, function(p: Vector3, d: Vector3)
 		alive = false
-		fire.Enabled = false
 		embers.Enabled = false
 		light:Destroy()
 		dropTrail(trail, 0.4)
@@ -1331,9 +1340,12 @@ local function onPiercingArrow(payload: Remotes.SkillFxPayload, lag: number)
 		Vfx.burst(CFrame.new(p), "impacto", 1, COLORS.Brasa, { scale = 1.4 })
 		Vfx.sphere(p, 0.6, 4, COLORS.Brasa, 0.4, { hold = 0.1 })
 		Vfx.shockwave(kit.towards(p, -d), 0.5, 5, COLORS.Amarelo, 0.35)
-		Vfx.burst(kit.towards(p, -d), "fogo", 18, COLORS.Brasa, { scale = 1.6, speed = 2.2, spread = 70 })
-		Vfx.burst(kit.towards(p, UP), "fumaca", 8, Color3.fromRGB(90, 70, 70), { scale = 1.1, spread = 70 })
+		local floor = p - Vector3.new(0, 1.5, 0)
+		Vfx.aura(function(): CFrame?
+			return CFrame.new(floor)
+		end, COLORS.Brasa, { radius = 1.5, height = 5.5, rate = 0.05, life = 0.4, duration = 0.3 })
 		Vfx.burst(kit.towards(p, -d), "faisca", 14, COLORS.Amarelo, { scale = 0.7, spread = 70 })
+		Vfx.burst(CFrame.new(p), "brilho", 1, COLORS.Amarelo, { scale = 1.1 })
 		Vfx.flash(p, COLORS.Brasa, 16, 4, 0.4)
 	end)
 end
@@ -1595,7 +1607,8 @@ local function onArcherMarker(character: Model, name: string, value: string)
 				arrow.destroy()
 			end)
 		elseif value == "fogo" then
-			Vfx.burst(kit.towards(bow, facing), "fogo", 6, COLORS.Brasa, { scale = 1, speed = 1.5, spread = 40 })
+			Vfx.burst(CFrame.new(bow), "brilho", 1, COLORS.Amarelo, { scale = 0.7 })
+			Vfx.burst(kit.towards(bow, facing), "faisca", 8, COLORS.Brasa, { scale = 0.6, speed = 1.5, spread = 40 })
 		else
 			local color = if value == "final"
 				then COLORS.Amarelo
@@ -1606,8 +1619,12 @@ local function onArcherMarker(character: Model, name: string, value: string)
 		end
 	elseif name == "Carga" then
 		if value == "fogo" then
-			AttackSounds.play("Fogo", bow, 1.1)
-			Vfx.burst(kit.towards(bow, UP), "fogo", 10, COLORS.Brasa, { scale = 0.9, spread = 50 })
+			-- a carga da Flecha Perfurante: a aura acende em volta do arco (segue a mão enquanto carrega)
+			AttackSounds.play("Brilho", bow, 0.9)
+			Vfx.aura(function(): CFrame?
+				local tip = weaponTip(character, "E", 0.2)
+				return if tip then CFrame.new(tip - Vector3.new(0, 0.9, 0)) else nil
+			end, COLORS.Brasa, { radius = 0.75, height = 3, rate = 0.05, life = 0.35, duration = 0.45 })
 			Vfx.burst(CFrame.new(bow), "brilho", 1, COLORS.Brasa, { scale = 0.6 })
 		elseif value == "icaro" then
 			AttackSounds.play("Invoca", bow)
@@ -1616,7 +1633,6 @@ local function onArcherMarker(character: Model, name: string, value: string)
 		end
 	elseif name == "Aura" and value == "veloz" and root then
 		AttackSounds.play("Brilho", root.Position)
-		AttackSounds.play("Fogo", root.Position, 1.3)
 		local floor = kit.floorBelow(character, root)
 		Vfx.tornado(CFrame.new(floor), 3, 7, COLORS.Verde, 0.7, { spin = 14 })
 		Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.3, 0)), 1, 8, COLORS.Verde, 0.45)
@@ -1628,7 +1644,7 @@ end
 
 -- ===== Auras e escudo (Attributes do jogador) =====
 
-type AuraFx = { kind: string, items: { Instance } }
+type AuraFx = { kind: string, items: { Instance }, stop: () -> () }
 local auras: { [Player]: AuraFx } = {}
 local auraToken: { [Player]: number } = {}
 
@@ -1638,6 +1654,7 @@ local function clearAura(player: Player)
 	if not current then
 		return
 	end
+	current.stop()
 	for _, item in current.items do
 		if item:IsA("ParticleEmitter") then
 			item.Enabled = false
@@ -1650,17 +1667,31 @@ local function clearAura(player: Player)
 	end
 end
 
-local function auraFlame(root: BasePart, color: Color3, color2: Color3, rate: number, scale: number): ParticleEmitter
-	local e = Vfx.emitter(root, "fogo", color, { scale = scale, speed = 0.5, color2 = color2, spread = 15 })
-	e.EmissionDirection = Enum.NormalId.Top
-	e.Shape = Enum.ParticleEmitterShape.Cylinder
-	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
-	-- translúcida: muitas chamas somadas estouravam em branco (a aura tem de deixar ver o personagem)
-	e.Transparency = kit.seq({ { 0, 1 }, { 0.15, 0.55 }, { 0.75, 0.7 }, { 1, 1 } })
-	e.LightEmission = 0.7
-	e.Rate = rate
-	e.Enabled = true
-	return e
+-- Aura do corpo (Bastião, Veloz): as línguas de Vfx.aura com a base nos pés, do tamanho do corpo (a conta usa a
+-- altura do quadril: um avatar maior ganha uma aura maior), e um contorno (Highlight) na cor. Sem partícula de fogo: o
+-- designer pediu "aparência flamejante, mas aura, não labaredas" (13/12). Devolve o contorno e a função que para.
+local function bodyAura(character: Model, root: BasePart, color: Color3): (Highlight, () -> ())
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local function drop(): number
+		return root.Size.Y / 2 + (if humanoid then humanoid.HipHeight else 2)
+	end
+	local k = math.clamp(drop() / 3, 0.6, 2.5)
+	local stop = Vfx.aura(function(): CFrame?
+		if not root.Parent then
+			return nil
+		end
+		return CFrame.new(root.Position - Vector3.new(0, drop(), 0))
+	end, color, { radius = 2 * k, height = 8 * k }) -- com 7, as pontas paravam na altura da cabeça
+	local outline = Instance.new("Highlight")
+	outline.Name = "AuraContorno"
+	outline.FillColor = color
+	outline.FillTransparency = 0.82
+	outline.OutlineColor = WHITE:Lerp(color, 0.6)
+	outline.OutlineTransparency = 0.2
+	outline.DepthMode = Enum.HighlightDepthMode.Occluded
+	outline.Adornee = character
+	outline.Parent = character
+	return outline, stop
 end
 
 local function refreshAura(player: Player)
@@ -1678,9 +1709,10 @@ local function refreshAura(player: Player)
 		clearAura(player)
 		if wanted and root and character then
 			local items: { Instance } = {}
+			-- o contorno é o items[1]: some com o corpo (renascer refaz a aura)
+			local outline, stop = bodyAura(character, root, if wanted == "Bastiao" then COLORS.Ouro else COLORS.Verde)
+			table.insert(items, outline)
 			if wanted == "Bastiao" then
-				table.insert(items, auraFlame(root, COLORS.Amarelo, COLORS.Ouro, 14, 1.15))
-				table.insert(items, auraFlame(root, COLORS.Ouro, COLORS.Brasa, 7, 0.9))
 				local embers = Vfx.emitter(root, "faisca", COLORS.Amarelo, { scale = 0.4, speed = 0.1 })
 				embers.Acceleration = Vector3.new(0, 6, 0)
 				embers.Rate = 10
@@ -1693,8 +1725,6 @@ local function refreshAura(player: Player)
 				light.Parent = root
 				table.insert(items, light)
 			else
-				table.insert(items, auraFlame(root, COLORS.Verde, COLORS.Menta, 12, 1.05))
-				table.insert(items, auraFlame(root, COLORS.Azul, COLORS.Ciano, 8, 0.9))
 				local wind = Vfx.emitter(root, "risco", COLORS.Verde, { scale = 0.8, speed = 0.3, spread = 15 })
 				wind.EmissionDirection = Enum.NormalId.Top
 				wind.Shape = Enum.ParticleEmitterShape.Cylinder
@@ -1715,7 +1745,7 @@ local function refreshAura(player: Player)
 				light.Parent = root
 				table.insert(items, light)
 			end
-			auras[player] = { kind = wanted, items = items }
+			auras[player] = { kind = wanted, items = items, stop = stop }
 		end
 	end
 	if wanted then

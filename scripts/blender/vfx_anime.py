@@ -228,6 +228,33 @@ def tornado(col, name, seed, threshold, grow=1.0, turns=2.0):
     return carve(ob, threshold, smooth_repeat=20, twist=TAU * turns)
 
 
+def aura_radius(h):
+    """Perfil da aura (gota): aberta nos pés (0,62), mais larga no meio do corpo, fecha numa ponta em cima."""
+    bulge = 0.62 + 0.38 * math.sin(math.pi * h * 0.9)
+    return bulge * (1 - 0.85 * smoothstep(0.55, 1.0, h))
+
+
+def aura(col, name, seed, threshold, freq=3.4, vfreq=1.1, fade=0.75, turns=0.07, nu=80, nv=36):
+    """Aura de anime (energia em volta do corpo, NÃO fogo): casca em gota (raio 1, y de 0 a 1) cortada em FAIXAS
+    VERTICAIS pelo ruído (pouca frequência na altura = riscos compridos). O peso cai com a altura (fade): cada faixa
+    acaba numa altura diferente e afina até uma ponta (as "línguas" da aura). freq = quantas faixas em volta."""
+
+    def fn(u, v):
+        th = TAU * u
+        r = aura_radius(v)
+        return (r * math.cos(th), v, -r * math.sin(th))
+
+    def weight(u, v):
+        th = TAU * u
+        n = clouds(math.cos(th) * freq, math.sin(th) * freq, v * vfreq, seed)
+        top = 1.0 - fade * smoothstep(0.2, 1.0, v)
+        feet = 0.6 + 0.4 * smoothstep(0.0, 0.12, v)
+        return n * top * feet
+
+    ob = grid(PREFIX + name, nu, nv, fn, weight, col)
+    return carve(ob, threshold, smooth_repeat=16, twist=TAU * turns)
+
+
 def raio(col, name, seed, branches=2):
     """Raio: tubo fino de 4 lados de z = 0 a z = -1 (Roblox), deslocado por dois ruídos (grande e fino) com as pontas
     presas (como o Displace com o Empty do tutorial), e galhos curtos. Raio do tubo 0,012 no comprimento 1 (miolo
@@ -322,6 +349,10 @@ def build_all():
     ]
     for k in range(1, 5):
         obs += raio(col, "Raio%d" % k, 20 + k)
+    # aura (Bastião, Veloz, flecha com aura): 4 variações do mesmo desenho, trocadas no jogo para a aura "correr".
+    # Escolhida no Blender aberto (13/12) entre 3 desenhos: faixas finas (freq 7) e compridas (vfreq 0,5)
+    for k in range(1, 5):
+        obs.append(aura(col, "Aura%d" % k, 40 + k, 0.45, freq=7.0, vfreq=0.5, fade=0.55))
     return obs
 
 
@@ -347,6 +378,7 @@ PREVIEW = {  # malha -> (cor, coluna, linha, escala)
 }
 for _k in range(1, 5):
     PREVIEW["Raio%dBrilho" % _k] = (PREVIEW["Raio%d" % _k][0], 3, PREVIEW["Raio%d" % _k][2], 7.0)
+    PREVIEW["Aura%d" % _k] = ((1.0, 0.62, 0.08), 3, 1, 1.6)
 
 
 def emission(name, rgb, strength=1.3):
@@ -381,6 +413,10 @@ def preview(objects, out_dir):
             z -= 3.2
         elif key == "Anel":
             ob.rotation_euler = (math.radians(70), math.radians(20), 0)
+        elif key.startswith("Aura"):
+            ob.scale = (sc, sc, sc * 4.0)
+            x, z = 17.0, -7.7
+            ob.rotation_euler = (0, 0, math.radians(90) * int(key[-1]))
         elif key.startswith("Raio"):
             ob.rotation_euler = (0, 0, math.radians(90))
             x -= 3.5

@@ -623,6 +623,94 @@ function Vfx.tornado(base: CFrame, radius: number, height: number, color: Color3
 	end
 end
 
+-- ===== Aura (energia em volta do corpo; NÃO fogo) =====
+
+-- Pedido do designer (13/12): "aparência flamejante, mas aura, não labaredas". As 4 cascas entalhadas Anime_Aura*
+-- (gota aberta nos pés, faixas finas que sobem e acabam em ponta acima da cabeça; feitas no Blender aberto) nascem
+-- uma de cada vez, giradas ao acaso, sobem um pouco, esticam e somem: as que se cruzam fazem a aura "correr" para cima
+-- sem nenhuma partícula de fogo. Duas camadas: fora na cor e dentro (mais justa) no miolo.
+local AURAS = { "Anime_Aura1", "Anime_Aura2", "Anime_Aura3", "Anime_Aura4" }
+
+export type AuraOpts = {
+	radius: number?, -- raio da camada de fora (studs; padrão 2)
+	height: number?, -- altura da ponta (padrão 7)
+	rate: number?, -- uma língua a cada `rate` s (padrão 0,1)
+	life: number?, -- vida de cada língua (padrão 0,45)
+	duration: number?, -- para sozinha depois disso (nil = até chamar a função devolvida)
+	inner: boolean?, -- camada de dentro (padrão true)
+	opacity: number?, -- 0 a 1: quanto a camada de fora aparece no auge (padrão 0,65)
+	trail: boolean?, -- cada língua fica onde nasceu (rastro de um projétil rápido; padrão: seguem frameOf)
+}
+
+-- Aura presa a `frameOf()`: a BASE da gota (os pés), com o +Y para onde as línguas sobem (nil = some). Devolve a
+-- função que para a aura (as línguas que já nasceram terminam a vida delas).
+function Vfx.aura(frameOf: () -> CFrame?, color: Color3, opts: AuraOpts?): () -> ()
+	local o: AuraOpts = opts or {}
+	local radius = o.radius or 2
+	local height = o.height or 7
+	local rate = o.rate or 0.1
+	local life = o.life or 0.45
+	local opacity = o.opacity or 0.65
+	local core, mid = Vfx.tones(color)
+	local alive = true
+	local last = 0
+
+	local function tongue(r: number, h: number, tone: Color3, peak: number)
+		-- nunca a mesma casca duas vezes seguidas (o "pulo" da troca não aparece)
+		local pick = rng:NextInteger(1, #AURAS - 1)
+		if pick >= last then
+			pick += 1
+		end
+		last = pick
+		local fx = Vfx.mesh(AURAS[pick], life + 0.1)
+		if not fx then
+			return
+		end
+		local turn = rng:NextNumber(0, TAU)
+		local w = rng:NextNumber(-1.5, 1.5)
+		local lean = CFrame.Angles(rng:NextNumber(-0.05, 0.05), 0, rng:NextNumber(-0.05, 0.05))
+		local fixed = if o.trail then frameOf() else nil
+		-- no rastro a língua já nasce acesa (o projétil passa rápido demais para um acender suave)
+		local fadeIn = if o.trail then 0.03 else 0.18
+		Vfx.run(life, function(t: number, alpha: number)
+			local frame = fixed or frameOf()
+			if not frame then
+				fx.part.Transparency = 1
+				return
+			end
+			local grow = outCubic(math.min(alpha / 0.3, 1))
+			local rr = r * (0.86 + 0.16 * grow)
+			Vfx.place(
+				fx,
+				frame * CFrame.new(0, h * 0.06 * alpha, 0) * lean * CFrame.Angles(0, turn + w * t, 0),
+				Vector3.new(rr, h * (0.78 + 0.32 * alpha), rr)
+			)
+			local seen = math.min(ramp(alpha, 0, fadeIn), 1 - ramp(alpha, 0.45, 1))
+			Vfx.paint(fx, tone, 1 - peak * seen)
+		end)
+	end
+
+	task.spawn(function()
+		local started = os.clock()
+		local count = 0
+		while alive do
+			if not frameOf() or (o.duration and os.clock() - started > o.duration) then
+				break
+			end
+			count += 1
+			tongue(radius, height, if count % 3 == 0 then mid else color, opacity)
+			if o.inner ~= false and count % 2 == 0 then
+				tongue(radius * 0.78, height * 0.86, core, opacity * 0.75)
+			end
+			task.wait(rate)
+		end
+		alive = false
+	end)
+	return function()
+		alive = false
+	end
+end
+
 -- Espiral de vento que segue `frameOf()` (o -Z é o eixo; nil = acabou) girando. `length` em studs.
 function Vfx.spiral(frameOf: () -> CFrame?, radius: number, length: number, color: Color3, life: number, spin: number?)
 	local fx = Vfx.mesh("Espiral", life + 0.1)
