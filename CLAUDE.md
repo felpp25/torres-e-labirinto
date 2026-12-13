@@ -269,6 +269,15 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     presa faz o personagem virar para onde ela olha (no mesmo teste ele também andou ~9 studs sozinho, causa não
     confirmada): para gravar, force `MovementRelative` no mesmo
     `RenderStepped` da câmera, ancore o `HumanoidRootPart` só no cliente e devolva tudo no fim.
+    **Soco que acerta = biblioteca Pro Sound Effects (12/12, v3):** depois de duas versões nossas reprovadas, o
+    `client/AttackSounds` toca gravações reais da conta "ProSoundEffects" da Creator Store (o Roblox licenciou para
+    qualquer experiência; ids 9117…/9120…, "Courtesy of Pro Sound Effects" na descrição; não gasta upload): "Punching
+    Bag Hits" (leve e Rajada) e "Punch Kit Beefy Hit" (pesado), cada versão com o seu volume. Na busca da loja quase
+    tudo de "punch" é upload de usuário copiado de jogo ou de biblioteca paga (Hollywood Edge, Minecraft): não usar. Os
+    "Whoosh Heavy Punches" de lá são sopro grave (98% abaixo de 150 Hz: mudos no celular); o "vuuush" continua o nosso.
+    Medir asset do Roblox sem baixar: no Edit, AudioPlayer -> Wire -> AudioAnalyzer (toca mudo, sem saída) e
+    `GetSpectrum()` (512 faixas de 0 a 24 kHz) a cada quadro; volume percebido = máximo de √Σ(faixa × peso A)². Bateu
+    com a medida em Python (−2,8 contra −2,9 dB). O OpenGameArt recusa leitura automática (403): não contornar.
     **Sons dos golpes (12/12; primeiro som do jogo):** montados por `scripts/golpes-sons.py` (numpy + PyAV; filtros
     escritos à mão; `--previas DIR` grava cada tomada e `sequencia.wav`, os golpes no tempo e no volume do jogo, para o
     designer OUVIR ANTES de subir) num arquivo só, `GolpesSons.wav` (asset `75049413506037`, v2); o `client/AttackSounds`

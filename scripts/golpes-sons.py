@@ -5,6 +5,9 @@ receita do bumbo eletrônico). Agora o corpo de cada som vem de GRAVAÇÕES CC0 
 lobby1-claude-code/modelos/animacoes/sons-cc0 (com as licenças), montadas em camadas aqui: soco gravado + estalo de couro
 + (nos pesados) pancada grave no corpo, pedras e sopro de ar, numa sala curta; o "vuuush" é pano gravado com ar
 turbulento por cima. O par do Foco Interior (o único aprovado na 1ª versão) fica exatamente como era: sons-aprovados/.
+Os socos desta 2ª versão também foram reprovados ("quero um soco mais realista"): o jogo agora toca, para o soco que
+acerta, gravações da biblioteca Pro Sound Effects licenciada pelo Roblox (ver client/AttackSounds). Daqui o jogo usa só
+o "vuuush", a Carga e o Foco; os socos continuam no arquivo (tirar = gerar e subir de novo, trocando os trechos).
 
 Todos os sons saem num arquivo só (GolpesSons.wav), separados por silêncio: o jogo toca cada trecho pelo PlaybackRegion
 do AudioPlayer (client/AttackSounds), sorteando entre as tomadas de cada som. Um upload serve para todos: áudio não
