@@ -670,21 +670,48 @@ local function onSwordCharge(character: Model, value: string)
 	end
 end
 
--- Bastião: a espada finca no chão. Parede de luz dourada, domo de colmeia, espinhos, círculo e pedras; a chama em volta
--- do corpo vem do Attribute Aura.
+-- Bastião: a espada finca no chão e um raio cai do céu nela; outros raios correm pelo chão a partir da lâmina (a aura do
+-- corpo é elétrica: Attribute Aura). Domo de colmeia, espinhos, anéis, círculo e pedras. As duas paredes de luz que
+-- giravam aqui saíram (13/12, o designer: "tira esse redemoinho"); os anéis ficam parados pelo mesmo motivo.
 local function onBastionPlant(character: Model)
 	local root = partOf(character, "HumanoidRootPart")
 	if not root then
 		return
 	end
 	local floor = kit.floorBelow(character, root)
-	local base = CFrame.new(floor)
+	local look = root.CFrame.LookVector
+	local flat = if math.abs(look.Y) < 0.99 then Vector3.new(look.X, 0, look.Z).Unit else Vector3.zAxis
+	-- a lâmina fincada: pulso direito em (0,45; −1,4) no espaço da raiz (w_bastiao em scripts/animacoes-classes.py)
+	local blade = floor + flat * 1.4 + root.CFrame.RightVector * 0.45
 	AttackSounds.play("Bastiao", floor)
-	Vfx.wall(base, 4.4, 7, COLORS.Ouro, 0.8, 2)
-	Vfx.wall(base, 3.2, 9.5, COLORS.Amarelo, 0.6, -3)
+	Vfx.lightning(
+		blade + Vector3.new(rng:NextNumber(-2, 2), 26, rng:NextNumber(-2, 2)),
+		blade,
+		COLORS.Ouro,
+		0.4,
+		0.45,
+		0.35
+	)
+	task.delay(0.07, function()
+		local from = blade + Vector3.new(rng:NextNumber(-3, 3), 20, rng:NextNumber(-3, 3))
+		Vfx.lightning(from, blade, COLORS.Amarelo, 0.22, 0.3)
+	end)
+	local turn = rng:NextNumber(0, math.pi * 2)
+	for k = 1, 6 do
+		local angle = turn + (k / 6 + rng:NextNumber(-0.05, 0.05)) * math.pi * 2
+		local reach = rng:NextNumber(4.5, 6.5)
+		local tip = blade + Vector3.new(math.cos(angle) * reach, 0.3, math.sin(angle) * reach)
+		task.delay(0.02 + k * 0.025, function()
+			Vfx.lightning(blade + Vector3.new(0, 0.3, 0), tip, COLORS.Ouro, 0.16, 0.32)
+		end)
+	end
+	Vfx.burst(CFrame.new(blade + Vector3.new(0, 0.5, 0)), "eletrico", 8, COLORS.Amarelo, { scale = 1.2 })
 	Vfx.dome(floor, 5.5, COLORS.Ouro, 0.75)
-	Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.2, 0)), 1, 9, COLORS.Ouro, 0.5)
-	Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.25, 0)), 1, 6, COLORS.Amarelo, 0.4, { start = 0.3 })
+	Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.2, 0)), 1, 9, COLORS.Ouro, 0.5, { spin = 0 })
+	Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.25, 0)), 1, 6, COLORS.Amarelo, 0.4, { start = 0.3, spin = 0 })
+	if Players:GetPlayerFromCharacter(character) == localPlayer or Vfx.near(blade, 25) then
+		Vfx.shake(1.2, 0.3)
+	end
 	Vfx.spikes(floor, 8, 4.4, 2.6, COLORS.Amarelo, 0.9)
 	Vfx.rune(CFrame.new(floor + Vector3.new(0, 0.15, 0)), 5.5, COLORS.Ouro, 1.3, 1.5)
 	Vfx.crater(floor + root.CFrame.LookVector * 1.5, 1.4, 5, 1.2)

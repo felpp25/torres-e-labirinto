@@ -1028,7 +1028,6 @@ function Vfx.auraBody(root: BasePart, main: Color3, scale: number, drop: number,
 	zap.Parent = anchor
 	table.insert(items, zap)
 	task.spawn(function()
-		local rng = Random.new()
 		while zap.Parent do
 			zap.Brightness = if rng:NextNumber() < 0.45 then rng:NextNumber(1.2, 2.6) else 0
 			task.wait(rng:NextNumber(0.04, 0.12))
