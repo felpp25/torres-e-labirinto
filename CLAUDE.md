@@ -585,13 +585,15 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     `ReplicatedStorage.ClasseFxModelos.Vfx` por `scripts/classes-vfx-modelos.luau` (rodar no Edit; vive SÓ no place:
     salvar o place depois; v355 = cache da v3). Vídeos de aprovação em `build/videos-vfx/v3/`. Textura em malha de efeito = SÓ `SurfaceAppearance` (montada no Edit, clonada no jogo).
     **Aura, não fogo (13/12, pedido do designer):** a chama de partículas do Bastião, da Veloz e da Flecha Perfurante
-    "parecia pegando fogo". A 1ª aura (cascas entalhadas `Anime_Aura1-4`, ainda no asset e no cache, sem uso) foi
-    reprovada: "fragmentada demais". **Aura v2 = referências do designer** (`Referencias de VFX/aura-referencias-13-12/`,
-    fora do git; "isso vale para todo o resto": forma inteira, miolo branco, cor, lascas de cristal na borda, línguas
-    grossas com mármore, pontinhos, formas escuras com contorno neon): texturas 2D de `scripts/blender/aura_texturas.py`
-    (renderizadas no Blender aberto; Image: PAuraManto `71876654536316`, PAuraLinguas `111789281647800`, PAuraBrilho
-    `94006039606611`, PAuraPontos `130408337089077`, PAuraLasca `80569219435060`) em partículas presas ao corpo e
-    atrás dele (`Vfx.auraBody`); o manto é PINTADO (LightEmission 0), não soma luz. Vídeos em `build/videos-vfx/v5/`.
+    "parecia pegando fogo". Três auras reprovadas no mesmo dia (cascas entalhadas `Anime_Aura1-4`: "fragmentada
+    demais"; manto pintado de `scripts/blender/aura_texturas.py`: "misturou vários"; manto fluido em flipbook de
+    `scripts/blender/aura_fluxo.py`, fora do git: "bem feio"). **Aura atual = tutorial do Twist VFX** que o designer
+    mandou (`Referencias de VFX/`, fora do git): nuvem de camadas de partícula pequenas numa cor (faíscas, pontos de
+    luz, órbitas, estrelas, lascas, névoa) + brilho do corpo e das mãos + coisas deitadas no chão (anéis, brilho,
+    círculo rúnico fraco, faíscas subindo) + neve de luz (`Vfx.auraBody`). Texturas de
+    `scripts/blender/aura_particulas.py` (Image; ids em `Vfx.PART.Aura*`; faíscas `95658106498027`). v4 "quase lá";
+    v5 = menos partículas e faíscas no lugar das bolinhas (vídeos em `build/videos-vfx/v7/`). As referências de
+    `Referencias de VFX/aura-referencias-13-12/` continuam valendo para os outros efeitos ("isso vale para todo o resto").
     Malha ou textura de efeito nova se faz no **Blender aberto pelo MCP** (o designer quer ver), não só com `blender -b`.
     Receitas, o que cada tutorial ensina, regras medidas e o roteiro do vídeo de aprovação: skill
     `.claude/skills/vfx-habilidades`.
