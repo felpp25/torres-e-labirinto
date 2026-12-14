@@ -20,7 +20,8 @@ folha de quadros a cada ~6 s, depois quadros nos trechos que importam, e a trans
 |---|---|
 | Biblioteca (cliente) | `src/client/Vfx.luau`: malhas, anéis, pilares, tornado, raio, partículas, flash, tremor, impact frame |
 | Efeitos das classes | `src/client/Controllers/ClassFxController.luau` (marcadores das animações + Remote `SkillFx` + auras/escudo por Attribute) |
-| Efeitos do Lutador | `src/client/Controllers/AttackFxController.luau` (`kit`: pasta, `animate`, `towards`, `fovKick`, `screenLines`) |
+| Efeitos do Lutador | `src/client/Controllers/FighterFxController.luau` (marcadores "Impacto"/"Carga" dos golpes; tabela `STRENGTHS` por força: leve, rajada, pesado, final) |
+| Kit comum | `src/client/Controllers/AttackFxController.luau` = só o `kit` (pasta, `animate`, `towards`, `fovKick`, `screenLines`, `hitstop`). O `Vfx` requer o AttackFxController: por isso os efeitos do Lutador ficam num controller à parte |
 | Texturas (gera PNG) | `scripts/vfx-texturas.py` (numpy + PIL) → `lobby1-claude-code/modelos/animacoes/Vfx*.png`, `P*.png` |
 | Malhas ENTALHADAS (a técnica dos tutoriais) | `scripts/blender/vfx_anime.py` → `.../equipamentos/VfxAnime.glb` + `VfxAnime.json`; asset `87819124324262`; no cache como `Anime_<nome>` (Neon, sem textura) |
 | Malhas texturizadas (v2: asas, arco, flecha, domo, sino, espiral, placa, pedra, espinho, elo) | `scripts/blender/vfx.py` → `.../equipamentos/Vfx.glb` + `Vfx.json`; asset `71145320118353` |
@@ -90,7 +91,14 @@ vários"; v3 um manto oval fluido em flipbook 4 × 4 (`aura_fluxo.py`, shader no
 segue o tutorial que ele mandou** ("How to Learn Roblox Aura VFX in 1 Hour", Twist VFX, em `Referencias de VFX/`):
 ver "Aura = nuvem de partículas" abaixo. Ele achou a v4 "quase lá" e pediu menos partículas e "sensação de faíscas" (v5);
 na v5 ("estamos quase lá") pediu para TIRAR as faíscas e pôr ELETRICIDADE (raios na vertical e em volta do corpo) e
-fumaça alongada na vertical, que oscile, no lugar da névoa redonda (v6, vídeos em `build/videos-vfx/v8/`).
+fumaça alongada na vertical, que oscile, no lugar da névoa redonda (v6, vídeos em `build/videos-vfx/v8/`). **A v6 foi
+APROVADA** ("nossa ficou muito melhor... de resto ficou perfeito"). Também serve ao Foco Interior do Lutador (azul, sem
+contorno: o Attribute `DamageBonusUntil` liga a aura no `refreshAura`).
+
+**NADA DE REDEMOINHO (designer, 13/12):** as colunas girando do `Vfx.wall` (e do `Vfx.pillar`, que chama o `wall`) na
+ativação do Bastião foram reprovadas ("tira esse redemoinho inicial"). O Bastião agora tem um raio dourado caindo na
+espada fincada, raios rasteiros saindo dela e anéis PARADOS (`spin = 0`). Não use `wall`/`pillar` em efeito novo; anel
+girando também lê como redemoinho.
 
 **AURA = NUVEM DE PARTÍCULAS (tutorial do Twist VFX, assistido em 13/12: quadros + fala transcrita).** A aura bonita
 NÃO é uma forma: são MUITAS partículas pequenas numa cor só (mais o branco) em camadas em volta do corpo, brilhos
@@ -213,7 +221,7 @@ só no próprio jogador); antecipação antes do golpe grande (círculo rúnico,
   `Vfx.mesh("Anime_<nome>", vida)`.
 - Prontos (entalhados): `slash` (lua de corte em camadas; `SlashOpts`, `heavy` põe a camada escura e mais uma aura),
   `shockwave` (anel no chão, 2 camadas; com `mesh`/`texture` usa a malha de textura), `wall` (2 colunas de riscos
-  girando), `pillar` (feixe de Beams + `wall`), `sphere` (esfera que cresce; `hold`; com `texture` = uma esfera só),
+  girando; REPROVADO como "redemoinho": não use), `pillar` (feixe de Beams + `wall`; idem), `sphere` (esfera que cresce; `hold`; com `texture` = uma esfera só),
   `orb(raio, cor, vida)` + `orbAt(orb, pos, t)` + `orbEnd(orb)` (esfera que segue um projétil), `tornado` (3 cascas +
   redemoinho; `layers`), `lightning(a, b, cor, largura, vida, hold?)` (`hold` = fração acesa antes de sumir: feixe
   contínuo usa `duração / vida`), `auraBody(raiz, cor, escala, queda, mãos)` → peças da aura (emissores, Attachments e

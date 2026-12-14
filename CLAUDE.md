@@ -256,6 +256,15 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     **Versão 2 "anime" + efeitos (12/12, pedido do designer: "ondas de soco saindo, bem chamativo", sem pacote pago):**
     golpes de corpo inteiro (raiz e pernas: passo, agachada, ponta dos pés; a Guarda segue só do tronco para cima) e
     marcadores `KeyframeMarker` no .rbxmx ("Impacto" = "<E|D>:<leve|pesado|final|rajada>", "giro", "foco"; "Carga").
+    **v3 (13/12, "bem ruim comparado aos demais personagens"):** guarda mais baixa (na v2 os punhos ficavam do lado do
+    rosto e as manoplas cobriam a cara), porte `PorteLutador` (Idle, punhos prontos na frente do quadril) e os efeitos
+    no `client/Controllers/FighterFxController`, no estilo das classes novas (anéis entalhados, estrela, raios, esfera,
+    corte vertical no uppercut, sino na Palma, cortes no Chute, círculo rúnico no Foco, fumaça, impact frame); o
+    `AttackFxController` ficou só com o `kit` usado pelos dois controllers. Vídeos em `build/videos-vfx/v9/`. Medido: o
+    script `Animate` padrão para e DESTRÓI toda faixa que já toca quando começa (~0,3 s depois do respawn): o porte
+    tocado no carregamento morria sem aviso (o `AttackAnimationController` religa o porte a cada 0,5 s se parar).
+    Texto abaixo = v2 (a lógica dos marcadores, cores e sons continua; o que era do AttackFxController agora é do
+    FighterFxController).
     O `client/Controllers/AttackFxController` escuta o `AnimationPlayed` do Animator de CADA jogador e liga o
     `GetMarkerReachedSignal`: anéis de choque saindo do punho, estrela de impacto, riscos, onda no chão com poeira,
     punhos fantasmas (Rajada), rastros, carga; no próprio jogador, nos pesados, FOV, linhas na tela e hitstop. Cores
@@ -594,7 +603,11 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     `Vfx.PART.Aura*`). v4 "quase lá"; v5 = faíscas (`build/videos-vfx/v7/`); **v6 = ELÉTRICA**, a pedido dele: sem
     faíscas, raios verticais numa casca em volta do corpo e arcos na frente e atrás (flipbook em modo Random: o raio
     muda de forma), luz que pisca e fumaça em coluna de fiapos que ondulam, atrás do corpo (vídeos em
-    `build/videos-vfx/v8/`; aguardando aprovação). As referências de
+    `build/videos-vfx/v8/`). **v6 APROVADA** ("ficou muito melhor... de resto ficou perfeito"). O que ele reprovou
+    junto: o **redemoinho** (as colunas girando do `Vfx.wall`/`Vfx.pillar`) na ativação do Bastião, que virou um raio
+    dourado caindo na espada + raios rasteiros + anéis parados (`onBastionPlant`). Não use `wall`/`pillar` em efeito
+    novo. O Foco Interior do Lutador também ganhou a aura elétrica (azul, sem contorno; pelo Attribute
+    `DamageBonusUntil`). As referências de
     `Referencias de VFX/aura-referencias-13-12/` continuam valendo para os outros efeitos ("isso vale para todo o resto").
     Malha ou textura de efeito nova se faz no **Blender aberto pelo MCP** (o designer quer ver), não só com `blender -b`.
     Receitas, o que cada tutorial ensina, regras medidas e o roteiro do vídeo de aprovação: skill
