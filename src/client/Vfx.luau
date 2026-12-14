@@ -57,9 +57,18 @@ Vfx.PART = {
 	Impacto = "rbxassetid://116915264476576", -- flipbook 2 x 2
 	Eletrico = "rbxassetid://100062141317031", -- flipbook 2 x 2
 	Pena = "rbxassetid://87871542892257",
-	-- aura v2 (scripts/blender/aura_texturas.py): manto e línguas em flipbook 2 x 2 PARADO (cada partícula fica num
-	-- quadro sorteado)
-	AuraManto = "rbxassetid://71876654536316", -- claro por inteiro (o jogo pinta, não soma)
+	-- aura v4 (scripts/blender/aura_particulas.py): as camadas de partícula do tutorial do Twist VFX
+	AuraPonto = "rbxassetid://115725502064736", -- ponto de luz macio
+	AuraOrbita = "rbxassetid://97929353517180", -- ponto fora do centro (girando, orbita)
+	AuraEstrela = "rbxassetid://109885815070401", -- estrela de 4 pontas
+	AuraLente = "rbxassetid://130376848207140", -- brilho de lente
+	AuraAnel = "rbxassetid://73812446330726", -- anel fino (onda no chão)
+	AuraNevoa = "rbxassetid://85476305454160", -- névoa macia (deitada no chão)
+	AuraLascas = "rbxassetid://77418530927315", -- lascas de cristal, flipbook 2 x 2 parado
+	AuraRachadura = "rbxassetid://88402054914697", -- rachaduras (preto com halo claro)
+	AuraFaiscas = "rbxassetid://95658106498027", -- faíscas (cabeça em cima, cauda fina), flipbook 2 x 2 parado
+	-- da aura v2 (scripts/blender/aura_texturas.py), ainda no cometa da Flecha Perfurante e no arco carregando:
+	-- línguas em flipbook 2 x 2 PARADO (cada partícula fica num quadro sorteado)
 	AuraLinguas = "rbxassetid://111789281647800",
 	AuraBrilho = "rbxassetid://94006039606611",
 	AuraPontos = "rbxassetid://130408337089077",
@@ -630,51 +639,390 @@ function Vfx.tornado(base: CFrame, radius: number, height: number, color: Color3
 	end
 end
 
--- ===== Aura (v2, 13/12: referências do designer) =====
+local function flipbook(e: ParticleEmitter, layout: Enum.ParticleFlipbookLayout, mode: Enum.ParticleFlipbookMode)
+	e.FlipbookLayout = layout
+	e.FlipbookMode = mode
+	e.FlipbookFramerate = NumberRange.new(24)
+end
 
--- A v1 (cascas entalhadas Anime_Aura*) foi reprovada: "fragmentada demais". As referências pedem forma INTEIRA com a
--- borda em lascas de cristal, miolo claro que escurece para a borda, línguas grossas e afiadas com mármore, pontinhos
--- e lascas soltas: desenho 2D. Aqui ele vira partículas com as texturas PAura* (scripts/blender/aura_texturas.py),
--- PRESAS ao corpo (LockedToPart) e empurradas para trás (ZOffset negativo): de qualquer ângulo da câmera a aura fica
--- ATRÁS do personagem, emoldurando a silhueta. Camadas: manto na cor de destaque atrás (só a faixa da borda aparece),
--- manto na cor principal, brilho branco no meio; línguas, pontinhos e lascas por cima. Medido no jogo: os mantos
--- SOMANDO luz (LightEmission 1) viravam um bloco branco (muitas camadas) ou um véu claro e lavado (poucas); PINTADOS
--- (LightEmission 0, Brightness 1,6, quase opacos, 2 a 3 vivos por camada) ficam sólidos e na cor, como as referências.
--- Só o brilho do meio e as línguas somam.
+-- Cada partícula num quadro sorteado do flipbook, sem trocar (as variações se cruzam pelo fade).
+local function frozenFrame(e: ParticleEmitter)
+	flipbook(e, Enum.ParticleFlipbookLayout.Grid2x2, Enum.ParticleFlipbookMode.Loop)
+	e.FlipbookFramerate = NumberRange.new(0)
+	e.FlipbookStartRandom = true
+end
 
--- Aura no corpo: emissores num Attachment em `root` (centro um pouco acima da raiz) e no próprio `root`. `scale` = 1
--- num avatar padrão. Devolve as peças (o Attachment primeiro); para apagar: Enabled = false e destruir depois de ~1 s.
-function Vfx.auraBody(root: BasePart, main: Color3, accent: Color3, scale: number): { Instance }
-	local core = WHITE:Lerp(main, 0.3)
-	local anchor = Instance.new("Attachment")
-	anchor.Name = "AuraCorpo"
-	anchor.Position = Vector3.new(0, 0.4 * scale, 0)
-	anchor.Parent = root
-	local items: { Instance } = { anchor }
-	local function add(e: ParticleEmitter, rate: number)
+-- ===== Aura (v4, 13/12: a técnica do tutorial do Twist VFX) =====
+
+-- Histórico: a v1 (cascas entalhadas) saiu "fragmentada demais"; a v2 (manto parado + línguas + pontos + lascas)
+-- "misturou vários"; a v3 (um manto oval fluido em flipbook) ficou "bem feia". O designer mandou o tutorial "How to
+-- Learn Roblox Aura VFX in 1 Hour" (Twist VFX): a aura bonita NÃO é uma forma, é uma nuvem de MUITAS partículas
+-- pequenas numa cor só (mais o branco) em volta do corpo, brilhos grandes e fracos no meio e coisas deitadas no chão.
+-- As regras dele que valem aqui:
+-- * toda partícula nasce e some aos poucos (curva de tamanho ou de transparência): nada aparece ou some de repente;
+-- * pontinho pequeno PINTADO e forte (LightEmission 0, Brightness 3): estoura no Bloom e brilha sem virar névoa;
+--   brilho grande SOMANDO luz (LightEmission 1) e fraco: a Brightness baixa deixa ele transparente;
+-- * ponto fora do centro girando = luz que orbita; Speed nunca 0 (0,001: com 0 a partícula pode sumir);
+-- * brilho parado sem piscar: duas partículas vivas (vida 1, Rate 2) com a transparência em "V" (1 → 0 → 1);
+-- * no chão: VelocityPerpendicular com a velocidade para cima (deita), ZOffset 0 e um pouco acima do chão;
+-- * ZOffset positivo traz para a frente da câmera (o brilho do meio cobre o corpo e o faz brilhar).
+-- Texturas próprias (scripts/blender/aura_particulas.py), brancas: o jogo tinge.
+
+-- Apaga um emissor de partícula longa (o círculo do chão) aos poucos: some em `dur` e limpa.
+function Vfx.fadeEmitter(e: ParticleEmitter, dur: number)
+	e.Enabled = false
+	local from = e.Transparency.Keypoints[1].Value
+	Vfx.run(dur, function(_t: number, alpha: number)
+		if e.Parent then
+			e.Transparency = NumberSequence.new(from + (1 - from) * alpha)
+		end
+	end)
+	task.delay(dur + 0.05, function()
+		if e.Parent then
+			e:Clear()
+		end
+	end)
+end
+
+-- Emissor da aura: propriedades da instância direto na tabela (o resto: sem luz do ambiente, parado, desligado).
+local function auraLayer(parent: Instance, props: { [string]: any }): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	e.Enabled = false
+	e.LightInfluence = 0
+	e.LightEmission = 0
+	e.Speed = NumberRange.new(0.001)
+	e.Rotation = NumberRange.new(0, 360)
+	for key, value in props do
+		(e :: any)[key] = value
+	end
+	e.Parent = parent
+	return e
+end
+
+-- curva de tamanho que nasce em 0, cresce até `size` em `at` da vida e volta a 0 (o fade por tamanho do tutorial)
+local function growShrink(size: number, at: number, finish: number?): NumberSequence
+	return kit.seq({ { 0, 0 }, { at, size }, { 1, finish or 0 } })
+end
+
+-- transparência em "V": com vida 1 e Rate 2 há sempre duas vivas que somam o mesmo (brilho parado sem piscar)
+local function vee(peak: number): NumberSequence
+	return kit.seq({ { 0, 1 }, { 0.5, peak }, { 1, 1 } })
+end
+
+local function invisiblePart(name: string, size: Vector3, root: BasePart, offset: CFrame): BasePart
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Transparency = 1
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Massless = true
+	part.Size = size
+	part.CFrame = root.CFrame * offset
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = root
+	weld.Part1 = part
+	weld.Parent = part
+	part.Parent = root
+	return part
+end
+
+-- Aura no corpo (Bastião, Veloz...): as camadas do tutorial em `root`. `scale` = 1 num avatar padrão; `drop` = da
+-- raiz até o chão (as coisas deitadas ficam nos pés); `hands` = as peças das mãos (brilho nelas). Devolve as peças:
+-- emissores (os com o Attribute "Persistente" saem por `Vfx.fadeEmitter`; os outros, Enabled = false e destruir
+-- depois de ~1 s), o Attachment do meio e as peças invisíveis (volume do corpo e chão).
+function Vfx.auraBody(root: BasePart, main: Color3, scale: number, drop: number, hands: { BasePart }): { Instance }
+	local s = scale
+	local light = WHITE:Lerp(main, 0.5)
+	local star = WHITE:Lerp(main, 0.25)
+	local items: { Instance } = {}
+	local function add(e: ParticleEmitter, rate: number): ParticleEmitter
 		e.Rate = rate
 		e.Enabled = true
 		table.insert(items, e)
+		return e
 	end
-	-- o de fora (destaque) aparece só como a faixa da borda: o do meio cobre o resto
-	add(Vfx.emitter(anchor, "manto", accent, { scale = scale * 1.22, color2 = accent }), 2.5)
-	local mid = Vfx.emitter(anchor, "manto", main, { scale = scale, color2 = main })
-	mid.ZOffset = -2.6
-	add(mid, 2.5)
-	local glow = Vfx.emitter(anchor, "auraBrilho", core, { scale = scale * 0.88 })
-	glow.Brightness = 0.6 -- mais forte, o branco lavava a cabeça do personagem
-	add(glow, 5)
-	local tongues = Vfx.emitter(anchor, "linguas", main, { scale = scale, spread = 40, color2 = accent })
-	-- no corpo elas SOMAM luz (pintadas por cima do manto da mesma cor, o mármore escuro sujava o meio)
-	tongues.LightEmission = 1
-	tongues.Brightness = 1.3
-	tongues.LockedToPart = true
-	tongues.ZOffset = -1.6
-	add(tongues, 12)
-	local dots = Vfx.emitter(anchor, "pontos", core, { scale = scale, spread = 75 })
-	dots.LockedToPart = true
-	add(dots, 5)
-	add(Vfx.emitter(anchor, "lasca", accent, { scale = scale, spread = 80, color2 = main }), 7)
+
+	-- ===== corpo: uma caixa invisível em volta do personagem (as partículas nascem DENTRO dela)
+	local body = invisiblePart("AuraVolume", Vector3.new(5, 6.5, 5) * s, root, CFrame.new(0, 0.3 * s, 0))
+	-- FAÍSCAS (designer, 13/12: "afine as partículas, deixe elas passar a sensação de faíscas"): no lugar dos
+	-- pontinhos redondos, riscos finos com a cabeça quente que voam para onde apontam, nascem quase brancas e tomam a
+	-- cor, freiam (Drag) e piscam até sumir. Umas sobem do corpo; outras estalam para os lados e caem em arco.
+	-- MEDIDO: com VelocityParallel e Rotation 0 o desenho fica DEITADO (perpendicular ao movimento); o risco vertical
+	-- da textura (cabeça em cima) precisa de Rotation 90 para apontar para onde a partícula vai. Sem Squash: ele estica
+	-- no eixo da partícula, de lado ao caminho (as faíscas viravam linhas de velocidade).
+	local sparkColor = ColorSequence.new(WHITE:Lerp(main, 0.2), main)
+	local flicker =
+		kit.seq({ { 0, 0 }, { 0.15, 0.45 }, { 0.3, 0.05 }, { 0.5, 0.5 }, { 0.65, 0.1 }, { 0.85, 0.6 }, { 1, 1 } })
+	local function spark(parent: Instance, props: { [string]: any }, rate: number)
+		props.Texture = Vfx.PART.AuraFaiscas
+		props.Color = sparkColor
+		props.Brightness = 4
+		props.Transparency = flicker
+		props.Orientation = Enum.ParticleOrientation.VelocityParallel
+		props.Rotation = NumberRange.new(90)
+		frozenFrame(add(auraLayer(parent, props), rate))
+	end
+	spark(body, {
+		Size = kit.seq({ { 0, 0.35 * s }, { 0.1, 1 * s }, { 1, 0.3 * s } }),
+		Lifetime = NumberRange.new(0.5, 1),
+		Speed = NumberRange.new(4, 8),
+		SpreadAngle = Vector2.new(25, 25),
+		Drag = 1.5,
+		Acceleration = Vector3.new(0, 2, 0),
+	}, 16)
+	spark(body, {
+		Size = kit.seq({ { 0, 0.25 * s }, { 0.1, 0.7 * s }, { 1, 0.2 * s } }),
+		Lifetime = NumberRange.new(0.3, 0.6),
+		Speed = NumberRange.new(5, 9),
+		SpreadAngle = Vector2.new(180, 180),
+		Drag = 3,
+		Acceleration = Vector3.new(0, -9, 0),
+	}, 4)
+	-- alguns pontos de luz macios que flutuam devagar (dão fundo às faíscas)
+	add(
+		auraLayer(body, {
+			Texture = Vfx.PART.AuraPonto,
+			Color = ColorSequence.new(main),
+			Brightness = 3,
+			Size = growShrink(0.45 * s, 0.25),
+			Lifetime = NumberRange.new(1.6, 3.2),
+			Speed = NumberRange.new(0.25, 0.75),
+			SpreadAngle = Vector2.new(180, 180),
+		}),
+		4
+	)
+	-- luzes que orbitam (ponto fora do centro girando)
+	add(
+		auraLayer(body, {
+			Texture = Vfx.PART.AuraOrbita,
+			Color = ColorSequence.new(light),
+			Brightness = 3,
+			Size = growShrink(0.9 * s, 0.25),
+			Lifetime = NumberRange.new(1.6, 3.2),
+			Speed = NumberRange.new(0.5, 1),
+			SpreadAngle = Vector2.new(180, 180),
+			RotSpeed = NumberRange.new(-90, 90),
+		}),
+		3
+	)
+	-- estrelas que cintilam
+	add(
+		auraLayer(body, {
+			Texture = Vfx.PART.AuraEstrela,
+			Color = ColorSequence.new(star),
+			Brightness = 2,
+			Size = growShrink(0.8 * s, 0.3),
+			Lifetime = NumberRange.new(0.8, 1.6),
+			Speed = NumberRange.new(0.5, 1.5),
+			SpreadAngle = Vector2.new(180, 180),
+			Rotation = NumberRange.new(-45, 45),
+			RotSpeed = NumberRange.new(-60, 60),
+		}),
+		3
+	)
+	-- lascas de cristal subindo (cada uma num desenho do 2 x 2)
+	local shards = add(
+		auraLayer(body, {
+			Texture = Vfx.PART.AuraLascas,
+			Color = ColorSequence.new(light, main),
+			Brightness = 2.5,
+			Size = growShrink(0.7 * s, 0.2, 0.2 * s),
+			Lifetime = NumberRange.new(1.2, 2),
+			Speed = NumberRange.new(1.5, 3),
+			SpreadAngle = Vector2.new(25, 25),
+			RotSpeed = NumberRange.new(-120, 120),
+			LockedToPart = true,
+		}),
+		3
+	)
+	frozenFrame(shards)
+	-- névoa que brilha atrás, mais no meio (forma de esfera), SOMANDO luz. A fumaça de flipbook não serviu: pintada
+	-- virava mancha escura; somando, sobrava uma nuvem cinza com forma de nuvem depois que a aura acabava
+	add(
+		auraLayer(body, {
+			Texture = Vfx.PART.AuraNevoa,
+			Color = ColorSequence.new(main),
+			LightEmission = 1,
+			Brightness = 0.5,
+			Size = kit.seq({ { 0, 3 * s }, { 1, 4.5 * s } }),
+			Transparency = kit.seq({ { 0, 1 }, { 0.35, 0.65 }, { 0.65, 0.7 }, { 1, 1 } }),
+			Lifetime = NumberRange.new(1.5, 2.5),
+			Speed = NumberRange.new(0.3, 0.8),
+			SpreadAngle = Vector2.new(180, 180),
+			RotSpeed = NumberRange.new(-20, 20),
+			ZOffset = -2,
+			Shape = Enum.ParticleEmitterShape.Sphere,
+		}),
+		2
+	)
+
+	-- ===== meio: brilho grande e fraco NA FRENTE do corpo (o personagem brilha) e um brilho de lente
+	local anchor = Instance.new("Attachment")
+	anchor.Name = "AuraCorpo"
+	anchor.Position = Vector3.new(0, 0.4 * s, 0)
+	anchor.Parent = root
+	table.insert(items, anchor)
+	add(
+		auraLayer(anchor, {
+			Texture = Vfx.PART.AuraPonto,
+			Color = ColorSequence.new(main:Lerp(WHITE, 0.3)),
+			LightEmission = 1,
+			Brightness = 0.35,
+			Size = NumberSequence.new(7.5 * s),
+			Transparency = vee(0),
+			Lifetime = NumberRange.new(1),
+			ZOffset = 2,
+			LockedToPart = true,
+		}),
+		2
+	)
+	add(
+		auraLayer(anchor, {
+			Texture = Vfx.PART.AuraLente,
+			Color = ColorSequence.new(light),
+			LightEmission = 1,
+			Brightness = 0.45,
+			Size = NumberSequence.new(5.5 * s),
+			Transparency = vee(0.4),
+			Lifetime = NumberRange.new(1),
+			Rotation = NumberRange.new(-8, 8),
+			ZOffset = 3,
+			LockedToPart = true,
+		}),
+		2
+	)
+	-- ===== mãos: brilho preso em cada uma
+	for _, hand in hands do
+		add(
+			auraLayer(hand, {
+				Texture = Vfx.PART.AuraPonto,
+				Color = ColorSequence.new(light),
+				LightEmission = 1,
+				Brightness = 1,
+				Size = kit.seq({ { 0, 1.4 * s }, { 1, 0.8 * s } }),
+				Transparency = kit.seq({ { 0, 0.3 }, { 1, 1 } }),
+				Lifetime = NumberRange.new(0.5),
+				ZOffset = 1,
+				LockedToPart = true,
+			}),
+			8
+		)
+	end
+
+	-- ===== chão: um Attachment nos pés (coisas deitadas no centro) e uma placa fina (a poeira que sobe)
+	local feet = Instance.new("Attachment")
+	feet.Name = "AuraPes"
+	feet.Position = Vector3.new(0, -drop + 0.15, 0)
+	feet.Parent = root
+	table.insert(items, feet)
+	local function flat(props: { [string]: any }, rate: number): ParticleEmitter
+		props.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
+		props.Speed = NumberRange.new(0.1)
+		props.LockedToPart = true
+		return add(auraLayer(feet, props), rate)
+	end
+	-- ondas: anéis que saem dos pés
+	flat({
+		Texture = Vfx.PART.AuraAnel,
+		Color = ColorSequence.new(main),
+		LightEmission = 1,
+		Brightness = 1.5,
+		Size = kit.seq({ { 0, 1 * s }, { 1, 9 * s } }),
+		Transparency = kit.seq({ { 0, 1 }, { 0.1, 0.2 }, { 1, 1 } }),
+		Lifetime = NumberRange.new(1.4),
+	}, 1.4)
+	-- brilho deitado e névoa girando
+	flat({
+		Texture = Vfx.PART.AuraPonto,
+		Color = ColorSequence.new(main),
+		LightEmission = 1,
+		Brightness = 0.6,
+		Size = NumberSequence.new(9 * s),
+		Transparency = vee(0),
+		Lifetime = NumberRange.new(1),
+	}, 2)
+	flat({
+		Texture = Vfx.PART.AuraNevoa,
+		Color = ColorSequence.new(main),
+		LightEmission = 1,
+		Brightness = 0.8,
+		Size = NumberSequence.new(8 * s),
+		Transparency = kit.seq({ { 0, 1 }, { 0.5, 0.3 }, { 1, 1 } }),
+		Lifetime = NumberRange.new(2),
+		RotSpeed = NumberRange.new(-15, 15),
+	}, 1)
+	-- círculo rúnico: UMA partícula viva a aura inteira, girando devagar
+	local circle = auraLayer(feet, {
+		Texture = Vfx.TEX.Runa,
+		Orientation = Enum.ParticleOrientation.VelocityPerpendicular,
+		Speed = NumberRange.new(0.1),
+		LockedToPart = true,
+		Color = ColorSequence.new(main:Lerp(WHITE, 0.2)),
+		LightEmission = 1,
+		Brightness = 0.7,
+		Size = NumberSequence.new(11 * s),
+		Transparency = NumberSequence.new(0.68),
+		Lifetime = NumberRange.new(600),
+		RotSpeed = NumberRange.new(15),
+	})
+	circle:SetAttribute("Persistente", true)
+	circle:Emit(1)
+	table.insert(items, circle)
+	-- faíscas que sobem do chão em volta
+	local ground = invisiblePart("AuraChao", Vector3.new(7, 0.2, 7) * s, root, CFrame.new(0, -drop + 0.2, 0))
+	spark(ground, {
+		Size = kit.seq({ { 0, 0.3 * s }, { 0.1, 0.9 * s }, { 1, 0.25 * s } }),
+		Lifetime = NumberRange.new(0.5, 1),
+		Speed = NumberRange.new(5, 9),
+		SpreadAngle = Vector2.new(10, 10),
+		Drag = 1.5,
+		EmissionDirection = Enum.NormalId.Top,
+		Shape = Enum.ParticleEmitterShape.Disc,
+	}, 8)
+	-- poeira de luz caindo de cima da cabeça (a "neve" do tutorial): clara, pouco brilho, cai torta
+	local sky = invisiblePart(
+		"AuraCeu",
+		Vector3.new(7, 0.2, 7) * s,
+		root,
+		CFrame.new(0, 4.2 * s, 0) * CFrame.Angles(math.pi, 0, 0)
+	)
+	add(
+		auraLayer(sky, {
+			Texture = Vfx.PART.AuraEstrela,
+			Color = ColorSequence.new(star),
+			Brightness = 0.9,
+			Size = growShrink(0.45 * s, 0.25),
+			Transparency = NumberSequence.new(0.45),
+			Lifetime = NumberRange.new(1.6, 2.6),
+			Speed = NumberRange.new(1.5, 2.6),
+			Rotation = NumberRange.new(-30, 30),
+			RotSpeed = NumberRange.new(-40, 40),
+			EmissionDirection = Enum.NormalId.Top,
+			Shape = Enum.ParticleEmitterShape.Disc,
+		}),
+		2
+	)
+	table.insert(items, body)
+	table.insert(items, ground)
+	table.insert(items, sky)
+
+	-- acende: rachaduras e um anel que abre rápido
+	local floor = root.Position - Vector3.new(0, drop - 0.12, 0)
+	Vfx.burst(CFrame.new(floor), "rachadura", 1, main, { scale = s })
+	local pop = kit.attachmentAt(CFrame.new(floor + Vector3.new(0, 0.05, 0)), 1)
+	auraLayer(pop, {
+		Texture = Vfx.PART.AuraAnel,
+		Orientation = Enum.ParticleOrientation.VelocityPerpendicular,
+		Speed = NumberRange.new(0.1),
+		Color = ColorSequence.new(light),
+		LightEmission = 1,
+		Brightness = 2,
+		Size = kit.seq({ { 0, 2 * s }, { 1, 13 * s } }),
+		Transparency = kit.seq({ { 0, 0 }, { 1, 1 } }),
+		Lifetime = NumberRange.new(0.45),
+	}):Emit(1)
 	return items
 end
 
@@ -996,21 +1344,9 @@ end
 
 export type BurstOpts = { scale: number?, speed: number?, life: number?, spread: number?, color2: Color3? }
 
-local function flipbook(e: ParticleEmitter, layout: Enum.ParticleFlipbookLayout, mode: Enum.ParticleFlipbookMode)
-	e.FlipbookLayout = layout
-	e.FlipbookMode = mode
-	e.FlipbookFramerate = NumberRange.new(24)
-end
-
--- Cada partícula num quadro sorteado do flipbook, sem trocar (as variações se cruzam pelo fade).
-local function frozenFrame(e: ParticleEmitter)
-	flipbook(e, Enum.ParticleFlipbookLayout.Grid2x2, Enum.ParticleFlipbookMode.Loop)
-	e.FlipbookFramerate = NumberRange.new(0)
-	e.FlipbookStartRandom = true
-end
-
 -- Emissor de um tipo pronto, parado (Rate 0), no `parent`. Tipos: "faisca", "risco", "impacto", "fumaca", "sombra",
--- "fogo", "eletrico", "brilho", "pena" e os da aura: "manto", "linguas", "auraBrilho", "pontos", "lasca".
+-- "fogo", "eletrico", "brilho", "pena", "rachadura" (no chão) e os da aura v2 (cometa da flecha): "linguas",
+-- "auraBrilho", "pontos", "lasca".
 function Vfx.emitter(parent: Instance, kind: string, color: Color3, opts: BurstOpts?): ParticleEmitter
 	local o: BurstOpts = opts or {}
 	local s = o.scale or 1
@@ -1018,22 +1354,18 @@ function Vfx.emitter(parent: Instance, kind: string, color: Color3, opts: BurstO
 	local spread = o.spread or 180
 	local c2 = o.color2 or color
 	local e: ParticleEmitter
-	if kind == "manto" then
-		-- o manto atrás do corpo (8 studs na escala 1): preso e empurrado para trás
+	if kind == "rachadura" then
+		-- rachaduras deitadas no chão (VelocityPerpendicular com a velocidade para cima): abrem rápido e somem
 		e = kit.emitter(parent, {
-			texture = Vfx.PART.AuraManto,
-			size = kit.seq({ { 0, 6.7 * s }, { 0.5, 7.2 * s }, { 1, 7.5 * s } }),
-			transparency = kit.seq({ { 0, 1 }, { 0.2, 0.1 }, { 0.7, 0.2 }, { 1, 1 } }),
-			life = NumberRange.new(0.8 * (o.life or 1), 1 * (o.life or 1)),
-			speed = NumberRange.new(0),
-			color = ColorSequence.new(color, c2),
-			rotation = NumberRange.new(-5, 5),
-			-- pintado, sem somar luz (ver a seção da aura): a cor fica sólida; o branco do meio é do auraBrilho
+			texture = Vfx.PART.AuraRachadura,
+			orientation = Enum.ParticleOrientation.VelocityPerpendicular,
+			size = kit.seq({ { 0, 3 * s }, { 0.1, 8.5 * s }, { 1, 9 * s } }),
+			transparency = kit.seq({ { 0, 0 }, { 0.6, 0.1 }, { 1, 1 } }),
+			life = NumberRange.new(1.8 * (o.life or 1)),
+			speed = NumberRange.new(0.01),
+			color = ColorSequence.new(color),
 			light = 0,
-			zOffset = -2.9,
-			locked = true,
 		})
-		frozenFrame(e)
 	elseif kind == "linguas" then
 		-- leque de línguas afiadas: VelocityParallel = a ponta vai para onde a partícula anda
 		e = kit.emitter(parent, {
@@ -1223,7 +1555,8 @@ function Vfx.emitter(parent: Instance, kind: string, color: Color3, opts: BurstO
 	end
 	e.Brightness = if kind == "fumaca" or kind == "sombra"
 		then 1
-		elseif kind == "manto" or kind == "linguas" then 1.6
+		elseif kind == "linguas" then 1.6
+		elseif kind == "rachadura" then 1.3
 		elseif kind == "auraBrilho" then 1
 		else 2.2
 	return e

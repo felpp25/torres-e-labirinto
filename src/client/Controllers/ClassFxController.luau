@@ -8,7 +8,7 @@
 -- * marcadores das animações (scripts/animacoes-classes.py): "Corte", "Carga", "Aura", "Invoca", "Disparo", "Solta";
 -- * Remote SkillFx (servidor): tudo o que tem posição (projéteis, feixe, correntes, áreas, espada colossal, flechas de
 --   Ícaro). O campo `at` (relógio do servidor) acerta o tempo dos impactos pelo atraso da rede;
--- * Attributes do jogador: Aura/AuraUntil (Bastião = chamas douradas; Veloz = vento verde e azul) e
+-- * Attributes do jogador: Aura/AuraUntil (Bastião = aura dourada; Veloz = aura verde, com rastro) e
 --   Shield/ShieldMax/ShieldUntil (bolha de colmeia da Proteção Mágica, que se estilhaça quando o escudo acaba);
 -- * Attribute StunUntil dos mobs (Correntes de Mana e Juízo do Dragão): estrelinhas de atordoado.
 -- Sons: client/AttackSounds (Pro Sound Effects). Espada colossal: ReplicatedStorage.ClasseFxModelos.EspadaColossal.
@@ -1660,10 +1660,14 @@ local function clearAura(player: Player)
 	end
 	for _, item in current.items do
 		if item:IsA("ParticleEmitter") then
-			item.Enabled = false
-			Debris:AddItem(item, 1)
-		elseif item:IsA("Attachment") then
-			Debris:AddItem(item, 1.2) -- os emissores dentro dele terminam as partículas antes
+			if item:GetAttribute("Persistente") then
+				Vfx.fadeEmitter(item, 0.35) -- a partícula vive a aura inteira (o círculo do chão): some aos poucos
+			else
+				item.Enabled = false
+			end
+			Debris:AddItem(item, 3.4) -- as partículas da aura vivem até 3,2 s: terminam o próprio fade
+		elseif item:IsA("Attachment") or item:IsA("BasePart") then
+			Debris:AddItem(item, 3.5) -- os emissores dentro dele terminam as partículas antes
 		elseif item:IsA("Trail") then
 			dropTrail(item, 0.6)
 		else
@@ -1672,24 +1676,31 @@ local function clearAura(player: Player)
 	end
 end
 
--- Aura do corpo (Bastião, Veloz), v2 pelas referências do designer (13/12): o manto, o brilho, as línguas, os
--- pontinhos e as lascas de Vfx.auraBody (do tamanho do corpo: a conta usa a altura do quadril, um avatar maior ganha
--- uma aura maior) e um contorno (Highlight) claro na cor. `accent` = a cor da borda (o roxo do azul da referência).
--- Devolve as peças, o contorno primeiro (some com o corpo: renascer refaz a aura).
-local function bodyAura(character: Model, root: BasePart, main: Color3, accent: Color3): { Instance }
+-- Aura do corpo (Bastião, Veloz), v4 pelo tutorial do Twist VFX (13/12): as camadas de partícula de Vfx.auraBody
+-- (do tamanho do corpo: a conta usa a altura do quadril, um avatar maior ganha uma aura maior) e um contorno
+-- (Highlight) claro na cor, quase sem preenchimento (como no tutorial). Devolve as peças, o contorno primeiro (some
+-- com o corpo: renascer refaz a aura).
+local function bodyAura(character: Model, root: BasePart, main: Color3): { Instance }
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local drop = root.Size.Y / 2 + (if humanoid then humanoid.HipHeight else 2)
 	local outline = Instance.new("Highlight")
 	outline.Name = "AuraContorno"
 	outline.FillColor = main
-	outline.FillTransparency = 0.85
-	outline.OutlineColor = WHITE:Lerp(main, 0.5)
-	outline.OutlineTransparency = 0.15
+	outline.FillTransparency = 0.9
+	outline.OutlineColor = WHITE:Lerp(main, 0.4)
+	outline.OutlineTransparency = 0.2
 	outline.DepthMode = Enum.HighlightDepthMode.Occluded
 	outline.Adornee = character
 	outline.Parent = character
 	local items: { Instance } = { outline }
-	for _, item in Vfx.auraBody(root, main, accent, math.clamp(drop / 3, 0.6, 2.5)) do
+	local hands: { BasePart } = {}
+	for _, name in { "LeftHand", "RightHand", "Left Arm", "Right Arm" } do
+		local hand = partOf(character, name)
+		if hand then
+			table.insert(hands, hand)
+		end
+	end
+	for _, item in Vfx.auraBody(root, main, math.clamp(drop / 3, 0.6, 2.5), drop, hands) do
 		table.insert(items, item)
 	end
 	return items
@@ -1710,8 +1721,8 @@ local function refreshAura(player: Player)
 		clearAura(player)
 		if wanted and root and character then
 			local items = if wanted == "Bastiao"
-				then bodyAura(character, root, COLORS.Ouro, COLORS.Rosa)
-				else bodyAura(character, root, COLORS.Verde, COLORS.Azul)
+				then bodyAura(character, root, COLORS.Ouro)
+				else bodyAura(character, root, COLORS.Verde)
 			if wanted == "Bastiao" then
 				local light = Instance.new("PointLight")
 				light.Color = COLORS.Ouro
@@ -1720,13 +1731,6 @@ local function refreshAura(player: Player)
 				light.Parent = root
 				table.insert(items, light)
 			else
-				local wind = Vfx.emitter(root, "risco", COLORS.Verde, { scale = 0.8, speed = 0.3, spread = 15 })
-				wind.EmissionDirection = Enum.NormalId.Top
-				wind.Shape = Enum.ParticleEmitterShape.Cylinder
-				wind.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
-				wind.Rate = 10
-				wind.Enabled = true
-				table.insert(items, wind)
 				local torso = partOf(character, "UpperTorso")
 				if torso then
 					local trail = addTrail(torso, 0.9, ColorSequence.new(COLORS.Verde, COLORS.Azul), 0.35, 1)
