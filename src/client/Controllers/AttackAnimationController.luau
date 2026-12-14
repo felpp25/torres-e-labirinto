@@ -7,7 +7,8 @@
 -- Animator do próprio personagem replica sozinha para os outros jogadores, com os marcadores que o AttackFxController
 -- (Lutador) e o ClassFxController (as outras classes) usam para os efeitos.
 -- Cada classe tem:
---   "Porte" (Idle, em laço, só o braço da arma): fica por cima do andar padrão do Roblox o tempo todo (a arma na mão);
+--   "Porte" (Idle, em laço, só o braço da arma; no Lutador, os dois braços com os punhos prontos): fica por cima do
+--   andar padrão do Roblox o tempo todo (a arma na mão);
 --   "Guarda" (Action, em laço, do tronco para cima): por baixo enquanto o combo está aberto;
 --   golpes e habilidades (Action2), que começam e terminam na guarda.
 
@@ -17,6 +18,7 @@ local ClassState = require(script.Parent.Parent:WaitForChild("ClassState"))
 
 local IDS: { [string]: number } = {
 	-- Lutador
+	PorteLutador = 71133581136434, -- punhos prontos na frente do quadril (v3, 13/12)
 	Guarda = 79270441906669,
 	Combo1 = 135310710440222, -- jab de esquerda
 	Combo2 = 72605681753357, -- direto de direita
@@ -61,7 +63,7 @@ local IDS: { [string]: number } = {
 -- extras repetem os primeiros).
 type ClassMoves = { guard: string, carry: string?, combo: { string } }
 local CLASS_MOVES: { [string]: ClassMoves } = {
-	Fighter = { guard = "Guarda", combo = { "Combo1", "Combo2", "Combo3" } },
+	Fighter = { guard = "Guarda", carry = "PorteLutador", combo = { "Combo1", "Combo2", "Combo3" } },
 	Warrior = { guard = "GuardaEspada", carry = "PorteEspada", combo = { "Espada1", "Espada2", "Espada3" } },
 	Mage = { guard = "GuardaOrbe", carry = "PorteOrbe", combo = { "Orbe1", "Orbe2", "Orbe3" } },
 	Archer = { guard = "GuardaArco", carry = "PorteArco", combo = { "Tiro1", "Tiro2", "Tiro3" } },
@@ -113,7 +115,11 @@ local function classMoves(): ClassMoves
 	return CLASS_MOVES[ClassState.id()] or CLASS_MOVES.Fighter
 end
 
+local carryWaiting = false
+
 -- Porte da classe: toca em laço enquanto a classe estiver ativa; os das outras classes param.
+-- Medido (13/12): logo depois do respawn a faixa ainda não carregou (Length 0 e Looped falso) e um Play nela acaba na
+-- hora ("Ended" no mesmo instante): o porte não aparecia depois de trocar de personagem. Espera o asset e toca depois.
 local function refreshCarry()
 	local wanted = classMoves().carry
 	for name in LOOPS do
@@ -123,9 +129,27 @@ local function refreshCarry()
 		end
 	end
 	local carry = if wanted then tracks[wanted] else nil
-	if carry and not carry.IsPlaying then
-		carry:Play(0.25)
+	if not carry or carry.IsPlaying then
+		return
 	end
+	if carry.Length <= 0 then
+		if not carryWaiting then
+			carryWaiting = true
+			task.spawn(function()
+				local deadline = os.clock() + 15
+				while carry.Length <= 0 and os.clock() < deadline do
+					task.wait(0.1)
+				end
+				carryWaiting = false
+				if carry.Length > 0 then
+					refreshCarry()
+				end
+			end)
+		end
+		return
+	end
+	carry.Looped = true
+	carry:Play(0.25)
 end
 
 local function loadTracks(character: Model)
@@ -247,6 +271,15 @@ function AttackAnimationController.start()
 	if character then
 		task.spawn(loadTracks, character)
 	end
+	-- Medido (13/12): o script Animate padrão, quando começa (~0,3 s depois do personagem nascer), para e destrói toda
+	-- faixa que já está tocando: o porte tocado no carregamento morria ali, sem aviso. Tocar de novo funciona; este laço
+	-- religa o porte sempre que ele parar.
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			refreshCarry()
+		end
+	end)
 end
 
 return AttackAnimationController

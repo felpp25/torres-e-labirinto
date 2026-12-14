@@ -23,7 +23,7 @@ Regras do estilo (pedido do designer em 12/12: "bem chamativo", efeitos com onda
   impacto parado e volta lenta; o corpo todo vai junto (raiz e pernas: passo, agachada, ponta dos pés).
 - "Guarda" (Action, em laço) fica por baixo enquanto o combo está aberto e é só do tronco para cima (andar com a guarda
   não desliza os pés); os golpes (Action2) começam e terminam na guarda com as pernas em repouso.
-- marcadores (KeyframeMarker) dizem ao client/Controllers/AttackFxController onde pôr os efeitos, em TODOS os
+- marcadores (KeyframeMarker) dizem ao client/Controllers/FighterFxController onde pôr os efeitos, em TODOS os
   clientes: "Impacto" com o valor "<lado>:<força>" (lado E/D; força leve, pesado, final, rajada) ou "giro"/"foco", e
   "Carga" ("D" ou "foco") quando o golpe começa a juntar força.
 - os braços dos socos retos miram a linha do meio da frente: `aim` acha o giro do ombro (Z) por cinemática direta num
@@ -31,6 +31,14 @@ Regras do estilo (pedido do designer em 12/12: "bem chamativo", efeitos com onda
 - impacto cedo (o servidor dá o dano quando o pedido chega): ~0,09 s nos socos leves, ~0,14 s nos pesados; a Rajada
   bate a cada 0,2 s (Balance/Abilities) e aqui soca a cada 0,1 s, com o golpe grande no fim.
 - poses que só seguram a hierarquia (HumanoidRootPart) vão com Weight 0: não mexem na junta.
+
+Versão 3 (13/12, designer: "as animações do Lutador estão bem ruins comparadas às dos outros personagens"):
+- a guarda desceu: na v2 os punhos ficavam em y ≈ 1,8, do lado do rosto, e as manoplas grandes cobriam a cara; agora
+  ficam na altura do peito (`GUARD`, `TUCK_R`/`TUCK_L` = o braço que volta para perto do corpo);
+- "PorteLutador" (Idle, em laço; as outras classes já tinham porte): punhos fechados na frente do quadril, respirando,
+  por cima do andar padrão (sem ele os braços ficavam soltos);
+- os efeitos foram para o client/Controllers/FighterFxController (estilo das classes novas: anéis entalhados, cortes,
+  raios, esfera, fumaça, impact frame); o AttackFxController ficou só com o kit que os dois controllers usam.
 """
 
 import math
@@ -70,18 +78,21 @@ ACELERA, FREIA, SUAVE = 1, 0, 2  # Out = começa devagar e acaba rápido; In = c
 # ---------------------------------------------------------------------------------------------------------- poses
 LEGS = ["RightUpperLeg", "RightLowerLeg", "RightFoot", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot"]
 
+# Guarda v3 (13/12): punhos na altura do PEITO (y ≈ 1,1; o rosto fica em ≈ 1,9). Na v2 eles ficavam do lado do rosto
+# (y ≈ 1,8) e, com as manoplas grandes, cobriam a cabeça de qualquer ângulo ("bem ruim comparado aos demais").
 GUARD = {
     "UpperTorso": (0, 0, 0),
     "Head": (0, 0, 0),
-    "RightUpperArm": (62, 0, -26),
-    "RightLowerArm": (112, 0, 0),
+    "RightUpperArm": (35, 0, -28),
+    "RightLowerArm": (100, 0, 0),
     "RightHand": (0, 0, 0),
-    "LeftUpperArm": (56, 0, 26),
-    "LeftLowerArm": (114, 0, 0),
+    "LeftUpperArm": (29, 0, 28),
+    "LeftLowerArm": (102, 0, 0),
     "LeftHand": (0, 0, 0),
 }
-TUCK_R = {"RightUpperArm": (70, 0, -32), "RightLowerArm": (118, 0, 0)}  # guarda fechada do braço que não bate
-TUCK_L = {"LeftUpperArm": (52, 0, 32), "LeftLowerArm": (122, 0, 0)}
+# guarda fechada do braço que não bate: logo abaixo do queixo (y ≈ 1,4)
+TUCK_R = {"RightUpperArm": (45, 0, -34), "RightLowerArm": (115, 0, 0)}
+TUCK_L = {"LeftUpperArm": (37, 0, 34), "LeftLowerArm": (119, 0, 0)}
 
 
 def body(root=(0, 0, 0), left=(0, 0, 0), right=(0, 0, 0), spread=0.0):
@@ -195,12 +206,26 @@ def punch(base, side, lift=0.0, elbow=0.0):
 
 # ------------------------------------------------------------------------------------------------------ animações
 def guarda():
-    up = pose(GUARD, UpperTorso=(-3, 0, 0), RightUpperArm=(66, 0, -26), LeftUpperArm=(60, 0, 26))
+    up = pose(GUARD, UpperTorso=(-3, 0, 0), RightUpperArm=(39, 0, -28), LeftUpperArm=(33, 0, 28))
     return {
         "loop": True,
         "priority": ACTION,
         "keys": [key(0, GUARD, CUBIC), key(0.45, up, CUBIC), key(0.9, GUARD)],
     }
+
+
+PORTE_IDLE = 0  # Enum.AnimationPriority.Idle: acima do andar padrão (Core), abaixo do Movement
+
+
+def porte():
+    """Porte (Idle, em laço, só os braços; v3): os punhos fechados na frente do quadril (y ≈ 0,35), cotovelos dobrados,
+    respirando. Como as outras classes seguram a arma o tempo todo, o Lutador fica com as manoplas prontas em vez de
+    pendurar os braços."""
+    def arms(lift):
+        return {"RightUpperArm": (18 + lift, 0, -14), "RightLowerArm": (70 + lift, 0, 0), "RightHand": (0, 0, 0),
+                "LeftUpperArm": (18 + lift, 0, 14), "LeftLowerArm": (70 + lift, 0, 0), "LeftHand": (0, 0, 0)}
+    return {"loop": True, "priority": PORTE_IDLE,
+            "keys": [key(0, arms(0), CUBIC), key(1.2, arms(4), CUBIC), key(2.4, arms(0))]}
 
 
 def combo1():
@@ -376,6 +401,7 @@ def foco():
 
 
 ANIMATIONS = {
+    "PorteLutador": porte,
     "Guarda": guarda,
     "Combo1": combo1,
     "Combo2": combo2,

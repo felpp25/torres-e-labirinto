@@ -22,6 +22,7 @@ local CONTROLLERS: { [string]: Controller } = {
 	AttackAnimationController = require(Controllers:WaitForChild("AttackAnimationController")),
 	AttackFxController = require(Controllers:WaitForChild("AttackFxController")),
 	ClassFxController = require(Controllers:WaitForChild("ClassFxController")),
+	FighterFxController = require(Controllers:WaitForChild("FighterFxController")),
 	InputController = require(Controllers:WaitForChild("InputController")),
 	SpectateController = require(Controllers:WaitForChild("SpectateController")),
 	HudController = require(Controllers:WaitForChild("HudController")),
@@ -63,6 +64,7 @@ local CONTROLLER_ORDER: { string } = {
 	"AttackAnimationController",
 	"AttackFxController",
 	"ClassFxController", -- efeitos do Guerreiro, do Mago e do Arqueiro (usa o kit do AttackFxController)
+	"FighterFxController", -- efeitos do Lutador (o mesmo kit e o client/Vfx)
 	"InputController",
 	"SpectateController",
 	"BossVisualController",

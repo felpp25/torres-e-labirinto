@@ -8,7 +8,8 @@
 -- * marcadores das animações (scripts/animacoes-classes.py): "Corte", "Carga", "Aura", "Invoca", "Disparo", "Solta";
 -- * Remote SkillFx (servidor): tudo o que tem posição (projéteis, feixe, correntes, áreas, espada colossal, flechas de
 --   Ícaro). O campo `at` (relógio do servidor) acerta o tempo dos impactos pelo atraso da rede;
--- * Attributes do jogador: Aura/AuraUntil (Bastião = aura dourada; Veloz = aura verde, com rastro) e
+-- * Attributes do jogador: Aura/AuraUntil (Bastião = aura dourada; Veloz = aura verde, com rastro), DamageBonusUntil
+--   (Foco Interior do Lutador = aura azul; os golpes do Lutador ficam no FighterFxController) e
 --   Shield/ShieldMax/ShieldUntil (bolha de colmeia da Proteção Mágica, que se estilhaça quando o escudo acaba);
 -- * Attribute StunUntil dos mobs (Correntes de Mana e Juízo do Dragão): estrelinhas de atordoado.
 -- Sons: client/AttackSounds (Pro Sound Effects). Espada colossal: ReplicatedStorage.ClasseFxModelos.EspadaColossal.
@@ -1703,23 +1704,31 @@ local function clearAura(player: Player)
 	end
 end
 
--- Aura do corpo (Bastião, Veloz), v4 pelo tutorial do Twist VFX (13/12): as camadas de partícula de Vfx.auraBody
--- (do tamanho do corpo: a conta usa a altura do quadril, um avatar maior ganha uma aura maior) e um contorno
--- (Highlight) claro na cor, quase sem preenchimento (como no tutorial). Devolve as peças, o contorno primeiro (some
--- com o corpo: renascer refaz a aura).
-local function bodyAura(character: Model, root: BasePart, main: Color3): { Instance }
+-- Aura do corpo (Bastião, Veloz e, desde a v3 do Lutador, o Foco Interior), pelo tutorial do Twist VFX (13/12): as
+-- camadas de partícula de Vfx.auraBody (do tamanho do corpo: a conta usa a altura do quadril, um avatar maior ganha uma
+-- aura maior) e um contorno (Highlight) claro na cor, quase sem preenchimento (como no tutorial). Sem `outline` (Foco),
+-- o contorno é o do servidor. Devolve as peças, a 1ª sempre presa ao corpo (some com ele: renascer refaz a aura).
+local function bodyAura(character: Model, root: BasePart, main: Color3, outline: boolean): { Instance }
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local drop = root.Size.Y / 2 + (if humanoid then humanoid.HipHeight else 2)
-	local outline = Instance.new("Highlight")
-	outline.Name = "AuraContorno"
-	outline.FillColor = main
-	outline.FillTransparency = 0.9
-	outline.OutlineColor = WHITE:Lerp(main, 0.4)
-	outline.OutlineTransparency = 0.2
-	outline.DepthMode = Enum.HighlightDepthMode.Occluded
-	outline.Adornee = character
-	outline.Parent = character
-	local items: { Instance } = { outline }
+	local items: { Instance } = {}
+	if outline then
+		local highlight = Instance.new("Highlight")
+		highlight.Name = "AuraContorno"
+		highlight.FillColor = main
+		highlight.FillTransparency = 0.9
+		highlight.OutlineColor = WHITE:Lerp(main, 0.4)
+		highlight.OutlineTransparency = 0.2
+		highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+		highlight.Adornee = character
+		highlight.Parent = character
+		table.insert(items, highlight)
+	else
+		local mark = Instance.new("Folder") -- marca vazia no corpo: o refreshAura vê pela 1ª peça se o corpo é o mesmo
+		mark.Name = "AuraMarca"
+		mark.Parent = character
+		table.insert(items, mark)
+	end
 	local hands: { BasePart } = {}
 	for _, name in { "LeftHand", "RightHand", "Left Arm", "Right Arm" } do
 		local hand = partOf(character, name)
@@ -1737,9 +1746,21 @@ local function refreshAura(player: Player)
 	local kind = player:GetAttribute(Keys.PlayerAttr.Aura)
 	local untilTime = numberAttr(player, Keys.PlayerAttr.AuraUntil)
 	local remaining = untilTime - serverNow()
+	if not (kind == "Bastiao" or kind == "Veloz") or remaining <= 0 then
+		-- Foco Interior (Lutador; o único bônus de dano): aura azul pelo prazo do bônus (GDD: "aura azul visível para o
+		-- grupo"). O contorno continua o Highlight do servidor (DamageBonusAura).
+		local focusLeft = numberAttr(player, Keys.PlayerAttr.DamageBonusUntil) - serverNow()
+		if focusLeft > 0 then
+			kind, remaining = "Foco", focusLeft
+		end
+	end
 	local character = player.Character
 	local root = if character then partOf(character, "HumanoidRootPart") else nil
-	local wanted = if (kind == "Bastiao" or kind == "Veloz") and remaining > 0 and root then kind else nil
+	local wanted = if (kind == "Bastiao" or kind == "Veloz" or kind == "Foco")
+			and remaining > 0
+			and root
+		then kind
+		else nil
 	local current = auras[player]
 	-- a mesma aura renovada continua (só o prazo muda); senão, troca
 	local first: Instance? = if current then current.items[1] else nil
@@ -1748,9 +1769,17 @@ local function refreshAura(player: Player)
 		clearAura(player)
 		if wanted and root and character then
 			local items = if wanted == "Bastiao"
-				then bodyAura(character, root, COLORS.Ouro)
-				else bodyAura(character, root, COLORS.Verde)
-			if wanted == "Bastiao" then
+				then bodyAura(character, root, COLORS.Ouro, true)
+				elseif wanted == "Foco" then bodyAura(character, root, COLORS.Azul, false)
+				else bodyAura(character, root, COLORS.Verde, true)
+			if wanted == "Foco" then
+				local light = Instance.new("PointLight")
+				light.Color = COLORS.Azul
+				light.Range = 10
+				light.Brightness = 1.2
+				light.Parent = root
+				table.insert(items, light)
+			elseif wanted == "Bastiao" then
 				local light = Instance.new("PointLight")
 				light.Color = COLORS.Ouro
 				light.Range = 11
@@ -1947,7 +1976,7 @@ local function watchPlayer(player: Player)
 	if player.Character then
 		task.spawn(watchCharacter, player, player.Character)
 	end
-	for _, name in { Keys.PlayerAttr.Aura, Keys.PlayerAttr.AuraUntil } do
+	for _, name in { Keys.PlayerAttr.Aura, Keys.PlayerAttr.AuraUntil, Keys.PlayerAttr.DamageBonusUntil } do
 		player:GetAttributeChangedSignal(name):Connect(function()
 			refreshAura(player)
 		end)
