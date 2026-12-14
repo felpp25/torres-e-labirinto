@@ -1,4 +1,4 @@
-"""Aura v4 (13/12): texturas das partículas da aura no estilo do tutorial "How to Learn Roblox Aura VFX in 1 Hour"
+"""Aura v4-v6 (13/12): texturas das partículas da aura no estilo do tutorial "How to Learn Roblox Aura VFX in 1 Hour"
 (Twist VFX), que o designer mandou em `Referencias de VFX/`. A aura dele não é UMA forma: é uma nuvem de MUITAS
 partículas pequenas numa cor só (mais o branco) em volta do corpo, brilhos grandes e fracos no meio, e coisas
 deitadas no chão (ondas, brilho, círculo mágico, poeira que sobe). As texturas dele são de um pacote de terceiros
@@ -19,9 +19,16 @@ lisa), salvas pelo Blender aberto (o designer acompanha; as imagens ficam aberta
     PAuraRiscos     (256): três riscos verticais curtos (asset 136444336676718; SEM USO: no tutorial as linhas
                     subindo ficaram feias e saíram)
     PAuraRachadura  (512): rachaduras no chão (linha PRETA com halo claro; o jogo tinge só o halo)
-    PAuraFaiscas    (512, flipbook 2 x 2): faíscas (cabeça quente em cima, cauda fina que afina): os pontos do
-                    corpo e do chão viraram faíscas que voam (VelocityParallel). Asset 95658106498027 (a 1ª,
-                    80597063764077, tinha a cauda curta: de longe parecia bolinha)
+    PAuraFaiscas    (512, flipbook 2 x 2): faíscas (cabeça quente em cima, cauda fina que afina). Asset
+                    95658106498027; SEM USO desde a v6: o designer pediu eletricidade no lugar das faíscas
+    PAuraRaios      (512, flipbook 2 x 2): raios VERTICAIS de ponta a ponta (deslocamento do ponto médio com
+                    quebras secas, 1 ou 2 galhos). No jogo, `FlipbookMode.Random` a 20-30 quadros/s: o raio muda
+                    de forma enquanto vive (o "tremor" elétrico). Asset 83759268338282
+    PAuraArcos      (512, flipbook 2 x 2): arcos elétricos em meia elipse (envolvem o corpo pela frente ou por
+                    trás; o jogo gira 180° o de trás). Asset 106124801875983
+    PAuraFumaca     (1024, flipbook 4 x 4 em LAÇO): coluna de fumaça alta e fina feita de 6 fiapos que ondulam
+                    (seno que sobe com o tempo: o 16º quadro emenda no 1º). Substitui a névoa redonda do corpo
+                    ("muito redonda"). Asset 80734765117562
 
 Roda DENTRO do Blender aberto pelo MCP:
     import aura_particulas as AP; AP.render_all()
@@ -305,7 +312,141 @@ def faiscas(size=512):
     return white(down(a))
 
 
+def sheet(side, cell, fn):
+    """Monta uma folha side x side de células `cell` px: fn(i, u, v) devolve o alfa da célula i (u, v de -1 a 1,
+    v para CIMA, já no supersample). Ordem das células = a do flipbook do Roblox (linha a linha, de cima)."""
+    n = cell * SS
+    v, u = (np.mgrid[0:n, 0:n] + 0.5) / n * 2 - 1
+    v = -v
+    rows = []
+    for r in range(side):
+        rows.append(np.hstack([down(fn(r * side + c, u, v)) for c in range(side)]))
+    return white(np.vstack(rows))
+
+
+def _bolt(rng, a, b, rough, depth, decay=1.15):
+    """Caminho de raio por deslocamento do ponto médio: lista de pontos de `a` até `b`. O desvio é proporcional a
+    cada trecho e cai pouco por nível (`decay`): tronco quase reto com muitas quebras pequenas e secas (com desvio
+    grande no 1º nível o raio dobrava em curvas largas e parecia galho)."""
+    pts = [np.array(a, float), np.array(b, float)]
+    for level in range(depth):
+        out = [pts[0]]
+        for p, q in zip(pts[:-1], pts[1:]):
+            d = q - p
+            normal = np.array([-d[1], d[0]])
+            mid = (p + q) / 2 + normal * rng.normal(0, rough / (decay**level))
+            out += [mid, q]
+        pts = out
+    return pts
+
+
+def _stroke(u, v, pts, w0, w1, glow=5.0):
+    """Alfa de um traço (polilinha): núcleo fino que vai de w0 a w1 e halo `glow` vezes mais largo."""
+    core = np.zeros_like(u)
+    halo = np.zeros_like(u)
+    n = len(pts) - 1
+    for k, (p, q) in enumerate(zip(pts[:-1], pts[1:])):
+        d = q - p
+        t = np.clip(((u - p[0]) * d[0] + (v - p[1]) * d[1]) / max(d @ d, 1e-9), 0, 1)
+        dist = np.hypot(u - (p[0] + t * d[0]), v - (p[1] + t * d[1]))
+        w = w0 + (w1 - w0) * (k + t) / n
+        core = np.maximum(core, np.exp(-((dist / w) ** 2)))
+        halo = np.maximum(halo, np.exp(-((dist / (w * glow)) ** 2)))
+    return np.maximum(core, 0.4 * halo)
+
+
+def _edge(u, v, margin=0.06):
+    return np.clip((1 - np.maximum(np.abs(u), np.abs(v))) / margin, 0, 1)
+
+
+def raios(size=512, seed=21):
+    """Flipbook 2 x 2 de raios VERTICAIS (designer, 13/12: "elementos elétricos na aura, raios na vertical"): tronco em
+    zigue-zague de baixo até em cima, com 1 ou 2 galhos. No jogo o quadro troca sozinho (FlipbookMode Random): o raio
+    muda de forma enquanto vive, como eletricidade."""
+    rng = np.random.default_rng(seed)
+
+    def cell(i, u, v):
+        a = (rng.uniform(-0.12, 0.12), -0.92)
+        b = (rng.uniform(-0.12, 0.12), 0.92)
+        trunk = _bolt(rng, a, b, 0.09, 6)
+        alpha = _stroke(u, v, trunk, 0.03, 0.012)
+        for _ in range(int(rng.integers(1, 3))):
+            k = int(rng.integers(len(trunk) // 5, len(trunk) * 3 // 4))
+            p = trunk[k]
+            side = rng.choice([-1, 1])
+            q = p + np.array([side * rng.uniform(0.25, 0.45), rng.uniform(0.15, 0.4)])
+            alpha = np.maximum(alpha, 0.85 * _stroke(u, v, _bolt(rng, p, q, 0.12, 4), 0.018, 0.006))
+        return alpha * _edge(u, v)
+
+    return sheet(2, size // 2, cell)
+
+
+def arcos(size=512, seed=33):
+    """Flipbook 2 x 2 de arcos elétricos EM VOLTA do corpo: meia elipse deitada (a parte de baixo = a frente do anel,
+    vista um pouco de cima) em zigue-zague, mais fina nas pontas. No jogo: um emissor na frente do corpo com estes
+    arcos e outro atrás com os mesmos girados 180° (a parte de trás do anel)."""
+    rng = np.random.default_rng(seed)
+
+    def cell(i, u, v):
+        rx, ry = rng.uniform(0.78, 0.88), rng.uniform(0.42, 0.55)
+        a0 = math.radians(rng.uniform(165, 195))
+        a1 = math.radians(rng.uniform(345, 375))
+        angles = np.linspace(a0, a1, 26)
+        pts = []
+        for k, ang in enumerate(angles):
+            jitter = 0 if k in (0, len(angles) - 1) else rng.normal(0, 0.03)
+            pts.append(np.array([(rx + jitter) * math.cos(ang), (ry + jitter) * math.sin(ang)]))
+        fine = [pts[0]]
+        for p, q in zip(pts[:-1], pts[1:]):
+            d = q - p
+            fine += [(p + q) / 2 + np.array([-d[1], d[0]]) * rng.normal(0, 0.35), q]
+        alpha = _stroke(u, v, fine, 0.012, 0.012)
+        # mais grosso no meio do arco: um segundo traço por cima, só na metade do meio (as pontas ficam finas)
+        middle = fine[len(fine) // 4 : len(fine) * 3 // 4 + 1]
+        alpha = np.maximum(alpha, _stroke(u, v, middle, 0.022, 0.022))
+        k =int(rng.integers(len(fine) // 3, len(fine) * 2 // 3))
+        p = fine[k]
+        q = p + np.array([rng.uniform(-0.15, 0.15), -rng.uniform(0.2, 0.35)])
+        alpha = np.maximum(alpha, 0.8 * _stroke(u, v, _bolt(rng, p, q, 0.2, 3), 0.012, 0.005))
+        return alpha * _edge(u, v)
+
+    return sheet(2, size // 2, cell)
+
+
+def fumaca(size=1024, frames=16):
+    """Flipbook 4 x 4 EM LAÇO de uma coluna de fumaça alta que oscila (designer, 13/12: "a fumaça está muito redonda,
+    deixe mais alongada na vertical, com sensação de oscilação"). Três fios que ondulam de um lado para o outro, com a
+    onda subindo; o balanço cresce para cima, a base some aos poucos e o topo afina. Tudo é periódico na fase (seno
+    de 2π × fase): o quadro 16 emenda no 1."""
+    side = int(math.sqrt(frames))
+    # fios: (balanço, ondas na altura, defasagem, grossura, peso). 1ª versão (3 fios grossos e um brilho que
+    # pulsava) parecia uma corrente de bolhas; fios finos que se cruzam lêem como fumaça
+    rng = np.random.default_rng(8)
+    wisps = [
+        (rng.uniform(0.1, 0.24), rng.uniform(0.7, 1.8), rng.uniform(0, TAU), rng.uniform(0.05, 0.1), rng.uniform(0.5, 1))
+        for _ in range(6)
+    ]
+
+    def cell(i, u, v):
+        phase = i / frames
+        h = (v + 1) / 2  # 0 embaixo, 1 em cima
+        a = 0.35 * np.exp(-((u / (0.28 * (1.1 - 0.6 * h))) ** 2))  # corpo macio no meio
+        for amp, freq, off, width, weight in wisps:
+            center = amp * (0.3 + 0.7 * h) * np.sin(TAU * (freq * h - phase) + off)
+            w = width * (1.15 - 0.5 * h)
+            a += weight * np.exp(-(((u - center) / w) ** 2))
+        a = 1 - np.exp(-a * 0.9)  # soma que satura (sem caroço onde os fios se cruzam)
+        base = np.clip((h - 0.02) / 0.22, 0, 1)
+        top = np.clip((0.97 - h) / 0.5, 0, 1)
+        return np.clip(a, 0, 1) * base**1.5 * top**1.4 * _edge(u, v, 0.1)
+
+    return sheet(side, size // side, cell)
+
+
 TEXTURES = {
+    "PAuraRaios.png": raios,
+    "PAuraArcos.png": arcos,
+    "PAuraFumaca.png": fumaca,
     "PAuraFaiscas.png": faiscas,
     "PAuraPonto.png": ponto,
     "PAuraOrbita.png": orbita,
