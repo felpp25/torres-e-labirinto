@@ -588,11 +588,13 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     "parecia pegando fogo". Três auras reprovadas no mesmo dia (cascas entalhadas `Anime_Aura1-4`: "fragmentada
     demais"; manto pintado de `scripts/blender/aura_texturas.py`: "misturou vários"; manto fluido em flipbook de
     `scripts/blender/aura_fluxo.py`, fora do git: "bem feio"). **Aura atual = tutorial do Twist VFX** que o designer
-    mandou (`Referencias de VFX/`, fora do git): nuvem de camadas de partícula pequenas numa cor (faíscas, pontos de
-    luz, órbitas, estrelas, lascas, névoa) + brilho do corpo e das mãos + coisas deitadas no chão (anéis, brilho,
-    círculo rúnico fraco, faíscas subindo) + neve de luz (`Vfx.auraBody`). Texturas de
-    `scripts/blender/aura_particulas.py` (Image; ids em `Vfx.PART.Aura*`; faíscas `95658106498027`). v4 "quase lá";
-    v5 = menos partículas e faíscas no lugar das bolinhas (vídeos em `build/videos-vfx/v7/`). As referências de
+    mandou (`Referencias de VFX/`, fora do git): nuvem de camadas de partícula pequenas numa cor (pontos de luz,
+    órbitas, estrelas, lascas) + brilho do corpo e das mãos + coisas deitadas no chão (anéis, brilho, névoa, círculo
+    rúnico fraco) + neve de luz (`Vfx.auraBody`). Texturas de `scripts/blender/aura_particulas.py` (Image; ids em
+    `Vfx.PART.Aura*`). v4 "quase lá"; v5 = faíscas (`build/videos-vfx/v7/`); **v6 = ELÉTRICA**, a pedido dele: sem
+    faíscas, raios verticais numa casca em volta do corpo e arcos na frente e atrás (flipbook em modo Random: o raio
+    muda de forma), luz que pisca e fumaça em coluna de fiapos que ondulam, atrás do corpo (vídeos em
+    `build/videos-vfx/v8/`; aguardando aprovação). As referências de
     `Referencias de VFX/aura-referencias-13-12/` continuam valendo para os outros efeitos ("isso vale para todo o resto").
     Malha ou textura de efeito nova se faz no **Blender aberto pelo MCP** (o designer quer ver), não só com `blender -b`.
     Receitas, o que cada tutorial ensina, regras medidas e o roteiro do vídeo de aprovação: skill

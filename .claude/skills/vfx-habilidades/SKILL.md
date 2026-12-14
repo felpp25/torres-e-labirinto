@@ -86,9 +86,11 @@ Python (`grid` dá o peso por vértice = ruído de nuvens, `carve` aplica Mask +
 pegando fogo, um fogaréu". O que ele quer é "aparência flamejante" em forma de AURA de anime (ki). Não use o tipo
 `fogo` em habilidade nova sem o designer pedir. Histórico das auras reprovadas no mesmo dia: v1 cascas entalhadas
 (`Anime_Aura1-4`): **"fragmentada demais"**; v2 manto + línguas + pontos + lascas pintados (`aura_texturas.py`): "misturou
-vários"; v3 um manto oval fluido em flipbook 4 × 4 (`aura_fluxo.py`, shader no Blender): "bem feio". **A atual (v4/v5)
+vários"; v3 um manto oval fluido em flipbook 4 × 4 (`aura_fluxo.py`, shader no Blender): "bem feio". **A atual (v4 a v6)
 segue o tutorial que ele mandou** ("How to Learn Roblox Aura VFX in 1 Hour", Twist VFX, em `Referencias de VFX/`):
-ver "Aura = nuvem de partículas" abaixo. Ele achou a v4 "quase lá" e pediu menos partículas e "sensação de faíscas".
+ver "Aura = nuvem de partículas" abaixo. Ele achou a v4 "quase lá" e pediu menos partículas e "sensação de faíscas" (v5);
+na v5 ("estamos quase lá") pediu para TIRAR as faíscas e pôr ELETRICIDADE (raios na vertical e em volta do corpo) e
+fumaça alongada na vertical, que oscile, no lugar da névoa redonda (v6, vídeos em `build/videos-vfx/v8/`).
 
 **AURA = NUVEM DE PARTÍCULAS (tutorial do Twist VFX, assistido em 13/12: quadros + fala transcrita).** A aura bonita
 NÃO é uma forma: são MUITAS partículas pequenas numa cor só (mais o branco) em camadas em volta do corpo, brilhos
@@ -160,7 +162,23 @@ só no próprio jogador); antecipação antes do golpe grande (círculo rúnico,
   fundos). Cada cor de partícula precisa do SEU emissor (mudar a cor de um emissor muda as partículas já soltas).
 - **Malha do importador gira 180° em Y:** o `Vfx.place` já compensa (`cframe * CFrame.new(Centro * escala) *
   CFrame.Angles(0, π, 0)`). Attachment num ponto da malha: `FLIP_Y:PointToObjectSpace(p - centro)`.
-- **Faísca (aura v5):** textura `PAuraFaiscas` = flipbook 2 × 2 PARADO de riscos com a cabeça quente em CIMA e a
+- **Eletricidade (aura v6):** textura `PAuraRaios` (raios verticais de ponta a ponta) e `PAuraArcos` (meia elipse),
+  ambas flipbook 2 × 2 com **`FlipbookMode.Random` e `FlipbookFramerate` 20 a 30**: o raio troca de desenho enquanto
+  vive (vida 0,08 a 0,2 s) = o tremor elétrico. Cor `WHITE:Lerp(cor, 0.7)` (com 0,4 saíam brancos e estouravam no
+  Bloom), `LightEmission` 1, `Brightness` 2,2 a 2,5. Raios verticais: `Orientation` FacingCameraWorldUp (ficam em pé de
+  qualquer ângulo), `Shape` Cylinder + `ShapeStyle` Surface numa peça invisível de 4,4 × 5,5 × 4,4 (nascem numa casca
+  em volta do corpo), `LockedToPart`, 6 por segundo. Arcos: dois emissores numa peça fina no eixo do corpo, um com
+  `Rotation` 0 ± 18 e `ZOffset` +1,6 (passa NA FRENTE) e outro com 180 ± 18 e −1,6 (atrás), 3 por segundo cada. Um
+  `PointLight` pisca junto (45% de chance de 1,2 a 2,6, senão apagado, a cada 0,04 a 0,12 s; laço que acaba quando a
+  luz sai). **`ParticleEmitter.Size` é NumberSequence:** `NumberRange` dá erro; tamanho sorteado por partícula =
+  envelope nos pontos da curva (`sizeBetween(lo, hi)` no `Vfx.luau`). Desenho do raio: deslocamento do ponto médio com
+  desvio 0,09 que cai 1,15× por nível (desvio grande = curvas moles que parecem galho de árvore).
+- **Fumaça em coluna (aura v6):** `PAuraFumaca` = flipbook 4 × 4 em LAÇO de uma coluna alta de 6 fiapos finos que
+  ondulam (seno que sobe com o tempo; o último quadro emenda no 1º). No jogo: `FlipbookMode.Loop` a 9 a 13 quadros/s com
+  `FlipbookStartRandom`, FacingCameraWorldUp, `LightEmission` 1, `Brightness` 1,1, nasce de uma placa nos pés, sobe
+  devagar (0,6 a 1,2), vive 1,6 a 2,4 s, 4 por segundo, **`ZOffset` −3** (com −2, a do lado da câmera lavava o
+  personagem). Fumaça de flipbook FOFA (nuvem redonda) continua não servindo (abaixo); a coluna de fiapos serve.
+- **Faísca (aura v5; SEM USO desde a v6, regras valem para faíscas em outros efeitos):** textura `PAuraFaiscas` = flipbook 2 × 2 PARADO de riscos com a cabeça quente em CIMA e a
   cauda fina que afina (cauda curta e cabeça grande = de longe parece bolinha). `Orientation` VelocityParallel
   **com `Rotation` 90**: com Rotation 0 o desenho fica DEITADO, perpendicular ao movimento (medido: subindo, saía
   risco horizontal). **Sem `Squash`**: ele estica no eixo da partícula, de lado ao caminho (viravam "linhas de
@@ -169,8 +187,9 @@ só no próprio jogador); antecipação antes do golpe grande (círculo rúnico,
   outras estalam para os lados e caem em arco (spread 180, Drag 3, aceleração −9) e as do chão sobem de um disco.
 - **Nuvem de pontinhos (`PAuraBrasas`, 16 pontos por partícula) não serve:** com 4 por segundo virava um monte de
   bolinhas; saiu na v5.
-- **Fumaça de flipbook na aura não serve:** pintada vira mancha escura; somando luz, sobra uma nuvem cinza com forma de
-  nuvem quando a aura acaba. No lugar: a névoa macia `PAuraNevoa` somando (`Brightness` 0,5, transparência ~0,65).
+- **Fumaça de flipbook FOFA na aura não serve:** pintada vira mancha escura; somando luz, sobra uma nuvem cinza com forma
+  de nuvem quando a aura acaba. A névoa macia `PAuraNevoa` (v5) ficou "muito redonda" no corpo: hoje só deitada no
+  chão; no corpo, a coluna de fiapos (acima).
 - **Emissor que vive a aura inteira** (o círculo do chão: Lifetime 600 + `Emit(1)`): Attribute `Persistente`; o
   `clearAura` apaga pela transparência (`Vfx.fadeEmitter`) e os outros só desligam (`Enabled = false`) e são
   destruídos depois da vida máxima (3,4 s): destruir o emissor mata as partículas no meio do fade.
