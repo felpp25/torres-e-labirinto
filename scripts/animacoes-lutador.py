@@ -39,6 +39,12 @@ Versão 3 (13/12, designer: "as animações do Lutador estão bem ruins comparad
   por cima do andar padrão (sem ele os braços ficavam soltos);
 - os efeitos foram para o client/Controllers/FighterFxController (estilo das classes novas: anéis entalhados, cortes,
   raios, esfera, fumaça, impact frame); o AttackFxController ficou só com o kit que os dois controllers usam.
+
+Versão 4 (14/12, designer: "melhore as animações do lutador"): ver o começo da seção "animações". Cada punho vai a um
+ponto por cinemática inversa (`reach`); a v3 deixava os braços paralelos esticados à frente (guarda e porte).
+
+    python scripts/animacoes-lutador.py --json SAIDA.json [nomes...]   (prévia: o Studio monta a animação desse JSON
+                                                                         com KeyframeSequenceProvider, sem subir asset)
 """
 
 import math
@@ -78,23 +84,6 @@ ACELERA, FREIA, SUAVE = 1, 0, 2  # Out = começa devagar e acaba rápido; In = c
 # ---------------------------------------------------------------------------------------------------------- poses
 LEGS = ["RightUpperLeg", "RightLowerLeg", "RightFoot", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot"]
 
-# Guarda v3 (13/12): punhos na altura do PEITO (y ≈ 1,1; o rosto fica em ≈ 1,9). Na v2 eles ficavam do lado do rosto
-# (y ≈ 1,8) e, com as manoplas grandes, cobriam a cabeça de qualquer ângulo ("bem ruim comparado aos demais").
-GUARD = {
-    "UpperTorso": (0, 0, 0),
-    "Head": (0, 0, 0),
-    "RightUpperArm": (35, 0, -28),
-    "RightLowerArm": (100, 0, 0),
-    "RightHand": (0, 0, 0),
-    "LeftUpperArm": (29, 0, 28),
-    "LeftLowerArm": (102, 0, 0),
-    "LeftHand": (0, 0, 0),
-}
-# guarda fechada do braço que não bate: logo abaixo do queixo (y ≈ 1,4)
-TUCK_R = {"RightUpperArm": (45, 0, -34), "RightLowerArm": (115, 0, 0)}
-TUCK_L = {"LeftUpperArm": (37, 0, 34), "LeftLowerArm": (119, 0, 0)}
-
-
 def body(root=(0, 0, 0), left=(0, 0, 0), right=(0, 0, 0), spread=0.0):
     """Raiz e pernas. root = LowerTorso (x, y, z em graus e, se vier, deslocamento em studs); left/right = (quadril,
     joelho, tornozelo) em X; spread abre as duas pernas para os lados (graus)."""
@@ -114,7 +103,7 @@ STAND = body()
 
 
 def pose(*parts, **changes):
-    """Junta poses (a última ganha) e troca peças soltas: pose(GUARD, TUCK_R, UpperTorso=(...))."""
+    """Junta poses (a última ganha) e troca peças soltas: pose(GUARD, STAND, UpperTorso=(...))."""
     result = {}
     for part in parts:
         result.update(part)
@@ -150,6 +139,20 @@ JOINT_OFFSET = {
 FIST = (0, -0.3, 0)  # centro do punho fechado (luva) a partir do pulso
 
 
+def matrix(x, y, z):
+    """CFrame.Angles(x, y, z) em graus = Rx · Ry · Rz (linhas da matriz)."""
+    ax, ay, az = (math.radians(v) for v in (x, y, z))
+    cx, sx, cy, sy, cz, sz = math.cos(ax), math.sin(ax), math.cos(ay), math.sin(ay), math.cos(az), math.sin(az)
+    rx = [[1, 0, 0], [0, cx, -sx], [0, sx, cx]]
+    ry = [[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]]
+    rz = [[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]]
+
+    def mul(a, b):
+        return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+    return mul(mul(rx, ry), rz)
+
+
 def mat_vec(m, v):
     return [sum(m[i][k] * v[k] for k in range(3)) for i in range(3)]
 
@@ -176,143 +179,229 @@ def fist_position(p, side):
     return [pos[i] + tip[i] for i in range(3)]
 
 
-def aim(p, side, target_x=0.0):
-    """Gira o ombro (Z) do braço `side` até o punho cair em x = target_x (a linha do meio da frente)."""
-    part = f"{'Right' if side == 'R' else 'Left'}UpperArm"
-    x, y, _ = p[part]
-    lo, hi = -75.0, 75.0
-    sign = 1 if fist_position(pose(p, **{part: (x, y, hi)}), side)[0] > fist_position(pose(p, **{part: (x, y, lo)}),
-                                                                                         side)[0] else -1
-    for _ in range(40):
-        mid = (lo + hi) / 2
-        fx = fist_position(pose(p, **{part: (x, y, mid)}), side)[0]
-        if (fx - target_x) * sign > 0:
-            hi = mid
-        else:
-            lo = mid
-    return pose(p, **{part: (x, y, round((lo + hi) / 2, 2))})
+def shoulder_position(p, side):
+    """Junta do ombro `side` no espaço do HumanoidRootPart."""
+    names = ["LowerTorso", "UpperTorso", f"{'Right' if side == 'R' else 'Left'}UpperArm"]
+    rot = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+    pos = [0.0, 0.0, 0.0]
+    for part in names:
+        offset = mat_vec(rot, JOINT_OFFSET[part])
+        pos = [pos[i] + offset[i] for i in range(3)]
+        if part.endswith("UpperArm"):
+            return pos
+        spec = p.get(part, (0, 0, 0))
+        if len(spec) > 3:
+            shift = mat_vec(rot, spec[3:6])
+            pos = [pos[i] + shift[i] for i in range(3)]
+        rot = mat_mul(rot, matrix(*spec[:3]))
+    return pos
 
 
-def straight(side, lift=0.0, elbow=0.0):
-    """Braço esticado à frente (o Z sai do `aim`)."""
-    if side == "R":
-        return {"RightUpperArm": (92 + lift, 0, 0), "RightLowerArm": (elbow, 0, 0)}
-    return {"LeftUpperArm": (92 + lift, 0, 0), "LeftLowerArm": (elbow, 0, 0)}
+def reach(p, side, target, weight=0.002, keep_elbow=None):
+    """v4: põe o CENTRO DO PUNHO do braço `side` em `target` (espaço do HumanoidRootPart: x direita, y cima, z trás)
+    mexendo o ombro (x, y, z) e o cotovelo, perto da pose de partida (`weight` puxa para ela: a pose de partida decide
+    se o cotovelo fica para baixo ou para fora). Mesma busca do `reach` das outras classes, mas mirando o punho."""
+    upper = f"{'Right' if side == 'R' else 'Left'}UpperArm"
+    lower = f"{'Right' if side == 'R' else 'Left'}LowerArm"
+    ux, uy, uz = p.get(upper, (0, 0, 0))[:3]
+    ex = p.get(lower, (0, 0, 0))[0] if keep_elbow is None else keep_elbow
+    start = [ux, uy, uz, ex]
+    vals = list(start)
 
+    def cost(v):
+        q = pose(p, **{upper: (v[0], v[1], v[2]), lower: (v[3], 0, 0)})
+        f = fist_position(q, side)
+        err = sum((f[i] - target[i]) ** 2 for i in range(3))
+        reg = sum((v[i] - start[i]) ** 2 for i in range(4)) * weight / 100
+        bend = max(0.0, -v[3]) ** 2 * 0.01 + max(0.0, v[3] - 150) ** 2 * 0.01  # cotovelo só dobra para a frente
+        return err + reg + bend
 
-def punch(base, side, lift=0.0, elbow=0.0):
-    return aim(pose(base, straight(side, lift, elbow)), side)
+    step = 24.0
+    best = cost(vals)
+    free = [0, 1, 2] + ([] if keep_elbow is not None else [3])
+    while step > 0.1:
+        improved = False
+        for i in free:
+            for s in (step, -step):
+                trial = list(vals)
+                trial[i] += s
+                c = cost(trial)
+                if c < best - 1e-9:
+                    vals, best, improved = trial, c, True
+        if not improved:
+            step /= 2
+    return pose(p, **{upper: tuple(round(v, 2) for v in vals[:3]), lower: (round(vals[3], 2), 0, 0)})
 
 
 # ------------------------------------------------------------------------------------------------------ animações
+# v4 (14/12, designer: "melhore as animações do lutador"). Na v3 os punhos ficavam em x = ±1,2, cada um na frente do
+# seu ombro, com o antebraço apontando para a frente: com a manopla e o braçal grandes, pareciam dois braços esticados
+# ("zumbi"), na guarda e no porte. Agora cada punho vai a um PONTO (`reach`, cinemática inversa):
+# - guarda compacta de artes marciais: corpo de lado (ombro esquerdo à frente), cotovelos baixos, antebraços quase em
+#   pé e os punhos no meio, logo abaixo do queixo (o rosto continua à mostra);
+# - porte: só o cotovelo dobrado e o punho firme; o ombro continua com o balanço do andar padrão;
+# - cada soco acerta a linha do meio, com a mão de trás guardando o queixo; a Palma é o soco do kung fu (o punho sai do
+#   quadril e a outra mão volta para o quadril); o finalizador é um uppercut com pulo.
+
+# Ponto de partida da busca: cotovelos para baixo e dobrados (a busca acha a solução perto dele).
+ARMS_START = {
+    "RightUpperArm": (15, 0, -10),
+    "RightLowerArm": (125, 0, 0),
+    "RightHand": (0, 0, 0),
+    "LeftUpperArm": (25, 0, 10),
+    "LeftLowerArm": (115, 0, 0),
+    "LeftHand": (0, 0, 0),
+}
+# Braço esticado à frente (ponto de partida dos socos).
+PUNCH_START = {"RightUpperArm": (90, 0, 0), "RightLowerArm": (5, 0, 0), "LeftUpperArm": (90, 0, 0),
+               "LeftLowerArm": (5, 0, 0)}
+# Braço para cima (uppercut).
+UP_START = {"RightUpperArm": (160, 0, -10), "RightLowerArm": (15, 0, 0), "LeftUpperArm": (160, 0, 10),
+            "LeftLowerArm": (15, 0, 0)}
+
+# Pontos (espaço do HumanoidRootPart: x direita, y cima, z trás; frente = -z). Medido no avatar de referência (14/12):
+# centro da cabeça em y ≈ 1,6, queixo em ≈ 0,95, e cada manopla tem ~1,45 stud (maior que a cabeça). Punho no meio e
+# na altura do queixo tampa o rosto inteiro de frente: a guarda deixa os punhos na frente do peito, um pouco abertos.
+LEAD = (-0.42, 0.8, -1.3)  # punho esquerdo (da frente) na guarda
+REAR = (0.6, 0.72, -0.62)  # punho direito (de trás), mais perto do corpo
+CHIN_R = (0.52, 0.85, -0.55)  # mão de trás guardando o corpo enquanto a outra bate
+CHIN_L = (-0.52, 0.85, -0.55)
+HIP_R = (0.95, 0.5, 0.3)  # punho recolhido no quadril (kung fu)
+HIP_L = (-0.95, 0.5, 0.3)
+
+
+def place_fist(p, side, target, start=None, elbow=None):
+    """Punho `side` em `target`, partindo dos cotovelos baixos (ou de `start`). elbow = cotovelo fixo (o soco vai
+    esticado: o ombro só mira o ponto)."""
+    s = start or ARMS_START
+    names = [f"{'Right' if side == 'R' else 'Left'}{part}" for part in ("UpperArm", "LowerArm")]
+    base = pose(p, **{name: s[name] for name in names})
+    return reach(base, side, target, keep_elbow=elbow)
+
+
+def guard_arms(p, lead=LEAD, rear=REAR):
+    return place_fist(place_fist(p, "L", lead), "R", rear)
+
+
+def strike(p, side, target, guard=None, elbow=4):
+    """Soco do braço `side` mirando `target` com o braço esticado (`elbow` graus); a outra mão guarda o queixo (ou vai
+    para `guard`)."""
+    other = "L" if side == "R" else "R"
+    p = place_fist(p, other, guard or (CHIN_L if other == "L" else CHIN_R))
+    # com o braço esticado, um alvo perto faria a busca torcer o braço para chegar mais perto: mira um ponto longe
+    # na mesma reta (o punho fica na direção do alvo, no alcance do braço)
+    s = shoulder_position(p, side)
+    far = tuple(s[i] + (target[i] - s[i]) * 3 for i in range(3))
+    return place_fist(p, side, far, PUNCH_START, elbow=elbow)
+
+
+def upper(**changes):
+    """Pose do tronco para cima (braços na partida da busca)."""
+    return pose(ARMS_START, {"UpperTorso": (0, 0, 0), "Head": (0, 0, 0)}, changes)
+
+
+GUARD = finish(guard_arms(upper(UpperTorso=(-5, -16, 0))))
+REST = pose(GUARD, STAND)
+
+
 def guarda():
-    up = pose(GUARD, UpperTorso=(-3, 0, 0), RightUpperArm=(39, 0, -28), LeftUpperArm=(33, 0, 28))
-    return {
-        "loop": True,
-        "priority": ACTION,
-        "keys": [key(0, GUARD, CUBIC), key(0.45, up, CUBIC), key(0.9, GUARD)],
-    }
+    """Guarda (Action, em laço, do tronco para cima): o corpo sobe e desce um pouco com a respiração."""
+    up = finish(guard_arms(upper(UpperTorso=(-3, -15, 0)), lead=(LEAD[0], LEAD[1] + 0.05, LEAD[2]),
+                           rear=(REAR[0], REAR[1] + 0.04, REAR[2])))
+    return {"loop": True, "priority": ACTION, "keys": [key(0, GUARD, CUBIC), key(0.45, up, CUBIC), key(0.9, GUARD)]}
 
 
 PORTE_IDLE = 0  # Enum.AnimationPriority.Idle: acima do andar padrão (Core), abaixo do Movement
 
 
 def porte():
-    """Porte (Idle, em laço, só os braços; v3): os punhos fechados na frente do quadril (y ≈ 0,35), cotovelos dobrados,
-    respirando. Como as outras classes seguram a arma o tempo todo, o Lutador fica com as manoplas prontas em vez de
-    pendurar os braços."""
-    def arms(lift):
-        return {"RightUpperArm": (18 + lift, 0, -14), "RightLowerArm": (70 + lift, 0, 0), "RightHand": (0, 0, 0),
-                "LeftUpperArm": (18 + lift, 0, 14), "LeftLowerArm": (70 + lift, 0, 0), "LeftHand": (0, 0, 0)}
+    """Porte (Idle, em laço; v4): só o cotovelo dobrado e o punho firme. O ombro fica com o andar padrão (o braço
+    continua balançando ao andar); na v3 os dois braços ficavam esticados à frente do quadril."""
+    def arms(bend):
+        return {"RightLowerArm": (24 + bend, 0, 0), "LeftLowerArm": (24 + bend, 0, 0), "RightHand": (0, 0, 0),
+                "LeftHand": (0, 0, 0)}
     return {"loop": True, "priority": PORTE_IDLE,
-            "keys": [key(0, arms(0), CUBIC), key(1.2, arms(4), CUBIC), key(2.4, arms(0))]}
+            "keys": [key(0, arms(0), CUBIC), key(1.2, arms(5), CUBIC), key(2.4, arms(0))]}
 
 
 def combo1():
-    """Jab de esquerda: o corpo enrola para a direita, o punho dispara com um passo curto e fica parado no impacto."""
-    load = finish(pose(GUARD, TUCK_R, body((0, -10, 0, 0, -0.08, 0.12), (8, -16, 8), (-6, -10, 12)),
-                       UpperTorso=(4, -16, 0), LeftUpperArm=(38, 0, 30), LeftLowerArm=(130, 0, 0)))
-    base = pose(GUARD, TUCK_R, body((0, -14, 0, 0, -0.2, -0.5), (30, -44, 14), (-22, -14, 30)),
-                UpperTorso=(-11, -32, 0))
-    hit = finish(punch(base, "L", lift=9, elbow=0))
-    hold = finish(punch(pose(base, UpperTorso=(-9, -29, 0)), "L", lift=7, elbow=4))
-    settle = finish(punch(pose(base, UpperTorso=(-7, -26, 0), LowerTorso=(0, -12, 0, 0, -0.16, -0.42)), "L",
-                          lift=4, elbow=12))
-    return {
-        "loop": False,
-        "priority": ACTION2,
-        "keys": [key(0, pose(GUARD, STAND), CUBIC), key(0.05, load), key(0.085, hit, CUBIC, FREIA, [("Impacto", "E:leve")]),
-                 key(0.13, hold), key(0.2, settle, CUBIC), key(0.36, pose(GUARD, STAND))],
-    }
+    """Jab de esquerda: o punho da frente recua um tico, dispara reto com um passo curto e volta rápido."""
+    load = finish(guard_arms(pose(upper(UpperTorso=(-3, -10, 0)), body((0, -6, 0, 0, -0.08, 0.1), (8, -16, 8),
+                                                                        (-6, -10, 12))), lead=(-0.32, 0.76, -1.0)))
+    step = body((0, -14, 0, 0, -0.2, -0.5), (30, -44, 14), (-22, -14, 30))
+    hit = finish(strike(pose(upper(UpperTorso=(-11, -32, 0)), step), "L", (-0.02, 1.32, -2.55)))
+    hold = finish(strike(pose(upper(UpperTorso=(-9, -29, 0)), step), "L", (-0.02, 1.3, -2.47)))
+    back = finish(guard_arms(pose(upper(UpperTorso=(-7, -22, 0)), body((0, -8, 0, 0, -0.1, -0.25), (14, -22, 8),
+                                                                       (-10, -8, 14))), lead=(-0.36, 0.86, -1.5)))
+    return {"loop": False, "priority": ACTION2, "keys": [
+        key(0, REST, CUBIC), key(0.04, load), key(0.085, hit, CUBIC, FREIA, [("Impacto", "E:leve")]),
+        key(0.13, hold), key(0.22, back, CUBIC), key(0.36, REST)]}
 
 
 def combo2():
-    """Direto de direita: o quadril gira inteiro, o calcanhar de trás sobe e o braço passa do ponto."""
-    load = finish(pose(GUARD, TUCK_L, body((0, -14, 0, 0, -0.1, 0.14), (10, -18, 8), (-4, -12, 12)),
-                       UpperTorso=(3, -20, 0), RightUpperArm=(32, 0, -22), RightLowerArm=(132, 0, 0)))
-    base = pose(GUARD, TUCK_L, body((0, 22, 0, 0, -0.24, -0.6), (32, -48, 16), (-24, -18, 34)),
-                UpperTorso=(-13, 40, 0))
-    hit = finish(punch(base, "R", lift=9, elbow=0))
-    hold = finish(punch(pose(base, UpperTorso=(-11, 37, 0)), "R", lift=7, elbow=3))
-    settle = finish(punch(pose(base, UpperTorso=(-8, 32, 0), LowerTorso=(0, 18, 0, 0, -0.2, -0.5)), "R", lift=4,
-                          elbow=12))
-    return {
-        "loop": False,
-        "priority": ACTION2,
-        "keys": [key(0, pose(GUARD, STAND), CUBIC), key(0.05, load), key(0.09, hit, CUBIC, FREIA, [("Impacto", "D:leve")]),
-                 key(0.135, hold), key(0.21, settle, CUBIC), key(0.38, pose(GUARD, STAND))],
-    }
+    """Direto de direita: o corpo enrola para a direita, o quadril gira inteiro, o calcanhar de trás sobe e o punho
+    cruza até a linha do meio."""
+    load = finish(guard_arms(pose(upper(UpperTorso=(-2, -26, 0)), body((0, -10, 0, 0, -0.1, 0.12), (10, -18, 8),
+                                                                       (-4, -12, 12))), rear=(0.64, 0.72, -0.35)))
+    step = body((0, 22, 0, 0, -0.24, -0.6), (32, -48, 16), (-24, -18, 34))
+    hit = finish(strike(pose(upper(UpperTorso=(-13, 40, 0)), step), "R", (0.02, 1.32, -2.7)))
+    hold = finish(strike(pose(upper(UpperTorso=(-11, 37, 0)), step), "R", (0.02, 1.3, -2.62)))
+    back = finish(guard_arms(pose(upper(UpperTorso=(-8, 12, 0)), body((0, 10, 0, 0, -0.12, -0.3), (16, -24, 8),
+                                                                      (-12, -10, 16))), rear=(0.44, 0.86, -1.15)))
+    return {"loop": False, "priority": ACTION2, "keys": [
+        key(0, REST, CUBIC), key(0.05, load), key(0.09, hit, CUBIC, FREIA, [("Impacto", "D:leve")]),
+        key(0.135, hold), key(0.23, back, CUBIC), key(0.38, REST)]}
 
 
 def combo3():
-    """Finalizador: agacha fundo e sobe na ponta dos pés num gancho de esquerda que termina com o braço lá em cima."""
-    load = finish(pose(GUARD, TUCK_R, body((0, 18, 0, 0, -0.55, 0.05), (40, -78, 36), (35, -74, 38), spread=6),
-                       UpperTorso=(-16, 22, 0), LeftUpperArm=(12, 0, 14), LeftLowerArm=(100, 0, 0)), pitch=4)
-    up = body((0, -18, 0, 0, 0.35, -0.35), (6, -4, -28), (-12, -6, -24))
-    hit = finish(pose(GUARD, up, UpperTorso=(14, -28, 0), LeftUpperArm=(162, 0, 10), LeftLowerArm=(12, 0, 0),
-                      RightUpperArm=(-15, 0, -22), RightLowerArm=(96, 0, 0)), pitch=22)
-    hold = finish(pose(hit, UpperTorso=(12, -26, 0), LeftUpperArm=(158, 0, 10), LeftLowerArm=(16, 0, 0)), pitch=20)
-    drop = finish(pose(hold, body((0, -14, 0, 0, 0.08, -0.3), (12, -18, 4), (-8, -12, 8)), UpperTorso=(6, -18, 0),
-                       LeftUpperArm=(140, 0, 12), LeftLowerArm=(30, 0, 0)), pitch=10)
-    return {
-        "loop": False,
-        "priority": ACTION2,
-        "keys": [key(0, pose(GUARD, STAND), CUBIC, SUAVE), key(0.08, load), key(0.135, hit, CUBIC, FREIA,
-                                                                                 [("Impacto", "E:final")]),
-                 key(0.185, hold, CUBIC), key(0.33, drop, CUBIC), key(0.6, pose(GUARD, STAND))],
-    }
+    """Finalizador: agacha fundo com o punho esquerdo lá embaixo e sobe num uppercut com pulo (os pés saem do chão);
+    cai agachado com o braço ainda alto."""
+    crouch = body((0, 14, 0, 0, -0.55, 0.05), (40, -78, 36), (35, -74, 38), spread=6)
+    load = finish(place_fist(place_fist(pose(upper(UpperTorso=(-18, 20, -6)), crouch), "R", CHIN_R), "L",
+                             (-0.85, 0.35, -0.8)), pitch=6)
+    air = body((0, -16, 0, 0, 0.55, -0.4), (14, -24, -30), (-6, -30, -26))
+    hit = finish(place_fist(place_fist(pose(upper(UpperTorso=(12, -30, 4)), air), "R", (0.58, 0.9, -0.5)), "L",
+                            (-0.15, 3.25, -1.35), UP_START), pitch=24)
+    apex = pose(air, LowerTorso=(0, -16, 0, 0, 0.6, -0.42))
+    hold = finish(place_fist(place_fist(pose(upper(UpperTorso=(10, -28, 4)), apex), "R", (0.58, 0.92, -0.5)), "L",
+                             (-0.15, 3.3, -1.3), UP_START), pitch=22)
+    land = finish(guard_arms(pose(upper(UpperTorso=(-8, -18, 0)), body((0, -10, 0, 0, -0.32, -0.35), (34, -60, 26),
+                                                                       (20, -50, 26), spread=4)),
+                             lead=(-0.3, 1.9, -1.4)), pitch=4)
+    return {"loop": False, "priority": ACTION2, "keys": [
+        key(0, REST, CUBIC, SUAVE), key(0.08, load), key(0.135, hit, CUBIC, FREIA, [("Impacto", "E:final")]),
+        key(0.2, hold, CUBIC), key(0.34, land, CUBIC), key(0.6, REST)]}
 
 
 def palma_poses():
-    """As 4 poses da Palma de Ferro (carga, golpe, impacto parado, volta): servem também ao fim da Rajada."""
-    load = finish(pose(GUARD, body((0, -28, 0, 0, -0.25, 0.28), (18, -6, -10), (24, -48, 24)),
-                       UpperTorso=(6, -36, 0), RightUpperArm=(-35, 0, -12), RightLowerArm=(120, 0, 0),
-                       LeftUpperArm=(84, 0, 14), LeftLowerArm=(16, 0, 0)), follow=0.8)
-    base = pose(GUARD, body((0, 26, 0, 0, -0.5, -1.0), (50, -80, 28), (-36, -10, 38)), UpperTorso=(-18, 44, 0),
-                LeftUpperArm=(-25, 0, 18), LeftLowerArm=(100, 0, 0))
-    hit = finish(punch(base, "R", lift=17, elbow=0))
-    hold = finish(punch(pose(base, UpperTorso=(-17, 42, 0)), "R", lift=15, elbow=2))
-    settle = finish(punch(pose(base, UpperTorso=(-13, 36, 0), LowerTorso=(0, 22, 0, 0, -0.44, -0.9)), "R", lift=10,
-                          elbow=10))
+    """As 4 poses da Palma de Ferro (carga, golpe, impacto parado, volta): servem também ao fim da Rajada. Soco do
+    kung fu: o punho direito recolhe no quadril com a esquerda apontando o alvo; no golpe, a direita sai do quadril num
+    passo enorme e a esquerda volta para o quadril."""
+    coil = body((0, -28, 0, 0, -0.25, 0.28), (18, -6, -10), (24, -48, 24))
+    load = finish(strike(pose(upper(UpperTorso=(4, -38, 0)), coil), "L", (-0.35, 1.35, -1.9), guard=HIP_R),
+                  follow=0.8)
+    lunge = body((0, 26, 0, 0, -0.5, -1.0), (50, -80, 28), (-36, -10, 38))
+    hit = finish(strike(pose(upper(UpperTorso=(-18, 44, 0)), lunge), "R", (0.05, 1.3, -3.1), guard=HIP_L))
+    hold = finish(strike(pose(upper(UpperTorso=(-17, 42, 0)), lunge), "R", (0.05, 1.28, -3.02), guard=HIP_L))
+    settle = finish(strike(pose(upper(UpperTorso=(-13, 36, 0)), body((0, 22, 0, 0, -0.44, -0.9), (44, -70, 26),
+                                                                      (-30, -10, 34))), "R", (0.1, 1.25, -2.7),
+                           guard=HIP_L))
     return load, hit, hold, settle
 
 
 def palma():
-    """Palma de Ferro: puxa a direita lá atrás (o punho junta força), avança num passo enorme e congela no impacto.
+    """Palma de Ferro: puxa a direita para o quadril, avança num passo enorme e congela no impacto.
     A "Carga" vai num quadro em 0,02 s: marcador no tempo 0 pode não disparar."""
     load, hit, hold, settle = palma_poses()
-    return {
-        "loop": False,
-        "priority": ACTION2,
-        "keys": [key(0, pose(GUARD, STAND)), key(0.02, pose(GUARD, STAND), CUBIC, FREIA, [("Carga", "D")]),
-                 key(0.09, load, CUBIC, ACELERA), key(0.145, hit, CUBIC, FREIA, [("Impacto", "D:pesado")]),
-                 key(0.21, hold), key(0.36, settle, CUBIC), key(0.62, pose(GUARD, STAND))],
-    }
+    return {"loop": False, "priority": ACTION2, "keys": [
+        key(0, REST), key(0.02, REST, CUBIC, FREIA, [("Carga", "D")]), key(0.09, load, CUBIC, ACELERA),
+        key(0.145, hit, CUBIC, FREIA, [("Impacto", "D:pesado")]), key(0.21, hold), key(0.36, settle, CUBIC),
+        key(0.62, REST)]}
 
 
 def chute():
     """Chute Giratório: agacha girando para a direita, salta numa volta inteira para a esquerda com a perna direita
-    esticada e cai agachado."""
+    esticada e cai agachado, já em guarda."""
     arms_out = {"RightUpperArm": (25, 0, 70), "RightLowerArm": (30, 0, 0), "LeftUpperArm": (25, 0, -70),
                 "LeftLowerArm": (30, 0, 0)}
     leg_out = {"RightUpperLeg": (5, 0, 88), "RightLowerLeg": (-4, 0, 0), "RightFoot": (0, 0, 0),
@@ -321,83 +410,77 @@ def chute():
     def spin(angle, lift, tilt):
         return pose(GUARD, STAND, arms_out, leg_out, LowerTorso=(0, angle, tilt, 0, lift, 0), UpperTorso=(0, 0, 6))
 
-    crouch = pose(GUARD, TUCK_R, TUCK_L, body((0, -28, 0, 0, -0.42, 0), (38, -66, 28), (38, -66, 28)),
-                  UpperTorso=(-10, -10, 0))
+    crouch = guard_arms(pose(upper(UpperTorso=(-10, -10, 0)), body((0, -28, 0, 0, -0.42, 0), (38, -66, 28),
+                                                                    (38, -66, 28))), lead=(-0.42, 0.72, -1.1))
     chamber = pose(GUARD, STAND, arms_out, LowerTorso=(0, 55, 8, 0, 0.25, 0), UpperTorso=(0, 0, 4),
                    RightUpperLeg=(60, 0, 20), RightLowerLeg=(-95, 0, 0), LeftUpperLeg=(10, 0, 0),
                    LeftLowerLeg=(-15, 0, 0), LeftFoot=(10, 0, 0))
-    land = pose(GUARD, body((0, 385, 6, 0, -0.38, 0), (36, -64, 28), (34, -60, 26)), UpperTorso=(-8, 0, 0))
+    land = guard_arms(pose(upper(UpperTorso=(-8, -10, 0)), body((0, 385, 6, 0, -0.38, 0), (36, -64, 28),
+                                                                (34, -60, 26))))
     # a volta em passos de até 90°: a interpolação entre duas poses pega o caminho mais curto
-    return {
-        "loop": False,
-        "priority": ACTION2,
-        "keys": [
-            key(0, pose(GUARD, STAND), CUBIC),
-            key(0.07, finish(crouch)),
-            key(0.12, finish(chamber, follow=0)),
-            key(0.18, finish(spin(145, 0.45, 16), follow=0)),
-            key(0.22, finish(spin(200, 0.48, 16), follow=0), marks=[("Impacto", "giro")]),
-            key(0.27, finish(spin(270, 0.45, 16), follow=0)),
-            key(0.33, finish(spin(345, 0.3, 12), follow=0)),
-            key(0.39, finish(land), CUBIC),
-            key(0.56, pose(GUARD, STAND)),
-        ],
-    }
+    return {"loop": False, "priority": ACTION2, "keys": [
+        key(0, REST, CUBIC),
+        key(0.07, finish(crouch)),
+        key(0.12, finish(chamber, follow=0)),
+        key(0.18, finish(spin(145, 0.45, 16), follow=0)),
+        key(0.22, finish(spin(200, 0.48, 16), follow=0), marks=[("Impacto", "giro")]),
+        key(0.27, finish(spin(270, 0.45, 16), follow=0)),
+        key(0.33, finish(spin(345, 0.3, 12), follow=0)),
+        key(0.39, finish(land), CUBIC),
+        key(0.56, REST)]}
 
 
 def rajada():
-    """Rajada de Cem Punhos: base larga e parada (o servidor trava o andar), socos alternados a cada 0,1 s em alturas
-    variadas e o direto grande da Palma no fim."""
-    stance = body((0, 0, 0, 0, -0.32, -0.15), (26, -50, 22), (-10, -32, 30), spread=12)
-    keys = [key(0, pose(GUARD, STAND), CUBIC), key(0.05, finish(pose(GUARD, stance, UpperTorso=(-6, 0, 0))))]
+    """Rajada de Cem Punhos: base larga e baixa (cavalo; o servidor trava o andar), socos alternados a cada 0,1 s em
+    alturas variadas, o outro punho recolhido no peito, e o soco grande da Palma no fim."""
+    stance = body((0, 0, 0, 0, -0.38, -0.15), (30, -58, 26), (-8, -38, 34), spread=14)
+    chamber = {"L": (-0.55, 0.78, -0.45), "R": (0.55, 0.78, -0.45)}
+    targets = [(-0.05, 1.35, -2.45), (0.05, 1.1, -2.5), (-0.1, 1.55, -2.35), (0.1, 1.25, -2.55), (-0.05, 1.0, -2.45),
+               (0.0, 1.45, -2.4)]
+    ready = finish(guard_arms(pose(upper(UpperTorso=(-8, 0, 0)), stance), lead=chamber["L"], rear=chamber["R"]))
+    keys = [key(0, REST, CUBIC), key(0.05, ready)]
     t = 0.1
     n = 0
     while t < 1.26:
-        lift = (0, 10, -6, 4, 14, -2)[n % 6]  # altura variada: parece mais rápido e menos robótico
-        sway = 6 if n % 2 == 0 else -6
-        root = (0, sway, 0, 0, -0.32, -0.15 - 0.05 * (n % 2))
+        target = targets[n % len(targets)]
+        lean = -10 - min(n, 8) * 0.6  # vai se inclinando para a frente
         if n % 2 == 0:
-            base = pose(GUARD, TUCK_R, stance, LowerTorso=root, UpperTorso=(-9, -20, 0))
-            p, side = punch(base, "L", lift=lift, elbow=4), "E"
+            base = pose(upper(UpperTorso=(lean, -20, 0)), stance, LowerTorso=(0, -6, 0, 0, -0.38, -0.2))
+            p, side = strike(base, "L", target, guard=chamber["R"]), "E"
         else:
-            base = pose(GUARD, TUCK_L, stance, LowerTorso=root, UpperTorso=(-9, 22, 0))
-            p, side = punch(base, "R", lift=lift, elbow=4), "D"
+            base = pose(upper(UpperTorso=(lean, 22, 0)), stance, LowerTorso=(0, 6, 0, 0, -0.38, -0.15))
+            p, side = strike(base, "R", target, guard=chamber["L"]), "D"
         keys.append(key(round(t, 3), finish(p), marks=[("Impacto", f"{side}:rajada")]))
         t += 0.1
         n += 1
     load, hit, hold, settle = palma_poses()
-    keys.append(key(1.33, load, CUBIC, ACELERA, [("Carga", "D")]))  # puxa a direita lá atrás
+    keys.append(key(1.33, load, CUBIC, ACELERA, [("Carga", "D")]))  # puxa a direita para o quadril
     keys.append(key(1.42, hit, CUBIC, FREIA, [("Impacto", "D:pesado")]))  # o golpe que empurra
     keys.append(key(1.5, hold))
     keys.append(key(1.62, settle, CUBIC))
-    keys.append(key(1.88, pose(GUARD, STAND)))
+    keys.append(key(1.88, REST))
     return {"loop": False, "priority": ACTION2, "keys": keys}
 
 
 def foco():
     """Foco Interior: junta os punhos no peito, agacha tremendo enquanto a energia converge e explode abrindo o peito
     com os braços para baixo e as pernas abertas."""
-    together_arms = {"RightUpperArm": (42, 0, -44), "RightLowerArm": (100, 0, 0), "LeftUpperArm": (42, 0, 44),
-                     "LeftLowerArm": (100, 0, 0)}
-
     def gather(depth, shake):
         hip, knee, ankle = 18 + 10 * depth, -34 - 21 * depth, 16 + 11 * depth
-        return finish(pose(GUARD, together_arms, body((0, 0, 0, 0, -0.15 - 0.15 * depth, 0), (hip, knee, ankle),
-                                                      (hip, knee, ankle), spread=8),
-                           UpperTorso=(-8 - 2 * depth, 0, shake)), pitch=-16)
+        p = pose(upper(UpperTorso=(-8 - 2 * depth, 0, shake)),
+                 body((0, 0, 0, 0, -0.15 - 0.15 * depth, 0), (hip, knee, ankle), (hip, knee, ankle), spread=8))
+        return finish(guard_arms(p, lead=(-0.17, 0.7 - 0.05 * depth, -0.8), rear=(0.17, 0.7 - 0.05 * depth, -0.8)),
+                      pitch=-16)
 
-    burst = finish(pose(GUARD, body((0, 0, 0, 0, -0.2, 0), (10, -24, 14), (10, -24, 14), spread=20),
-                        UpperTorso=(14, 0, 0), RightUpperArm=(-12, 0, 38), RightLowerArm=(80, 0, 0),
-                        LeftUpperArm=(-12, 0, -38), LeftLowerArm=(80, 0, 0)), pitch=12)
+    burst = finish(guard_arms(pose(upper(UpperTorso=(14, 0, 0)), body((0, 0, 0, 0, -0.2, 0), (10, -24, 14),
+                                                                      (10, -24, 14), spread=20)),
+                              lead=(-1.75, 0.45, -0.45), rear=(1.75, 0.45, -0.45)), pitch=12)
     hold = pose(burst, UpperTorso=(12, 0, 0))
-    return {
-        "loop": False,
-        "priority": ACTION2,
-        "keys": [key(0, pose(GUARD, STAND), CUBIC), key(0.1, gather(0, 0), marks=[("Carga", "foco")]),
-                 key(0.2, gather(0.4, 2.5)), key(0.28, gather(0.6, -2.5)), key(0.36, gather(0.8, 2.5)),
-                 key(0.46, gather(1, -1), CUBIC, ACELERA), key(0.52, burst, CUBIC, FREIA, [("Impacto", "foco")]),
-                 key(0.64, hold, CUBIC), key(0.86, pose(GUARD, STAND))],
-    }
+    return {"loop": False, "priority": ACTION2, "keys": [
+        key(0, REST, CUBIC), key(0.1, gather(0, 0), marks=[("Carga", "foco")]),
+        key(0.2, gather(0.4, 2.5)), key(0.28, gather(0.6, -2.5)), key(0.36, gather(0.8, 2.5)),
+        key(0.46, gather(1, -1), CUBIC, ACELERA), key(0.52, burst, CUBIC, FREIA, [("Impacto", "foco")]),
+        key(0.64, hold, CUBIC), key(0.86, REST)]}
 
 
 ANIMATIONS = {
@@ -414,20 +497,6 @@ ANIMATIONS = {
 
 
 # ---------------------------------------------------------------------------------------------------------- rbxmx
-def matrix(x, y, z):
-    """CFrame.Angles(x, y, z) em graus = Rx · Ry · Rz (linhas da matriz)."""
-    ax, ay, az = (math.radians(v) for v in (x, y, z))
-    cx, sx, cy, sy, cz, sz = math.cos(ax), math.sin(ax), math.cos(ay), math.sin(ay), math.cos(az), math.sin(az)
-    rx = [[1, 0, 0], [0, cx, -sx], [0, sx, cx]]
-    ry = [[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]]
-    rz = [[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]]
-
-    def mul(a, b):
-        return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
-
-    return mul(mul(rx, ry), rz)
-
-
 def num(v):
     v = round(v, 6)
     return "0" if v == 0 else repr(v)
@@ -534,10 +603,38 @@ def conferir():
                 print(f"{name:18} t={k['t']:<5} {mark_value:10} punho D {r}  punho E {l}")
 
 
+def to_json(anims):
+    """Prévia: as animações num JSON que o Studio monta como KeyframeSequence (mesmas poses, pesos e marcadores do
+    .rbxmx). `anims` = {nome: animação}."""
+    import json
+
+    out = {"parent": PARENT, "anims": {}}
+    for name, anim in anims.items():
+        keyed = set()
+        for k in anim["keys"]:
+            keyed.update(k["pose"])
+        out["anims"][name] = {
+            "loop": anim["loop"],
+            "priority": anim["priority"],
+            "keyed": sorted(keyed),
+            "keys": [{"t": k["t"], "e": k["ease"], "d": k["dir"],
+                      "p": {part: [round(v, 4) for v in (tuple(spec) + (0, 0, 0))[:6]]
+                            for part, spec in k["pose"].items()},
+                      "m": k["marks"]} for k in anim["keys"]],
+        }
+    return json.dumps(out, separators=(",", ":"))
+
+
 def main():
     args = sys.argv[1:]
     if args == ["--conferir"]:
         conferir()
+        return
+    if args and args[0] == "--json":
+        names = args[2:] or list(ANIMATIONS)
+        with open(args[1], "w", encoding="utf-8") as f:
+            f.write(to_json({name: ANIMATIONS[name]() for name in names}))
+        print(f"{args[1]}: {', '.join(names)}")
         return
     out = OUT_DEFAULT
     if args and not args[0] in ANIMATIONS:
