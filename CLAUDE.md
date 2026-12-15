@@ -263,6 +263,15 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     `AttackFxController` ficou só com o `kit` usado pelos dois controllers. Vídeos em `build/videos-vfx/v9/`. Medido: o
     script `Animate` padrão para e DESTRÓI toda faixa que já toca quando começa (~0,3 s depois do respawn): o porte
     tocado no carregamento morria sem aviso (o `AttackAnimationController` religa o porte a cada 0,5 s se parar).
+    **v4 (14/12, "melhore as animações do lutador"):** as poses saem de PONTOS do punho, não de ângulos à mão: `reach`
+    (IK do ombro e do cotovelo por busca) e `strike` (soco de braço esticado mirando um ponto além do alvo). Medido no
+    avatar de referência: a manopla (~1,45 stud) é maior que a cabeça e o queixo fica em y ≈ 0,95 (espaço da raiz):
+    punho na altura do queixo tapa o rosto inteiro de frente, então a guarda deixa os punhos na frente do peito
+    (`LEAD`/`REAR`). O porte só dobra o cotovelo (o ombro segue o andar padrão). Prévia sem subir nada:
+    `python scripts/animacoes-lutador.py --json SAIDA.json [nomes]` e, no cliente do Play,
+    `KeyframeSequenceProvider:RegisterKeyframeSequence` (funciona no Play; devolve um id temporário) em cópias locais do
+    personagem, congeladas num tempo (`AdjustSpeed(0)` + `TimePosition`). O HTTP local é bloqueado pela lista do
+    Assistente: o JSON vai colado no código (compacte os números).
     Texto abaixo = v2 (a lógica dos marcadores, cores e sons continua; o que era do AttackFxController agora é do
     FighterFxController).
     O `client/Controllers/AttackFxController` escuta o `AnimationPlayed` do Animator de CADA jogador e liga o
