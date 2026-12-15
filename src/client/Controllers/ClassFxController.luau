@@ -671,9 +671,24 @@ local function onSwordCharge(character: Model, value: string)
 	end
 end
 
+-- Raios rasteiros: `count` raios saem de `origin` pelo chão, em leque, um logo depois do outro (o "anel" de choque das
+-- habilidades com aura elétrica, no lugar dos anéis entalhados que pareciam redemoinho).
+local function groundBolts(origin: Vector3, count: number, near: number, far: number, color: Color3, width: number)
+	local turn = rng:NextNumber(0, math.pi * 2)
+	for k = 1, count do
+		local angle = turn + (k / count + rng:NextNumber(-0.04, 0.04)) * math.pi * 2
+		local reach = rng:NextNumber(near, far)
+		local tip = origin + Vector3.new(math.cos(angle) * reach, 0.3, math.sin(angle) * reach)
+		task.delay(0.02 + k * 0.02, function()
+			Vfx.lightning(origin + Vector3.new(0, 0.3, 0), tip, color, width, 0.32)
+		end)
+	end
+end
+
 -- Bastião: a espada finca no chão e um raio cai do céu nela; outros raios correm pelo chão a partir da lâmina (a aura do
--- corpo é elétrica: Attribute Aura). Domo de colmeia, espinhos, anéis, círculo e pedras. As duas paredes de luz que
--- giravam aqui saíram (13/12, o designer: "tira esse redemoinho"); os anéis ficam parados pelo mesmo motivo.
+-- corpo é elétrica: Attribute Aura). Domo de colmeia, espinhos, círculo parado e pedras. Sem redemoinho (designer,
+-- 13 e 14/12): saíram as duas paredes de luz que giravam, os anéis de choque (a malha Anime_Onda é uma espiral
+-- entalhada: mesmo parada, lê como redemoinho) e o giro do círculo rúnico.
 local function onBastionPlant(character: Model)
 	local root = partOf(character, "HumanoidRootPart")
 	if not root then
@@ -697,24 +712,14 @@ local function onBastionPlant(character: Model)
 		local from = blade + Vector3.new(rng:NextNumber(-3, 3), 20, rng:NextNumber(-3, 3))
 		Vfx.lightning(from, blade, COLORS.Amarelo, 0.22, 0.3)
 	end)
-	local turn = rng:NextNumber(0, math.pi * 2)
-	for k = 1, 6 do
-		local angle = turn + (k / 6 + rng:NextNumber(-0.05, 0.05)) * math.pi * 2
-		local reach = rng:NextNumber(4.5, 6.5)
-		local tip = blade + Vector3.new(math.cos(angle) * reach, 0.3, math.sin(angle) * reach)
-		task.delay(0.02 + k * 0.025, function()
-			Vfx.lightning(blade + Vector3.new(0, 0.3, 0), tip, COLORS.Ouro, 0.16, 0.32)
-		end)
-	end
+	groundBolts(blade, 8, 4.5, 7, COLORS.Ouro, 0.16)
 	Vfx.burst(CFrame.new(blade + Vector3.new(0, 0.5, 0)), "eletrico", 8, COLORS.Amarelo, { scale = 1.2 })
 	Vfx.dome(floor, 5.5, COLORS.Ouro, 0.75)
-	Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.2, 0)), 1, 9, COLORS.Ouro, 0.5, { spin = 0 })
-	Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.25, 0)), 1, 6, COLORS.Amarelo, 0.4, { start = 0.3, spin = 0 })
 	if Players:GetPlayerFromCharacter(character) == localPlayer or Vfx.near(blade, 25) then
 		Vfx.shake(1.2, 0.3)
 	end
 	Vfx.spikes(floor, 8, 4.4, 2.6, COLORS.Amarelo, 0.9)
-	Vfx.rune(CFrame.new(floor + Vector3.new(0, 0.15, 0)), 5.5, COLORS.Ouro, 1.3, 1.5)
+	Vfx.rune(CFrame.new(floor + Vector3.new(0, 0.15, 0)), 5.5, COLORS.Ouro, 1.3, 0)
 	Vfx.crater(floor + root.CFrame.LookVector * 1.5, 1.4, 5, 1.2)
 	Vfx.burst(kit.towards(floor, UP), "faisca", 20, COLORS.Ouro, { spread = 40 })
 	Vfx.burst(kit.towards(floor, UP), "fumaca", 5, DUST, { spread = 80, scale = 0.7 })
@@ -1664,11 +1669,22 @@ local function onArcherMarker(character: Model, name: string, value: string)
 			Vfx.burst(CFrame.new(bow), "faisca", 12, COLORS.Ouro, { scale = 0.7 })
 		end
 	elseif name == "Aura" and value == "veloz" and root then
+		-- a aura acende: raios sobem do chão em volta do corpo e correm pelo chão (sem o tornado e sem os anéis
+		-- entalhados, que pareciam redemoinho: designer, 14/12)
 		AttackSounds.play("Brilho", root.Position)
 		local floor = kit.floorBelow(character, root)
-		Vfx.tornado(CFrame.new(floor), 3, 7, COLORS.Verde, 0.7, { spin = 14 })
-		Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.3, 0)), 1, 8, COLORS.Verde, 0.45)
-		Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.35, 0)), 1, 5.5, COLORS.Azul, 0.35, { start = 0.25 })
+		local turn = rng:NextNumber(0, math.pi * 2)
+		for k = 1, 4 do
+			local angle = turn + k / 4 * math.pi * 2
+			local foot = floor + Vector3.new(math.cos(angle) * 1.3, 0.2, math.sin(angle) * 1.3)
+			local top = root.Position
+				+ Vector3.new(math.cos(angle) * 0.6, rng:NextNumber(2.2, 3.4), math.sin(angle) * 0.6)
+			task.delay(k * 0.03, function()
+				Vfx.lightning(foot, top, if k % 2 == 0 then COLORS.Azul else COLORS.Verde, 0.18, 0.35)
+			end)
+		end
+		groundBolts(floor, 6, 3.5, 5.5, COLORS.Verde, 0.13)
+		Vfx.burst(CFrame.new(root.Position), "eletrico", 6, COLORS.Verde, { scale = 1 })
 		Vfx.burst(kit.towards(root.Position, UP), "risco", 16, COLORS.Verde, { spread = 30 })
 		Vfx.flash(root.Position, COLORS.Verde, 16, 3, 0.5)
 	end
