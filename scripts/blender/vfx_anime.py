@@ -331,6 +331,165 @@ def raio(col, name, seed, branches=2):
     return out
 
 
+def _bezier(a, b, c, t):
+    return tuple((1 - t) ** 2 * a[i] + 2 * (1 - t) * t * b[i] + t * t * c[i] for i in range(3))
+
+
+# Punho gigante da Rajada de Cem Punhos (14/12; o designer: "6 punhos gigantes atravessando o alvo de várias direções").
+# Mão fechada com a palma para baixo, os nós para a frente (-Z do Roblox) e o polegar por baixo dos dedos; o antebraço
+# curto vira 3 línguas afiadas atrás (+Z). Peças de metaball (forma INTEIRA e sólida, sem buracos de ruído: as auras
+# picotadas foram reprovadas). Origem no meio do punho; ~1,1 de largura.
+FIST_FINGERS = (  # x do dedo, quanto ele avança (o médio e o indicador são mais compridos), raio
+    (-0.37, 0.0, 0.118),
+    (-0.125, 0.04, 0.128),
+    (0.125, 0.03, 0.128),
+    (0.37, -0.03, 0.112),
+)
+FIST_TONGUES = (  # (meio da curva, ponta) das línguas de trás, no espaço do Roblox
+    ((0.0, 0.32, 1.9), (0.0, 0.55, 3.05)),
+    ((-0.42, -0.1, 1.8), (-0.62, -0.32, 2.65)),
+    ((0.42, -0.1, 1.8), (0.62, -0.32, 2.75)),
+)
+
+
+def punho(col, name, grow=0.0, resolution=0.025, smooth=8):
+    """Punho fechado de energia. grow = quanto engordar cada peça (a casca de fora usa a mesma forma, mais gorda)."""
+    mb = bpy.data.metaballs.new(name)
+    mb.resolution = resolution
+    mb.render_resolution = resolution
+    mb.threshold = 0.6
+
+    def element(kind, co, radius, size=None, rotation=None, stiffness=2.2):
+        e = mb.elements.new(type=kind)
+        e.co = LB.rb(*co)
+        e.radius = radius + grow
+        e.stiffness = stiffness
+        if size:
+            e.size_x, e.size_y, e.size_z = size
+        if rotation is not None:
+            e.rotation = rotation
+        return e
+
+    def capsule(a, b, radius, stiffness=2.2):
+        pa, pb = LB.rb(*a), LB.rb(*b)
+        mid = (pa + pb) / 2
+        axis = pb - pa
+        e = mb.elements.new(type="CAPSULE")
+        e.co = mid
+        e.radius = radius + grow
+        e.stiffness = stiffness
+        e.size_x = axis.length / 2
+        e.rotation = Vector((1, 0, 0)).rotation_difference(axis.normalized())
+        return e
+
+    # costas da mão (a palma fica para baixo), um bloco arredondado
+    element("CUBE", (0.0, 0.0, 0.08), 0.34, size=(0.3, 0.12, 0.16))
+    for x, ahead, r in FIST_FINGERS:
+        front = -0.34 - ahead
+        element("BALL", (x, 0.15, front + 0.06), r * 1.75)  # nó do dedo (em cima, na frente)
+        capsule((x, 0.1, front), (x, -0.2, front + 0.03), r * 1.45)  # o dedo dobrado, de frente
+        capsule((x, -0.24, front + 0.06), (x, -0.25, -0.02), r * 1.3)  # por baixo, voltando para a palma
+    capsule((-0.52, -0.08, 0.12), (-0.16, -0.33, -0.3), 0.17)  # polegar por baixo do indicador e do médio
+    capsule((0.0, -0.02, 0.3), (0.0, 0.0, 1.05), 0.42, stiffness=1.8)  # pulso e antebraço
+    for mid, tip in FIST_TONGUES:
+        start = (0.0, 0.0, 0.95)
+        steps = 16
+        for k in range(steps):
+            t0, t1 = k / steps, (k + 1) / steps
+            radius = 0.34 * (1 - t0) ** 1.1 + 0.03
+            capsule(_bezier(start, mid, tip, t0), _bezier(start, mid, tip, t1), radius, stiffness=1.2)
+
+    holder = bpy.data.objects.new(name + "_Meta", mb)
+    col.objects.link(holder)
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(holder.evaluated_get(dg))
+    bpy.data.objects.remove(holder, do_unlink=True)
+    bpy.data.metaballs.remove(mb)
+    me.name = name
+    ob = bpy.data.objects.new(name, me)
+    col.objects.link(ob)
+    if smooth:
+        s = ob.modifiers.new("Suave", "SMOOTH")
+        s.factor = 0.5
+        s.iterations = smooth
+    d = ob.modifiers.new("Reduz", "DECIMATE")
+    d.ratio = min(1.0, 2600 / max(1, len(me.polygons) * 2))
+    dg = bpy.context.evaluated_depsgraph_get()
+    final = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+    ob.modifiers.clear()
+    ob.data = final
+    bpy.data.meshes.remove(me)
+    final.name = name
+    for poly in final.polygons:
+        poly.use_smooth = True
+    return ob
+
+
+FIST_LIGHT = (-0.35, 0.85, -0.4)  # luz "pintada" no punho (Roblox): de cima, um pouco da frente e da esquerda
+FIST_BANDS = (0.72, 0.42)  # tom acima de 0,72 = claro; acima de 0,42 = meio; o resto = escuro (embaixo e nos vãos)
+
+
+def punho_tons(col, base, prefix):
+    """Divide o punho em 3 malhas por TOM de face (a técnica dos cristais do lobby: Neon liso apagaria a forma e o
+    punho viraria uma silhueta). Tom = luz de cima x (1 - oclusão): os vãos entre os dedos, embaixo dos nós e o
+    polegar ficam escuros. Devolve [claro, meio, escuro]; `base` é apagado."""
+    import bmesh
+    from mathutils.bvhtree import BVHTree
+
+    me = base.data
+    bvh = BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
+    light = LB.rb(*FIST_LIGHT).normalized()
+    golden = math.pi * (3 - math.sqrt(5))
+    dirs = []
+    for k in range(48):  # direções espalhadas na esfera (Fibonacci), as mesmas para todas as faces
+        z = 1 - 2 * (k + 0.5) / 48
+        r = math.sqrt(1 - z * z)
+        dirs.append(Vector((math.cos(golden * k) * r, math.sin(golden * k) * r, z)))
+    tone = []
+    for poly in me.polygons:
+        n = poly.normal
+        origin = poly.center + n * 0.004
+        hits = total = 0
+        for d in dirs:
+            cos = d.dot(n)
+            if cos <= 0.05:
+                continue
+            total += cos
+            loc, _, _, dist = bvh.ray_cast(origin, d, 0.4)
+            if loc is not None:
+                hits += cos
+        occlusion = hits / total if total else 0.0
+        lit = 0.4 + 0.6 * max(0.0, n.dot(light))
+        tone.append(lit * (1 - 0.85 * occlusion))
+    parts = []
+    for band, label in enumerate(("Claro", "Meio", "Escuro")):
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.faces.ensure_lookup_table()
+        drop = []
+        for face in bm.faces:
+            value = tone[face.index]
+            mine = (
+                value > FIST_BANDS[0]
+                if band == 0
+                else (FIST_BANDS[1] < value <= FIST_BANDS[0] if band == 1 else value <= FIST_BANDS[1])
+            )
+            if not mine:
+                drop.append(face)
+        bmesh.ops.delete(bm, geom=drop, context="FACES")
+        out = bpy.data.meshes.new(prefix + label)
+        bm.to_mesh(out)
+        bm.free()
+        for poly in out.polygons:
+            poly.use_smooth = True
+        ob = bpy.data.objects.new(prefix + label, out)
+        col.objects.link(ob)
+        parts.append(ob)
+    bpy.data.objects.remove(base, do_unlink=True)
+    bpy.data.meshes.remove(me)
+    return parts
+
+
 def build_all():
     col = LB.collection("VFX_Anime")
     obs = [
@@ -353,6 +512,9 @@ def build_all():
     # Escolhida no Blender aberto (13/12) entre 3 desenhos: faixas finas (freq 7) e compridas (vfreq 0,5)
     for k in range(1, 5):
         obs.append(aura(col, "Aura%d" % k, 40 + k, 0.45, freq=7.0, vfreq=0.5, fade=0.55))
+    # punho gigante da Rajada (14/12): 3 tons de face + casca de fora, todos com a mesma origem (o meio do punho)
+    obs += punho_tons(col, punho(col, PREFIX + "PunhoBase"), PREFIX + "Punho")
+    obs.append(punho(col, PREFIX + "PunhoCasca", grow=0.07))
     return obs
 
 
@@ -376,6 +538,12 @@ PREVIEW = {  # malha -> (cor, coluna, linha, escala)
     "Raio3": ((0.4, 0.8, 1.0), 3, 1, 7.0),
     "Raio4": ((0.4, 0.8, 1.0), 3, 1, 7.0),
 }
+PREVIEW.update({
+    "PunhoClaro": ((1.0, 0.96, 0.8), 2, 1, 2.2),
+    "PunhoMeio": ((1.0, 0.78, 0.2), 2, 1, 2.2),
+    "PunhoEscuro": ((0.75, 0.32, 0.05), 2, 1, 2.2),
+    "PunhoCasca": ((0.0, 0.0, 0.0), 2, 1, 0.0),  # a casca não entra na prévia (cobriria os tons)
+})
 for _k in range(1, 5):
     PREVIEW["Raio%dBrilho" % _k] = (PREVIEW["Raio%d" % _k][0], 3, PREVIEW["Raio%d" % _k][2], 7.0)
     PREVIEW["Aura%d" % _k] = ((1.0, 0.62, 0.08), 3, 1, 1.6)

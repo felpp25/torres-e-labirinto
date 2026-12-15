@@ -111,6 +111,11 @@ local ANIME: { [string]: { center: Vector3, size: Vector3 } } = {
 	CorteMeio = { center = Vector3.new(0.059, -0.051, -0.466), size = Vector3.new(1.894, 0.097, 1.076) },
 	CorteNucleo = { center = Vector3.new(0.061, -0.036, -0.448), size = Vector3.new(1.862, 0.07, 1.089) },
 	Onda = { center = Vector3.new(-0.001, 0.02, 0.009), size = Vector3.new(1.963, 0.04, 1.975) },
+	-- punho gigante da Rajada (14/12): 3 tons de face (claro, meio, escuro) e a casca de fora; origem no meio do punho
+	PunhoCasca = { center = Vector3.new(0.001, 0.062, 1.276), size = Vector3.new(1.335, 1.058, 3.63) },
+	PunhoClaro = { center = Vector3.new(-0.002, 0.123, 1.277), size = Vector3.new(1.263, 0.876, 3.535) },
+	PunhoEscuro = { center = Vector3.new(-0.002, 0.07, 1.285), size = Vector3.new(1.263, 0.981, 3.519) },
+	PunhoMeio = { center = Vector3.new(-0.009, 0.087, 1.257), size = Vector3.new(1.248, 0.923, 3.495) },
 	Raio1 = { center = Vector3.new(-0.053, 0.024, -0.501), size = Vector3.new(0.223, 0.133, 1.006) },
 	Raio2 = { center = Vector3.new(-0.008, 0.022, -0.5), size = Vector3.new(0.103, 0.098, 1.006) },
 	Raio3 = { center = Vector3.new(-0.019, 0.0, -0.5), size = Vector3.new(0.22, 0.125, 1.005) },
