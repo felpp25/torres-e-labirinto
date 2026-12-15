@@ -15,7 +15,10 @@
 
 local Debris: Debris = game:GetService("Debris")
 local Players: Players = game:GetService("Players")
+local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Balance = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Balance")
+local Abilities = require(Balance:WaitForChild("Abilities"))
 local AttackAnimationController = require(script.Parent.AttackAnimationController)
 local AttackFxController = require(script.Parent.AttackFxController)
 local AttackSounds = require(script.Parent.Parent:WaitForChild("AttackSounds"))
@@ -31,7 +34,9 @@ local COLORS = {
 	Lilas = Color3.fromHex("B79AFF"),
 }
 local WHITE = COLORS.Branco
+local BLACK = Color3.new(0, 0, 0)
 local DUST = Color3.fromRGB(214, 196, 168)
+local SMOKE_GRAY = Color3.fromRGB(196, 198, 212)
 local UP = Vector3.yAxis
 local VISUAL_NAME = "EquipamentoVisual" -- peça no corpo (GearVisualService)
 
@@ -109,7 +114,7 @@ local STRENGTHS: { [string]: Strength } = {
 		sphere = 0,
 		star = 0.45,
 		streaks = 3,
-		sparks = 1,
+		sparks = 0, -- a Rajada não tem nada elétrico (designer, 14/12: "não precisa colocar os raios")
 		bolts = 0,
 		ghosts = 2,
 		ground = 0,
@@ -143,6 +148,36 @@ local STRENGTHS: { [string]: Strength } = {
 	},
 }
 
+-- O golpe grande do fim da Rajada: o mesmo peso da Palma, sem faíscas elétricas nem raios.
+local RAJADA_FINAL: Strength = table.clone(STRENGTHS.pesado)
+RAJADA_FINAL.sparks = 0
+RAJADA_FINAL.bolts = 0
+
+-- Rajada de Cem Punhos (ultimate), v2 (14/12; o designer: "6 punhos gigantes atravessando o alvo de várias direções,
+-- mais chamativo, efeito de fumaça e partículas, não precisa colocar os raios"). Cada punho nasce no marcador
+-- "Gigante" (1 a 6) da animação, chega ao alvo GIANT_IN depois (a hora dos golpes 2 a 7 do servidor, um a cada 0,2 s),
+-- para um instante e sai do outro lado sumindo. Malhas Anime_Punho* (scripts/blender/vfx_anime.py): 3 tons de face em
+-- Neon (claro em cima, a cor no meio, escuro embaixo e entre os dedos: com um tom só, o punho virava uma silhueta) e a
+-- casca de fora, que vira o "eco" que cresce no impacto.
+local GIANT_SCALE = 4.2 -- a malha tem ~1,26 de largura: punho de ~5,3 studs, maior que o personagem (3,4 ficava pequeno)
+local GIANT_IN = 0.1 -- s do marcador até o punho chegar ao alvo
+local GIANT_HOLD = 0.05 -- s quase parado no alvo (o peso do impacto)
+local GIANT_OUT = 0.16 -- s atravessando e sumindo do outro lado
+local GIANT_FROM = 16 -- studs do alvo de onde ele vem
+local GIANT_PAST = 9 -- studs depois do alvo até onde ele vai
+-- De onde vem cada punho, no espaço do Lutador no começo da Rajada (x direita, y cima, z para trás: o alvo fica em -z).
+local GIANT_FROM_DIRS: { Vector3 } = {
+	Vector3.new(-1, 0.3, 0.2), -- da esquerda
+	Vector3.new(1, 0.4, 0.1), -- da direita, um pouco de cima
+	Vector3.new(-0.2, 1, 0.3), -- de cima (martelo)
+	Vector3.new(0.7, -0.5, 0.3), -- de baixo, saindo do chão (gancho)
+	Vector3.new(-0.6, 0.55, -0.7), -- de trás do alvo, pela esquerda
+	Vector3.new(0.2, 0.3, 1), -- por cima do ombro do Lutador, reto: o maior, antes do golpe final
+}
+local GIANT_SIZES: { number } = { 1, 1, 1.05, 1, 1, 1.35 }
+local GIANT_COLORS: { Color3 } = { COLORS.Azul, COLORS.Rosa, COLORS.Lilas, COLORS.Azul, COLORS.Rosa, COLORS.Amarelo }
+local GIANT_TRAIL_LIFE = 0.22
+
 local SPIN_RADIUS = 7 -- Balance/Abilities SpinKick.range: a onda no chão mostra a área do golpe
 local GHOST_LIFE = 0.16
 local TRAIL_LIFE = 0.14
@@ -152,6 +187,10 @@ local localPlayer = Players.LocalPlayer
 local rng = Random.new()
 local wired: { [AnimationTrack]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local rajadaStep: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+-- Rajada em curso de cada personagem: o espaço do Lutador no começo (o servidor fixa a direção no início) e o alvo.
+type Barrage = { frame: CFrame, target: Model?, point: Vector3 }
+local barrages: { [Model]: Barrage } = setmetatable({}, { __mode = "k" }) :: any
 
 local FighterFxController = {}
 
@@ -325,8 +364,9 @@ local function ghostFists(character: Model, side: string, direction: Vector3, co
 	end
 end
 
--- Energia juntando no punho (Palma e o golpe grande da Rajada): brilho preso na mão e faíscas elétricas estalando.
-local function chargeFist(character: Model, side: string, palette: Palette)
+-- Energia juntando no punho (Palma e o golpe grande da Rajada): brilho preso na mão e faíscas elétricas estalando (na
+-- Rajada, pontinhos de luz subindo no lugar das faíscas: ela não tem nada elétrico).
+local function chargeFist(character: Model, side: string, palette: Palette, electric: boolean)
 	local hand = partOf(character, if side == "D" then "RightHand" else "LeftHand")
 	if not hand then
 		return
@@ -338,6 +378,10 @@ local function chargeFist(character: Model, side: string, palette: Palette)
 	local glow = Vfx.emitter(attachment, "brilho", palette.main, { scale = 0.4, life = 1.6 })
 	glow.LockedToPart = true
 	glow:Emit(1)
+	if not electric then
+		Vfx.burst(CFrame.new(hand.Position), "pontos", 10, palette.main, { spread = 60, scale = 0.8 })
+		return
+	end
 	local crackle = Vfx.emitter(attachment, "eletrico", palette.accent, { scale = 0.7 })
 	crackle.LockedToPart = true
 	crackle.Rate = 40
@@ -346,6 +390,298 @@ local function chargeFist(character: Model, side: string, palette: Palette)
 	task.delay(0.14, function()
 		crackle.Enabled = false
 	end)
+end
+
+-- ===== Rajada de Cem Punhos: punhos gigantes =====
+
+-- Alvo da Rajada: o mob mais perto dentro da área do golpe (Balance/Abilities HundredFists: alcance e largura à
+-- frente); sem mob, um ponto à frente do Lutador.
+local function barrageOf(character: Model, root: BasePart): Barrage
+	local def = Abilities.HundredFists
+	local range = if def and def.kind == "Barrage" then def.range else 7
+	local width = if def and def.kind == "Barrage" then def.width else 6
+	local look = root.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	flat = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
+	local frame = CFrame.lookAt(root.Position, root.Position + flat)
+	local center = root.Position + flat * (range * 0.5)
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character, kit.folder() }
+	local best: Model? = nil
+	local bestDistance = math.huge
+	local box = CFrame.lookAt(center, center + flat)
+	for _, part in workspace:GetPartBoundsInBox(box, Vector3.new(width, 10, range), params) do
+		local model = part:FindFirstAncestorWhichIsA("Model")
+		while model and model:GetAttribute("MobId") == nil do
+			model = model:FindFirstAncestorWhichIsA("Model")
+		end
+		if model then
+			local distance = (model:GetPivot().Position - root.Position).Magnitude
+			if distance < bestDistance then
+				best, bestDistance = model, distance
+			end
+		end
+	end
+	return { frame = frame, target = best, point = root.Position + flat * 4.5 + Vector3.new(0, 0.6, 0) }
+end
+
+-- Onde o alvo está agora (os punhos seguem o mob se ele se mexer).
+local function barragePoint(barrage: Barrage): Vector3
+	local model = barrage.target
+	if model and model.Parent then
+		local hrp = model:FindFirstChild("HumanoidRootPart")
+		return if hrp and hrp:IsA("BasePart") then hrp.Position else model:GetPivot().Position
+	end
+	return barrage.point
+end
+
+-- Começo da Rajada: o chão estoura em volta do Lutador (anel parado, fumaça em roda, pontinhos subindo).
+local function barrageOpening(character: Model, root: BasePart, isLocal: boolean)
+	local palette = PALETTES.RajadaDeCemPunhos
+	local floor = kit.floorBelow(character, root)
+	Vfx.ring(CFrame.new(floor + Vector3.new(0, 0.15, 0)), 1, 8, palette.main, 0.42)
+	task.delay(0.06, function()
+		Vfx.ring(CFrame.new(floor + Vector3.new(0, 0.2, 0)), 0.6, 5.5, palette.accent, 0.34)
+	end)
+	local ring = kit.shapePart(CFrame.new(floor + Vector3.new(0, 0.5, 0)), Vector3.new(3, 0.5, 3), 1.6)
+	local dust = Vfx.emitter(ring, "fumaca", DUST, { scale = 1.2, speed = 1.2, life = 1.2 })
+	dust.Shape = Enum.ParticleEmitterShape.Cylinder
+	dust.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+	dust.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
+	dust:Emit(16)
+	Vfx.burst(CFrame.new(floor), "pontos", 18, palette.main, { spread = 30, scale = 1.2, speed = 1.4 })
+	Vfx.burst(CFrame.new(floor + Vector3.new(0, 1, 0)), "lasca", 8, palette.accent, { scale = 1.1, speed = 1.3 })
+	Vfx.flash(root.Position, palette.main, 16, 3, 0.35)
+	if isLocal then
+		kit.fovKick()
+		Vfx.shake(0.6, 0.2)
+	end
+end
+
+-- Impacto de um punho gigante no alvo: anéis abrindo de frente para o punho, estrela, faíscas e riscos saindo do
+-- outro lado, fumaça clara para a frente e escura por trás (contraste), lascas e luz.
+local function giantImpact(
+	point: Vector3,
+	travel: Vector3,
+	color: Color3,
+	accent: Color3,
+	size: number,
+	isLocal: boolean
+)
+	AttackSounds.play("HitPesado", point, rng:NextNumber(0.92, 1.05))
+	local across = kit.towards(point, travel)
+	Vfx.ring(across, 0.8 * size, 6.5 * size, color, 0.3)
+	task.delay(0.05, function()
+		Vfx.ring(across, 0.5 * size, 4.6 * size, accent, 0.26)
+	end)
+	Vfx.burst(CFrame.new(point), "impacto", 1, color, { scale = 1.5 * size })
+	Vfx.burst(CFrame.new(point), "brilho", 1, WHITE:Lerp(color, 0.4), { scale = 0.8 * size })
+	Vfx.burst(across, "faisca", 16, accent, { spread = 55, scale = 1.3 * size, speed = 1.2 })
+	Vfx.burst(across, "risco", 10, color, { spread = 35, scale = 1.1 * size })
+	Vfx.burst(across, "fumaca", 8, WHITE:Lerp(color, 0.4), {
+		spread = 70,
+		scale = 1.3 * size,
+		speed = 1.3,
+		color2 = SMOKE_GRAY,
+	})
+	Vfx.burst(kit.towards(point, -travel), "sombra", 6, color:Lerp(BLACK, 0.82), { spread = 90, scale = 1.4 * size })
+	Vfx.burst(CFrame.new(point), "lasca", 8, accent, { scale = 1.2 * size, speed = 1.6 })
+	Vfx.flash(point, color, 18 * size, 4, 0.25)
+	if isLocal then
+		Vfx.shake(0.5 * size, 0.18)
+	end
+end
+
+-- Eco do punho no impacto: a casca pisca na cor de destaque e some. Curto e transparente de propósito: com 0,3 s,
+-- crescendo até 1,55× e começando em 0,35, o eco do 6º punho parecia um 7º punho (vídeo de 14/12).
+local function giantEcho(frame: CFrame, scale: number, accent: Color3)
+	local echo = Vfx.mesh("Anime_PunhoCasca", 0.3, "")
+	if not echo then
+		return
+	end
+	Vfx.run(0.18, function(_t: number, alpha: number)
+		local s = scale * (1.05 + 0.25 * Vfx.outCubic(alpha))
+		Vfx.place(echo, frame, Vector3.new(s, s, s))
+		Vfx.paint(echo, accent, 0.55 + 0.45 * alpha)
+	end)
+end
+
+-- Rastro e fumaça presos ao punho enquanto ele voa (a fumaça fica no ar: as partículas não andam com ele).
+local function giantWake(holder: BasePart, scale: number, color: Color3, accent: Color3): () -> ()
+	local half = 0.5 * scale
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(-half, 0, 0)
+	a0.Parent = holder
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(half, 0, 0)
+	a1.Parent = holder
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Lifetime = GIANT_TRAIL_LIFE
+	trail.MinLength = 0.2
+	trail.FaceCamera = true
+	trail.LightEmission = 1
+	trail.LightInfluence = 0
+	trail.Brightness = 1.4
+	trail.Color = ColorSequence.new(WHITE:Lerp(color, 0.6), accent)
+	trail.Transparency = kit.seq({ { 0, 0.4 }, { 1, 1 } })
+	trail.WidthScale = kit.seq({ { 0, 1 }, { 1, 0.15 } })
+	trail.Parent = holder
+	local wrist = Instance.new("Attachment")
+	wrist.Position = Vector3.new(0, 0, 0.9 * scale) -- atrás do punho, no antebraço (+Z = para trás)
+	wrist.Parent = holder
+	-- fumaça GRANDE e espalhada: o punho anda ~2,3 studs entre duas partículas; pequenas (1,2 stud) saíam como um colar
+	-- de bolinhas enfileiradas (medido no vídeo de 14/12)
+	local dark = Vfx.emitter(wrist, "sombra", color:Lerp(BLACK, 0.82), { scale = 1.6, speed = 1.2 })
+	dark.Rate = 30
+	dark.Enabled = true
+	local light =
+		Vfx.emitter(wrist, "fumaca", WHITE:Lerp(color, 0.35), { scale = 1.4, speed = 0.9, color2 = SMOKE_GRAY })
+	light.Rate = 26 -- com 45 a fumaça escondia o punho seguinte
+	light.Enabled = true
+	local dots = Vfx.emitter(wrist, "pontos", color, { scale = 1.1, speed = 0.6 })
+	dots.Rate = 50
+	dots.Enabled = true
+	return function()
+		trail.Enabled = false
+		dark.Enabled = false
+		light.Enabled = false
+		dots.Enabled = false
+	end
+end
+
+-- Um punho gigante (`index` de 1 a 6): vem de longe acelerando, para um instante no alvo e sai do outro lado sumindo.
+local function giantFist(character: Model, index: number, isLocal: boolean)
+	local barrage = barrages[character]
+	local fromLocal = GIANT_FROM_DIRS[index]
+	if not barrage or not fromLocal then
+		return
+	end
+	local from = barrage.frame:VectorToWorldSpace(fromLocal.Unit)
+	local travel = -from
+	local color = GIANT_COLORS[index]
+	local accent = GIANT_COLORS[index % #GIANT_COLORS + 1]
+	local size = GIANT_SIZES[index] or 1
+	local scale = GIANT_SCALE * size
+	local total = GIANT_IN + GIANT_HOLD + GIANT_OUT
+	local layers: { { fx: Vfx.MeshFx, color: Color3 } } = {}
+	local tones: { { name: string, color: Color3 } } = {
+		-- o Neon clareia muito: com o claro a 22% da cor, o punho saía branco e só as línguas tinham cor
+		{ name = "Anime_PunhoClaro", color = WHITE:Lerp(color, 0.55) },
+		{ name = "Anime_PunhoMeio", color = color },
+		{ name = "Anime_PunhoEscuro", color = color:Lerp(BLACK, 0.5) },
+	}
+	for _, tone in tones do
+		local fx = Vfx.mesh(tone.name, total + 0.1, "")
+		if fx then
+			table.insert(layers, { fx = fx, color = tone.color })
+		end
+	end
+	if #layers == 0 then
+		return -- cache sem as malhas do punho (scripts/classes-vfx-modelos.luau)
+	end
+	local up = if math.abs(travel.Y) > 0.9 then barrage.frame.LookVector else UP
+	local function frameAt(position: Vector3): CFrame
+		return CFrame.lookAt(position, position + travel, up)
+	end
+	local start = barragePoint(barrage) + from * GIANT_FROM
+	local holder = kit.shapePart(frameAt(start), Vector3.one, total + GIANT_TRAIL_LIFE + 1)
+	local stopWake = giantWake(holder, scale, color, accent)
+	local impacted = false
+	local stopped = false
+	Vfx.run(total, function(t: number)
+		local target = barragePoint(barrage)
+		local position: Vector3
+		local s: number
+		local transparency: number
+		if t < GIANT_IN then
+			local k = Vfx.inQuad(t / GIANT_IN) -- acelera chegando
+			position = target + from * GIANT_FROM * (1 - k)
+			s = scale * (0.7 + 0.3 * k)
+			transparency = 0.45 * (1 - k)
+		elseif t < GIANT_IN + GIANT_HOLD then
+			local k = (t - GIANT_IN) / GIANT_HOLD
+			position = target + travel * 0.8 * k
+			s = scale * (1 + 0.06 * k)
+			transparency = 0
+		else
+			local k = Vfx.ramp(t, GIANT_IN + GIANT_HOLD, total)
+			position = target + travel * (0.8 + (GIANT_PAST - 0.8) * Vfx.outCubic(k))
+			s = scale * (1.06 + 0.15 * k)
+			transparency = k ^ 1.5
+		end
+		local frame = frameAt(position)
+		for _, layer in layers do
+			Vfx.place(layer.fx, frame, Vector3.new(s, s, s))
+			Vfx.paint(layer.fx, layer.color, transparency)
+		end
+		if holder.Parent then
+			holder.CFrame = frame
+		end
+		if not impacted and t >= GIANT_IN then
+			impacted = true
+			giantImpact(target, travel, color, accent, size, isLocal)
+			giantEcho(frameAt(target), scale, accent)
+			if index == #GIANT_FROM_DIRS then
+				-- o último (o maior) estoura numa esfera e avisa o golpe final
+				Vfx.sphere(target, 0.6, 3.2 * size, color, 0.3, { hold = 0.1 })
+				if isLocal then
+					kit.screenLines()
+					kit.fovKick()
+				end
+			end
+		end
+		if not stopped and t >= total - 0.04 then
+			stopped = true
+			stopWake()
+		end
+	end)
+end
+
+-- Golpe final da Rajada (o soco da Palma no fim): além do golpe pesado no punho, o alvo explode em fumaça e luz.
+local function barrageFinale(character: Model, isLocal: boolean)
+	local barrage = barrages[character]
+	if not barrage then
+		return
+	end
+	local palette = PALETTES.RajadaDeCemPunhos
+	local point = barragePoint(barrage)
+	AttackSounds.play("Estrondo", point)
+	Vfx.sphere(point, 0.8, 4.4, palette.main, 0.42, { hold = 0.15 })
+	Vfx.ring(kit.towards(point, barrage.frame.LookVector), 1, 10, palette.main, 0.4)
+	task.delay(0.07, function()
+		Vfx.ring(kit.towards(point, barrage.frame.LookVector), 0.8, 7, palette.accent, 0.34)
+	end)
+	local ignore: { Instance } = { kit.folder(), character }
+	if barrage.target then
+		table.insert(ignore, barrage.target)
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(point, Vector3.new(0, -14, 0), params)
+	local floor = if hit then hit.Position + Vector3.new(0, 0.5, 0) else point - Vector3.new(0, 2.5, 0)
+	local ring = kit.shapePart(CFrame.new(floor), Vector3.new(4, 0.5, 4), 2)
+	local dust = Vfx.emitter(ring, "fumaca", DUST, { scale = 1.3, speed = 1.5, life = 1.3 })
+	dust.Shape = Enum.ParticleEmitterShape.Cylinder
+	dust.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+	dust.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
+	dust:Emit(14)
+	Vfx.burst(CFrame.new(point), "sombra", 8, palette.main:Lerp(BLACK, 0.82), { scale = 1.7, speed = 1.4 })
+	Vfx.burst(CFrame.new(point), "fumaca", 7, WHITE:Lerp(palette.main, 0.4), {
+		scale = 1.5,
+		speed = 1.6,
+		color2 = SMOKE_GRAY,
+	})
+	Vfx.burst(CFrame.new(point), "faisca", 26, palette.accent, { scale = 1.5, speed = 1.4 })
+	Vfx.burst(CFrame.new(point), "lasca", 16, palette.main, { scale = 1.4, speed = 2 })
+	Vfx.burst(CFrame.new(point), "pontos", 20, palette.accent, { scale = 1.3, speed = 1.6 })
+	Vfx.flash(point, palette.main, 24, 5, 0.45)
+	if isLocal then
+		Vfx.shake(1.4, 0.35)
+	end
 end
 
 -- Foco Interior, parte 1: riscos e brilhos convergindo para o peito (uma esfera que segue o tronco) e o círculo rúnico
@@ -478,6 +814,11 @@ local function onImpact(character: Model, track: AnimationTrack, move: string, v
 		return
 	end
 	local side: string = sideText
+	local rajadaFinal = move == "RajadaDeCemPunhos" and strengthText == "pesado"
+	if rajadaFinal then
+		strength = RAJADA_FINAL
+		barrageFinale(character, isLocal)
+	end
 	local hand = partOf(character, if side == "D" then "RightHand" else "LeftHand")
 	local forearm = partOf(character, if side == "D" then "RightLowerArm" else "LeftLowerArm")
 	if not hand or not forearm then
@@ -535,7 +876,7 @@ local function onCharge(character: Model, move: string, value: string)
 	if value == "foco" then
 		chargeFocus(character, palette)
 	elseif value == "D" or value == "E" then
-		chargeFist(character, value, palette)
+		chargeFist(character, value, palette, move ~= "RajadaDeCemPunhos")
 	end
 end
 
@@ -618,9 +959,20 @@ local function onTrackPlayed(character: Model, track: AnimationTrack, isLocal: b
 		track:GetMarkerReachedSignal("Carga"):Connect(function(value: string)
 			onCharge(character, move, value)
 		end)
+		track:GetMarkerReachedSignal("Gigante"):Connect(function(value: string)
+			local index = tonumber(value)
+			if index then
+				giantFist(character, index, isLocal)
+			end
+		end)
 	end
 	if move == "RajadaDeCemPunhos" then
 		rajadaStep[character] = 0
+		local root = partOf(character, "HumanoidRootPart")
+		if root then
+			barrages[character] = barrageOf(character, root)
+			barrageOpening(character, root, isLocal)
+		end
 	end
 	local swing = SWING_SOUNDS[move]
 	local body = partOf(character, "HumanoidRootPart")

@@ -450,7 +450,11 @@ def rajada():
         else:
             base = pose(upper(UpperTorso=(lean, 22, 0)), stance, LowerTorso=(0, 6, 0, 0, -0.38, -0.15))
             p, side = strike(base, "R", target, guard=chamber["L"]), "D"
-        keys.append(key(round(t, 3), finish(p), marks=[("Impacto", f"{side}:rajada")]))
+        marks = [("Impacto", f"{side}:rajada")]
+        if n % 2 == 0 and n < 12:
+            # punho gigante n/2 + 1 (FighterFxController): chega ao alvo 0,1 s depois, nos golpes 2 a 7 do servidor
+            marks.append(("Gigante", str(n // 2 + 1)))
+        keys.append(key(round(t, 3), finish(p), marks=marks))
         t += 0.1
         n += 1
     load, hit, hold, settle = palma_poses()
