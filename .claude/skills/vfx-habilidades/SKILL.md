@@ -164,6 +164,22 @@ só no próprio jogador); antecipação antes do golpe grande (círculo rúnico,
   ele saía ONDULADO; poucos pontos (26) com trechos retos e um tranco aleatório por ponto dão as quebras secas.
 - **Superfície plana na malha (onda, redemoinho):** dê uma inclinação mínima (cone de 0,04), senão a caixa tem
   espessura 0 e a MeshPart não escala.
+- **Forma sólida que precisa ser RECONHECIDA (punho gigante da Rajada, 14/12):**
+  - **Modelagem:** metaballs no `vfx_anime.py` (`punho`): palma, nós e dedos, polegar, antebraço e 3 línguas de
+    cápsulas em curva Bézier. Depois vira malha, leva Smooth ×8 e é reduzida a ~2600 triângulos.
+  - **Tons:** o Neon puro chapa a forma numa silhueta. O `punho_tons` separa as faces em 3 malhas pelo tom (luz do
+    Roblox na normal × oclusão por raios), como os cristais do lobby, e o jogo pinta cada uma:
+    - claro = `WHITE:Lerp(cor, 0.55)`; com 0,22, o punho saía branco e só as línguas tinham cor;
+    - meio = a cor;
+    - escuro = `cor:Lerp(preto, 0.5)`.
+  - **Tamanho:** com escala 3,4 o punho ficava do tamanho do personagem; com 4,2 ele lê como "gigante".
+- **Fumaça presa a algo rápido:** se a peça anda mais entre duas partículas do que o tamanho delas, a fumaça vira um
+  colar de bolinhas enfileiradas. O punho anda a ~160 studs/s: com partículas de 1,2 stud a 70/s, as bolinhas
+  apareciam. O que deu certo: partícula grande (`scale` 1,4 a 1,7) com `speed` ~1 e Rate baixo (26 a 30).
+  - Com Rate 45 a 60, a nuvem escondia o punho seguinte.
+  - No golpe final, 7 a 14 de cada tipo bastam.
+- **Eco (cópia da malha que cresce no impacto):** precisa ser curto e transparente: 0,18 s, de 1,05× a 1,3×,
+  transparência a partir de 0,55. Com 0,3 s até 1,55×, o eco do último punho parecia mais um punho.
 - **Textura em MeshPart de efeito: SÓ `SurfaceAppearance`.** `TextureID` cobre a cor da peça (sai tudo branco);
   `SpecialMesh` com `VertexColor` tinge mas ignora o alfa (sai um bloco). A SA com `AlphaMode = Transparency`
   recorta pelo alfa E tinge por `SurfaceAppearance.Color`. Melhor visual: `EmissiveMaskContent` = a mesma textura,

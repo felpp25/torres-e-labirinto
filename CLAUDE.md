@@ -272,6 +272,17 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     `KeyframeSequenceProvider:RegisterKeyframeSequence` (funciona no Play; devolve um id temporário) em cópias locais do
     personagem, congeladas num tempo (`AdjustSpeed(0)` + `TimePosition`). O HTTP local é bloqueado pela lista do
     Assistente: o JSON vai colado no código (compacte os números).
+    **Ult = 6 punhos gigantes (14/12, pedido do designer: "atravessar o alvo de várias direções", fumaça e partículas,
+    SEM raios):**
+    - Marcadores `Gigante` = "1".."6" na Rajada (asset `101337404889752` rev. 5), nos socos de 0,1 a 1,1 s. Cada punho
+      chega 0,1 s depois, nos golpes 2 a 7 do servidor; o 8º é a Palma do fim (`barrageFinale`). Nada mudou no balanço.
+    - O `FighterFxController` acha o alvo no cliente (mob mais perto com `MobId` na caixa da `HundredFists`) e faz cada
+      punho vir de uma direção (`GIANT_FROM_DIRS`, no espaço do Lutador). Cada punho: chega acelerando de 16 studs,
+      para 0,05 s, sai 9 studs do outro lado e some.
+    - Malha `Anime_Punho*` (asset `87819124324262` rev. 5): 3 tons de face e a casca. Não usa raio nem partícula
+      "eletrico".
+    - Vídeos: `build/videos-vfx/v11/` (`rajada-6-punhos.mp4`; `lutador-v4-golpes.mp4` = combo, Palma, Chute e Foco
+      da v4). Place v387.
     Texto abaixo = v2 (a lógica dos marcadores, cores e sons continua; o que era do AttackFxController agora é do
     FighterFxController).
     O `client/Controllers/AttackFxController` escuta o `AnimationPlayed` do Animator de CADA jogador e liga o
