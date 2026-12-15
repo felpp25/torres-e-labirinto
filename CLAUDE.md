@@ -272,6 +272,9 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     `KeyframeSequenceProvider:RegisterKeyframeSequence` (funciona no Play; devolve um id temporário) em cópias locais do
     personagem, congeladas num tempo (`AdjustSpeed(0)` + `TimePosition`). O HTTP local é bloqueado pela lista do
     Assistente: o JSON vai colado no código (compacte os números).
+    **Animações e efeitos das 4 classes FECHADOS em 14/12** (designer: "finalizamos então as animações e as classes.
+    Muito bom."): Lutador v4 + ult de punhos gigantes, Guerreiro, Mago e Arqueiro sem giro. Mexer de novo só se ele
+    pedir.
     **Ult = 6 punhos gigantes (14/12, pedido do designer: "atravessar o alvo de várias direções", fumaça e partículas,
     SEM raios):**
     - Marcadores `Gigante` = "1".."6" na Rajada (asset `101337404889752` rev. 5), nos socos de 0,1 a 1,1 s. Cada punho
@@ -605,7 +608,7 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     `Remotes.get("CreateCharacter"):FireServer("Warrior" | "Mage" | "Archer")` (o `RestoreProfile` desfaz);
     `"ResetCooldowns"(player)` zera as recargas.
     **VFX das classes (13/12):** biblioteca `client/Vfx.luau` (malhas de efeito, anéis, tornado, raio, partículas em
-    flipbook, flash, tremor, impact frame) usada pelo ClassFxController. **v3, aguardando aprovação:** a técnica dos 6
+    flipbook, flash, tremor, impact frame) usada pelo ClassFxController. **v3 (fechada em 14/12, ver abaixo):** a técnica dos 6
     tutoriais que o designer baixou em `Referencias de VFX/` (raiz, fora do git): malhas ENTALHADAS por ruído
     (`scripts/blender/vfx_anime.py` -> asset `87819124324262` -> `Anime_*` no cache, Neon sem textura) empilhadas em
     tons com uma camada escura (corte, onda, parede, esfera/orbe, tornado, raio) e fumaça preta atrás do brilho. As
