@@ -112,8 +112,9 @@ Flecha de Ícaro. Regras desde então:
 - carga de área = raios da borda até o centro (Explosão Etérea), não vórtice; impacto grande = anéis lisos +
   `groundBolts` + raios do céu em pontos sorteados (Juízo), não parede;
 - nada de `Vfx.spiral` seguindo projétil (saiu da Flecha de Ícaro).
-O que ainda gira e não foi pedido: as espirais do Feixe de Mana e os `shockwave` dos golpes básicos (corte do Guerreiro,
-disparos do Mago e do Arqueiro, FighterFxController). Se ele reclamar de "redemoinho" de novo, comece por eles.
+O que ainda gira FICA, por decisão dele (14/12: "pode deixar assim eu gostei"): as espirais do Feixe de Mana e os
+`shockwave` dos golpes básicos (corte do Guerreiro, disparos do Mago e do Arqueiro, FighterFxController). Não troque
+sem ele pedir.
 
 **AURA = NUVEM DE PARTÍCULAS (tutorial do Twist VFX, assistido em 13/12: quadros + fala transcrita).** A aura bonita
 NÃO é uma forma: são MUITAS partículas pequenas numa cor só (mais o branco) em camadas em volta do corpo, brilhos
