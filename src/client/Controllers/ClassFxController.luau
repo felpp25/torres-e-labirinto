@@ -832,10 +832,11 @@ local function onDragonVerdict(payload: Remotes.SkillFxPayload, lag: number)
 	local stay = 1.6
 	local fadeTime = 0.6
 	Debris:AddItem(sword, delay + stay + fadeTime + 0.2)
-	-- aviso: dois círculos rúnicos, a borda da área subindo e um feixe do céu
-	Vfx.rune(CFrame.new(target + Vector3.new(0, 0.15, 0)), radius, COLORS.Ouro, delay + 0.5, 0.8)
-	Vfx.rune(CFrame.new(target + Vector3.new(0, 0.2, 0)), radius * 0.6, COLORS.Rosa, delay + 0.5, -1.4)
-	Vfx.wall(CFrame.new(target), radius, 2.5, COLORS.Ouro, delay + 0.3, 1)
+	-- aviso: dois círculos rúnicos PARADOS, a borda da área marcada por um anel liso e um feixe do céu (sem a parede
+	-- girando: "redemoinho", designer 14/12)
+	Vfx.rune(CFrame.new(target + Vector3.new(0, 0.15, 0)), radius, COLORS.Ouro, delay + 0.5, 0)
+	Vfx.rune(CFrame.new(target + Vector3.new(0, 0.2, 0)), radius * 0.6, COLORS.Rosa, delay + 0.5, 0)
+	Vfx.ring(CFrame.new(target + Vector3.new(0, 0.3, 0)), radius * 1.15, radius, COLORS.Ouro, delay + 0.3, 1.6)
 	Vfx.pillar(target, 2, 80, COLORS.Ouro, delay + 0.15)
 	AttackSounds.play("Avanco", target + Vector3.new(0, 20, 0), 0.7)
 	-- riscos de velocidade subindo da espada enquanto ela cai
@@ -875,14 +876,37 @@ local function onDragonVerdict(payload: Remotes.SkillFxPayload, lag: number)
 			AttackSounds.play("ImpactoMetal", target)
 			AttackSounds.play("ImpactoMagico", target)
 			AttackSounds.play("Estrondo", target)
-			local ground = CFrame.new(target + Vector3.new(0, 0.3, 0))
-			Vfx.shockwave(ground, 2, radius * 2.3, COLORS.Ouro, 0.7)
-			Vfx.shockwave(ground, 1, radius * 1.6, COLORS.Rosa, 0.55, { start = 0.2 })
-			Vfx.shockwave(ground, 1, radius * 1.1, COLORS.Azul, 0.45, { start = 0.35 })
+			-- anéis LISOS em tempos diferentes (os entalhados eram espirais) e raios pelo chão e do céu no lugar da
+			-- parede que girava
+			Vfx.ring(CFrame.new(target + Vector3.new(0, 0.3, 0)), 2, radius * 2.3, COLORS.Ouro, 0.7, 2.6)
+			task.delay(0.07, function()
+				Vfx.ring(CFrame.new(target + Vector3.new(0, 0.36, 0)), 1, radius * 1.6, COLORS.Rosa, 0.55)
+			end)
+			task.delay(0.14, function()
+				Vfx.ring(CFrame.new(target + Vector3.new(0, 0.42, 0)), 1, radius * 1.1, COLORS.Azul, 0.45)
+			end)
 			-- o sino abre para trás (+Z): olhando para baixo, ele sobe do chão
 			Vfx.boom(CFrame.lookAt(target + Vector3.new(0, 2, 0), target), 7, COLORS.Amarelo, 0.5)
 			Vfx.sphere(target, 2, radius * 1.05, COLORS.Ouro, 0.6, { hold = 0.15 })
-			Vfx.wall(CFrame.new(target), radius * 0.85, 11, COLORS.Amarelo, 0.75, 4)
+			groundBolts(target, 10, radius * 0.6, radius * 1.15, COLORS.Ouro, 0.2)
+			local strikeTurn = rng:NextNumber(0, math.pi * 2)
+			local strikeColors = { COLORS.Amarelo, COLORS.Rosa, COLORS.Azul, COLORS.Ouro, COLORS.Amarelo }
+			for k = 1, #strikeColors do
+				local angle = strikeTurn + k * 2.51 + rng:NextNumber(-0.3, 0.3)
+				local reach = rng:NextNumber(radius * 0.35, radius * 0.8)
+				local spot = target + Vector3.new(math.cos(angle) * reach, 0.3, math.sin(angle) * reach)
+				task.delay(0.04 + k * 0.06, function()
+					local top = spot + Vector3.new(rng:NextNumber(-2, 2), rng:NextNumber(16, 22), rng:NextNumber(-2, 2))
+					Vfx.lightning(top, spot, strikeColors[k], 0.26, 0.3)
+					Vfx.burst(
+						CFrame.new(spot + Vector3.new(0, 0.4, 0)),
+						"eletrico",
+						2,
+						strikeColors[k],
+						{ scale = 1.3 }
+					)
+				end)
+			end
 			Vfx.spikes(target, 12, radius * 0.72, 5.5, COLORS.Ouro, 1.4)
 			Vfx.crater(target, radius * 0.5, 12, 2.4, 10)
 			Vfx.burst(kit.towards(target, UP), "fumaca", 14, DUST, { scale = 1.4, speed = 1.6, spread = 85 })
@@ -1193,23 +1217,26 @@ local function onArcaneWard(payload: Remotes.SkillFxPayload, _lag: number)
 	local floor = floorOf(payload.caster.Character, origin)
 	AttackSounds.play("Protecao", origin)
 	Vfx.dome(floor, radius * 0.55, COLORS.Ciano, 0.9)
-	Vfx.rune(CFrame.new(floor + Vector3.new(0, 0.15, 0)), radius, COLORS.Mana, 1.2, 1, 0.3)
-	Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.2, 0)), 1, radius, COLORS.Ciano, 0.55)
-	Vfx.wall(CFrame.new(floor), radius * 0.45, 5, COLORS.Mana, 0.7)
+	-- círculo PARADO, anel liso e raios pelo chão (antes: anel entalhado e parede girando = "redemoinho", 14/12)
+	Vfx.rune(CFrame.new(floor + Vector3.new(0, 0.15, 0)), radius, COLORS.Mana, 1.2, 0, 0.3)
+	Vfx.ring(CFrame.new(floor + Vector3.new(0, 0.25, 0)), 1, radius, COLORS.Ciano, 0.55)
+	groundBolts(floor, 6, radius * 0.35, radius * 0.6, COLORS.Mana, 0.13)
+	Vfx.burst(CFrame.new(floor + Vector3.new(0, 0.5, 0)), "eletrico", 4, COLORS.Ciano, { scale = 1.2 })
 	Vfx.burst(kit.towards(floor, UP), "faisca", 20, COLORS.Ciano, { spread = 35 })
 	Vfx.flash(origin, COLORS.Ciano, 20, 3, 0.5)
 	local targets: { Model } = payload.targets or {}
 	for _, model in targets do
 		local primary = model.PrimaryPart
 		if primary then
-			Vfx.shockwave(kit.towards(primary.Position, UP), 1, 4, COLORS.Ciano, 0.4)
+			Vfx.ring(kit.towards(primary.Position, UP), 1, 4, COLORS.Ciano, 0.4)
 			Vfx.burst(kit.towards(primary.Position, UP), "faisca", 8, COLORS.Mana, { scale = 0.6, spread = 40 })
 		end
 	end
 end
 
--- Explosão Etérea: dois círculos que giram ao contrário, vórtice puxando para dentro e coluna fina enquanto carrega;
--- depois esfera, domo, pilar de luz, três ondas, cratera, fumaça e "impact frame".
+-- Explosão Etérea: dois círculos parados, raios da borda da área convergindo para o centro e coluna fina enquanto
+-- carrega; depois esfera, domo, pilar de luz, três anéis lisos, cratera, fumaça e "impact frame". (Sem o vórtice e os
+-- círculos girando: "redemoinho", designer 14/12.)
 local function onEtherealBlast(payload: Remotes.SkillFxPayload, lag: number)
 	local target = payload.target
 	if not target then
@@ -1217,10 +1244,23 @@ local function onEtherealBlast(payload: Remotes.SkillFxPayload, lag: number)
 	end
 	local delay = math.max((payload.value or 1) - lag, 0.15)
 	local radius = payload.radius or 15
-	Vfx.rune(CFrame.new(target + Vector3.new(0, 0.15, 0)), radius, COLORS.Mana, delay + 0.4, 0.9)
-	Vfx.rune(CFrame.new(target + Vector3.new(0, 0.2, 0)), radius * 0.55, COLORS.Ciano, delay + 0.4, -1.6)
-	Vfx.tornado(CFrame.new(target), radius * 0.45, 14, COLORS.Lilas, delay + 0.15, { spin = 7, rise = 0.3 })
+	Vfx.rune(CFrame.new(target + Vector3.new(0, 0.15, 0)), radius, COLORS.Mana, delay + 0.4, 0)
+	Vfx.rune(CFrame.new(target + Vector3.new(0, 0.2, 0)), radius * 0.55, COLORS.Ciano, delay + 0.4, 0)
 	Vfx.pillar(target, 0.7, 50, COLORS.Mana, delay)
+	-- raios saindo da borda e indo para o centro, cada vez mais juntos até a explosão
+	local convergeColors = { COLORS.Lilas, COLORS.Ciano, COLORS.Mana }
+	local bolts = math.max(math.floor(delay / 0.09), 4)
+	for k = 1, bolts do
+		task.delay((k - 1) / bolts * delay * 0.9, function()
+			local angle = rng:NextNumber(0, math.pi * 2)
+			local reach = radius * rng:NextNumber(0.75, 1)
+			local edge = target + Vector3.new(math.cos(angle) * reach, 0.35, math.sin(angle) * reach)
+			local core = target + Vector3.new(0, rng:NextNumber(0.6, 2.4), 0)
+			local color = convergeColors[(k - 1) % #convergeColors + 1]
+			Vfx.lightning(edge, core, color, 0.14, 0.22)
+			Vfx.burst(CFrame.new(edge), "eletrico", 1, color, { scale = 0.9 })
+		end)
+	end
 	-- brilhos subindo da área enquanto ela carrega
 	local area = kit.shapePart(
 		CFrame.new(target + Vector3.new(0, 0.3, 0)),
@@ -1244,10 +1284,14 @@ local function onEtherealBlast(payload: Remotes.SkillFxPayload, lag: number)
 		Vfx.sphere(center, 0.5, radius * 0.5, WHITE:Lerp(COLORS.Ciano, 0.3), 0.45, { texture = "", start = 0.15 })
 		Vfx.dome(target, radius * 1.1, COLORS.Ciano, 0.8)
 		Vfx.pillar(target, radius * 0.3, 60, COLORS.Ciano, 0.8)
-		local ground = CFrame.new(target + Vector3.new(0, 0.3, 0))
-		Vfx.shockwave(ground, 2, radius * 2.2, COLORS.Mana, 0.7)
-		Vfx.shockwave(ground, 1, radius * 1.5, COLORS.Ciano, 0.55, { start = 0.2 })
-		Vfx.shockwave(ground, 1, radius * 1.05, COLORS.Rosa, 0.45, { start = 0.35 })
+		Vfx.ring(CFrame.new(target + Vector3.new(0, 0.3, 0)), 2, radius * 2.2, COLORS.Mana, 0.7, 2.6)
+		task.delay(0.07, function()
+			Vfx.ring(CFrame.new(target + Vector3.new(0, 0.36, 0)), 1, radius * 1.5, COLORS.Ciano, 0.55)
+		end)
+		task.delay(0.14, function()
+			Vfx.ring(CFrame.new(target + Vector3.new(0, 0.42, 0)), 1, radius * 1.05, COLORS.Rosa, 0.45)
+		end)
+		groundBolts(target, 8, radius * 0.55, radius * 1.05, COLORS.Lilas, 0.17)
 		Vfx.crater(target, radius * 0.45, 10, 2, 8)
 		Vfx.burst(CFrame.new(center + Vector3.new(0, 2, 0)), "impacto", 1, COLORS.Ciano, { scale = 3 })
 		Vfx.burst(kit.towards(center, UP), "faisca", 40, COLORS.Lilas, { scale = 1.2, speed = 1.4 })
@@ -1406,7 +1450,8 @@ local function onPiercingArrow(payload: Remotes.SkillFxPayload, lag: number)
 	end)
 end
 
--- Chuva de Flechas: círculo e borda verdes no chão, anéis que se fecham (gravidade) e flechas caindo do céu.
+-- Chuva de Flechas: círculo verde parado no chão, anéis lisos que se fecham (gravidade) e flechas caindo do céu.
+-- (Sem a borda que girava nem os anéis entalhados: "redemoinho", designer 14/12.)
 local function onArrowRain(payload: Remotes.SkillFxPayload, lag: number)
 	local target = payload.target
 	if not target then
@@ -1417,17 +1462,15 @@ local function onArrowRain(payload: Remotes.SkillFxPayload, lag: number)
 	local radius = payload.radius or 9
 	local life = delay + duration + 0.5
 	local ground = CFrame.new(target + Vector3.new(0, 0.2, 0))
-	Vfx.rune(ground, radius, COLORS.Menta, life, 0.7)
-	Vfx.wall(CFrame.new(target), radius, 2.5, COLORS.Menta, life, 0.6)
+	Vfx.rune(ground, radius, COLORS.Menta, life, 0)
 	for k = 0, math.floor((delay + duration) / 0.35) do
 		task.delay(k * 0.35, function()
-			Vfx.shockwave(
-				ground,
+			Vfx.ring(
+				CFrame.new(target + Vector3.new(0, 0.3 + (k % 2) * 0.05, 0)),
 				radius,
 				1.5,
 				if k % 2 == 0 then COLORS.Indigo else COLORS.Menta,
-				0.45,
-				{ start = 0.2 }
+				0.45
 			)
 		end)
 	end
@@ -1561,9 +1604,13 @@ local function onIcarus(payload: Remotes.SkillFxPayload, lag: number)
 	local root = partOf(character, "HumanoidRootPart")
 	if root then
 		local floor = kit.floorBelow(character, root)
-		Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.3, 0)), 1, 14, COLORS.Ouro, 0.55)
-		Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.35, 0)), 1, 9, COLORS.Ciano, 0.45, { start = 0.25 })
-		Vfx.tornado(CFrame.new(floor), 3.5, 6, COLORS.Ouro, 0.7, { spin = 12, layers = 2 })
+		-- anéis lisos e raios pelo chão (antes: anéis entalhados e tornado = "redemoinho", designer 14/12)
+		Vfx.ring(CFrame.new(floor + Vector3.new(0, 0.3, 0)), 1, 14, COLORS.Ouro, 0.55)
+		task.delay(0.1, function()
+			Vfx.ring(CFrame.new(floor + Vector3.new(0, 0.36, 0)), 1, 9, COLORS.Ciano, 0.45)
+		end)
+		groundBolts(floor, 6, 3.5, 6, COLORS.Ouro, 0.14)
+		Vfx.burst(CFrame.new(floor + Vector3.new(0, 0.5, 0)), "eletrico", 4, COLORS.Ciano, { scale = 1.1 })
 		Vfx.burst(kit.towards(floor, UP), "fumaca", 6, DUST, { spread = 80, scale = 0.7 })
 		Vfx.burst(kit.towards(root.Position, UP), "pena", 18, COLORS.Amarelo, { speed = 4, color2 = COLORS.Ciano })
 		Vfx.flash(root.Position, COLORS.Ouro, 20, 4, 0.6)
@@ -1587,19 +1634,10 @@ local function onIcarusShot(payload: Remotes.SkillFxPayload, lag: number)
 	local to = Instance.new("Attachment")
 	to.Parent = arrow.body
 	local ray = Vfx.beam(from, to, Vfx.TEX.Feixe, 1.4, COLORS.Ciano, 4)
-	local position = origin
-	local alive = true
-	Vfx.spiral(function(): CFrame?
-		if not alive then
-			return nil
-		end
-		return CFrame.lookAt(position, position - direction)
-	end, 1.6, 8, COLORS.Ouro, 5, 18)
+	-- (a espiral que girava atrás da flecha saiu: "redemoinho", designer 14/12)
 	fly(origin, target, payload.value or 220, lag, function(p: Vector3, d: Vector3)
-		position = p
 		arrow.set(CFrame.lookAt(p, p + d))
 	end, function(p: Vector3, d: Vector3)
-		alive = false
 		dropTrail(trail, 0.4)
 		arrow.fade(1)
 		to.Parent = kit.folder():FindFirstChild("Ancora") or arrow.body
@@ -1613,8 +1651,11 @@ local function onIcarusShot(payload: Remotes.SkillFxPayload, lag: number)
 		AttackSounds.play("FlechaAcerta", p, 0.8)
 		local ground = p - Vector3.new(0, 0.5, 0)
 		Vfx.pillar(ground, 1.8, 40, COLORS.Ciano, 0.7)
-		Vfx.shockwave(CFrame.new(ground + Vector3.new(0, 0.6, 0)), 1, 10, COLORS.Ouro, 0.5)
-		Vfx.shockwave(CFrame.new(ground + Vector3.new(0, 0.7, 0)), 1, 6.5, COLORS.Ciano, 0.4, { start = 0.25 })
+		Vfx.ring(CFrame.new(ground + Vector3.new(0, 0.6, 0)), 1, 10, COLORS.Ouro, 0.5)
+		task.delay(0.08, function()
+			Vfx.ring(CFrame.new(ground + Vector3.new(0, 0.66, 0)), 1, 6.5, COLORS.Ciano, 0.4)
+		end)
+		groundBolts(ground, 4, 2.5, 4.5, COLORS.Ouro, 0.12)
 		Vfx.spikes(ground, 8, 3, 3.5, COLORS.Ouro, 0.9)
 		Vfx.crater(ground, 2.4, 8, 1.3, 5)
 		Vfx.burst(

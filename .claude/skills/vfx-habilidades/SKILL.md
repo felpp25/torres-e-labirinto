@@ -102,7 +102,18 @@ entalhado (a malha `Anime_Onda` é uma ESPIRAL: mesmo parada, lê como redemoinh
 `groundBolts` (raios rasteiros em leque, no ClassFxController). Em 14/12 ele mostrou numa foto que o redemoinho que
 queria fora era o tornado azul da **Tempestade de Lâminas**: virou uma tempestade de raios caindo em pontos sorteados em
 volta do Guerreiro (passos de ~140°, para não seguir um círculo), nas cores do ciclo da Tempestade. A Flecha Veloz
-também perdeu o tornado (raios sobem do chão em volta do corpo).
+também perdeu o tornado (raios sobem do chão em volta do corpo). Ainda em 14/12 ("tira o redemoinho dessas também")
+saiu o giro de TODAS as habilidades das classes: Juízo do Dragão, Explosão Etérea, Proteção Mágica, Chuva de Flechas e
+Flecha de Ícaro. Regras desde então:
+- anel de choque = `Vfx.ring` (partícula deitada com a textura lisa `AuraAnel`, cresce ou fecha SEM girar; vários
+  anéis juntos: escalone com `task.delay` e suba cada um ~0,06 stud, senão os planos brigam);
+- círculo rúnico (`Vfx.rune`) com `spin` 0 (parado);
+- o `Vfx.pillar` não chama mais o `wall` (na base, um estalo `eletrico`): o feixe vertical pode ser usado;
+- carga de área = raios da borda até o centro (Explosão Etérea), não vórtice; impacto grande = anéis lisos +
+  `groundBolts` + raios do céu em pontos sorteados (Juízo), não parede;
+- nada de `Vfx.spiral` seguindo projétil (saiu da Flecha de Ícaro).
+O que ainda gira e não foi pedido: as espirais do Feixe de Mana e os `shockwave` dos golpes básicos (corte do Guerreiro,
+disparos do Mago e do Arqueiro, FighterFxController). Se ele reclamar de "redemoinho" de novo, comece por eles.
 
 **AURA = NUVEM DE PARTÍCULAS (tutorial do Twist VFX, assistido em 13/12: quadros + fala transcrita).** A aura bonita
 NÃO é uma forma: são MUITAS partículas pequenas numa cor só (mais o branco) em camadas em volta do corpo, brilhos
@@ -224,8 +235,10 @@ só no próprio jogador); antecipação antes do golpe grande (círculo rúnico,
 - Camadas: `Vfx.tones(cor)` → miolo, meio, escuro; `Vfx.darken(fx)` (camada escura). Malha entalhada avulsa:
   `Vfx.mesh("Anime_<nome>", vida)`.
 - Prontos (entalhados): `slash` (lua de corte em camadas; `SlashOpts`, `heavy` põe a camada escura e mais uma aura),
-  `shockwave` (anel no chão, 2 camadas; com `mesh`/`texture` usa a malha de textura), `wall` (2 colunas de riscos
-  girando; REPROVADO como "redemoinho": não use), `pillar` (feixe de Beams + `wall`; idem), `sphere` (esfera que cresce; `hold`; com `texture` = uma esfera só),
+  `shockwave` (anel no chão, 2 camadas; com `mesh`/`texture` usa a malha de textura; a `Anime_Onda` é espiral: em
+  habilidade, prefira o `ring`), `ring(cframe, de, até, cor, vida, brilho?)` (anel LISO que não gira), `wall` (2
+  colunas de riscos girando; REPROVADO como "redemoinho": não use), `pillar` (feixe de Beams + estalo elétrico na
+  base), `sphere` (esfera que cresce; `hold`; com `texture` = uma esfera só),
   `orb(raio, cor, vida)` + `orbAt(orb, pos, t)` + `orbEnd(orb)` (esfera que segue um projétil), `tornado` (3 cascas +
   redemoinho; `layers`), `lightning(a, b, cor, largura, vida, hold?)` (`hold` = fração acesa antes de sumir: feixe
   contínuo usa `duração / vida`), `auraBody(raiz, cor, escala, queda, mãos)` → peças da aura (emissores, Attachments e

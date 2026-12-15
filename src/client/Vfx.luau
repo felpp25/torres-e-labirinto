@@ -378,6 +378,40 @@ function Vfx.shockwave(cframe: CFrame, from: number, to: number, color: Color3, 
 	end
 end
 
+-- Anel LISO: a textura AuraAnel numa partícula deitada no plano do anel (o Y de `cframe` é a normal), que cresce (ou
+-- fecha, com `to` < `from`) de `from` a `to` (raio) e some, SEM girar. É o anel de choque das habilidades desde 14/12:
+-- o `shockwave` entalhado (Anime_Onda) é uma espiral e lia como redemoinho para o designer, mesmo parado.
+function Vfx.ring(cframe: CFrame, from: number, to: number, color: Color3, life: number, brightness: number?)
+	local attachment = kit.attachmentAt(cframe, life + 0.2)
+	local e = Instance.new("ParticleEmitter")
+	e.Enabled = false
+	e.Texture = Vfx.PART.AuraAnel
+	e.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Speed = NumberRange.new(0.01)
+	e.SpreadAngle = Vector2.zero
+	e.Acceleration = Vector3.zero
+	e.LockedToPart = true
+	e.Rotation = NumberRange.new(0)
+	e.RotSpeed = NumberRange.new(0)
+	e.Color = ColorSequence.new(color)
+	e.LightEmission = 1
+	e.LightInfluence = 0
+	e.Brightness = brightness or 2.2
+	e.Lifetime = NumberRange.new(life)
+	local d = to - from
+	-- diâmetro; a curva imita o outQuint (abre rápido e assenta)
+	e.Size = kit.seq({
+		{ 0, 2 * from },
+		{ 0.15, 2 * (from + d * 0.55) },
+		{ 0.4, 2 * (from + d * 0.88) },
+		{ 1, 2 * to },
+	})
+	e.Transparency = kit.seq({ { 0, 0 }, { 0.4, 0.15 }, { 1, 1 } })
+	e.Parent = attachment
+	e:Emit(1)
+end
+
 -- Parede de luz: duas colunas entalhadas (Anime_Coluna: riscos que sobem, como chama) girando em sentidos contrários,
 -- a de fora na cor e a de dentro clara; sobem do chão (raio de `radius * 0.7` a `radius`, altura até `height`) e somem.
 function Vfx.wall(base: CFrame, radius: number, height: number, color: Color3, life: number, spin: number?)
@@ -449,7 +483,14 @@ function Vfx.pillar(position: Vector3, radius: number, height: number, color: Co
 			})
 		end
 	end)
-	Vfx.wall(CFrame.new(position), radius * 1.3, math.min(height * 0.3, radius * 5), color, life * 0.8)
+	-- na base, um estalo elétrico (antes, a parede de luz girando: "redemoinho", designer 14/12)
+	Vfx.burst(
+		CFrame.new(position + Vector3.new(0, 0.5, 0)),
+		"eletrico",
+		3,
+		color,
+		{ scale = math.max(radius, 0.6) * 1.3 }
+	)
 end
 
 export type SphereOpts = { texture: string?, spin: number?, start: number?, hold: number? }
