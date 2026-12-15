@@ -605,8 +605,11 @@ g) **Anote o tipo dos serviços:** `local Players: Players = game:GetService("Pl
     muda de forma), luz que pisca e fumaça em coluna de fiapos que ondulam, atrás do corpo (vídeos em
     `build/videos-vfx/v8/`). **v6 APROVADA** ("ficou muito melhor... de resto ficou perfeito"). O que ele reprovou
     junto: o **redemoinho** (as colunas girando do `Vfx.wall`/`Vfx.pillar`) na ativação do Bastião, que virou um raio
-    dourado caindo na espada + raios rasteiros + anéis parados (`onBastionPlant`). Não use `wall`/`pillar` em efeito
-    novo. O Foco Interior do Lutador também ganhou a aura elétrica (azul, sem contorno; pelo Attribute
+    dourado caindo na espada + raios rasteiros + anéis parados (`onBastionPlant`). **Em 14/12 o giro saiu de TODAS as
+    habilidades das classes** (Tempestade, Veloz, Juízo, Explosão Etérea, Proteção, Chuva, Ícaro; APROVADO: "agora sim
+    as animações estão boas"): anel de choque = `Vfx.ring` (liso, não gira; o `shockwave` entalhado é espiral), runas
+    com `spin` 0, raios no lugar de tornado/parede/espiral; o `pillar` já não chama o `wall`. Não use `wall`, `tornado`
+    nem `spiral` em efeito novo. O Foco Interior do Lutador também ganhou a aura elétrica (azul, sem contorno; pelo Attribute
     `DamageBonusUntil`). As referências de
     `Referencias de VFX/aura-referencias-13-12/` continuam valendo para os outros efeitos ("isso vale para todo o resto").
     Malha ou textura de efeito nova se faz no **Blender aberto pelo MCP** (o designer quer ver), não só com `blender -b`.
