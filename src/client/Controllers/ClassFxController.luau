@@ -559,6 +559,20 @@ local function shatter(position: Vector3, radius: number, color: Color3, count: 
 	end
 end
 
+-- Raios rasteiros: `count` raios saem de `origin` pelo chão, em leque, um logo depois do outro (o "anel" de choque das
+-- habilidades com aura elétrica, no lugar dos anéis entalhados que pareciam redemoinho).
+local function groundBolts(origin: Vector3, count: number, near: number, far: number, color: Color3, width: number)
+	local turn = rng:NextNumber(0, math.pi * 2)
+	for k = 1, count do
+		local angle = turn + (k / count + rng:NextNumber(-0.04, 0.04)) * math.pi * 2
+		local reach = rng:NextNumber(near, far)
+		local tip = origin + Vector3.new(math.cos(angle) * reach, 0.3, math.sin(angle) * reach)
+		task.delay(0.02 + k * 0.02, function()
+			Vfx.lightning(origin + Vector3.new(0, 0.3, 0), tip, color, width, 0.32)
+		end)
+	end
+end
+
 -- ===== Guerreiro =====
 
 local function onCut(character: Model, track: AnimationTrack, move: string, value: string, isLocal: boolean)
@@ -617,8 +631,9 @@ local function onCut(character: Model, track: AnimationTrack, move: string, valu
 		Vfx.burst(CFrame.new(hitPoint), "impacto", 1, main, { scale = 1.3 })
 		local floor = kit.floorBelow(character, root)
 		local slam = floor + forward * radius * 0.55
-		Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.2, 0)), 1, radius * 1.7, main, 0.45)
-		Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.25, 0)), 0.5, radius * 1.1, accent, 0.35, { start = 0.3 })
+		-- raios rasteiros no lugar dos anéis entalhados (espiral: liam como redemoinho)
+		groundBolts(slam, 7, radius * 0.7, radius * 1.2, main, 0.15)
+		Vfx.burst(CFrame.new(slam + Vector3.new(0, 0.4, 0)), "eletrico", 4, accent, { scale = 1.1 })
 		Vfx.crater(slam, 2.2, 7, 1.1, 4)
 		Vfx.burst(kit.towards(slam, UP), "fumaca", 5, DUST, { spread = 70, scale = 0.7 })
 		Vfx.flash(hitPoint, main, 16, 4, 0.3)
@@ -631,7 +646,10 @@ local function onCut(character: Model, track: AnimationTrack, move: string, valu
 	end
 end
 
--- Tempestade de Lâminas: furacão de vento em volta do Guerreiro durante a sequência de cortes.
+-- Tempestade de Lâminas: tempestade de RAIOS em volta do Guerreiro durante a sequência de cortes (os cortes vêm do
+-- marcador "Corte"). Sem redemoinho (designer, 14/12: o tornado azul e os anéis rosa daqui eram o "redemoinho" que
+-- ele pediu para tirar): nada gira; os raios caem do alto em pontos sorteados em volta do corpo, um depois do outro,
+-- nas cores do ciclo da Tempestade, cada um com um estalo no chão.
 local function onTempestStart(character: Model, track: AnimationTrack)
 	local root = partOf(character, "HumanoidRootPart")
 	if not root then
@@ -639,9 +657,28 @@ local function onTempestStart(character: Model, track: AnimationTrack)
 	end
 	local length = if track.Length > 0 then track.Length else 1.2
 	local floor = kit.floorBelow(character, root)
-	Vfx.tornado(CFrame.new(floor), 5.2, 6.5, COLORS.Azul, length + 0.2, { spin = 12, rise = 0.15 })
-	Vfx.shockwave(CFrame.new(floor + Vector3.new(0, 0.2, 0)), 2, 8, COLORS.Rosa, 0.5)
-	Vfx.burst(kit.towards(floor, UP), "fumaca", 5, DUST, { spread = 80, scale = 0.6 })
+	groundBolts(floor, 6, 4, 6.5, COLORS.Azul, 0.14)
+	Vfx.burst(kit.towards(floor, UP), "fumaca", 4, DUST, { spread = 80, scale = 0.6 })
+	local strikes = math.max(math.floor(length / 0.13), 4)
+	local turn = rng:NextNumber(0, math.pi * 2)
+	for k = 1, strikes do
+		task.delay((k - 1) * 0.13, function()
+			local here = partOf(character, "HumanoidRootPart")
+			if not here or not character.Parent then
+				return
+			end
+			-- volta inteira em passos de ~140° (os raios não seguem um círculo: não lê como giro)
+			local angle = turn + k * 2.44 + rng:NextNumber(-0.3, 0.3)
+			local reach = rng:NextNumber(2.6, 5.2)
+			local base = kit.floorBelow(character, here)
+			local spot = base + Vector3.new(math.cos(angle) * reach, 0.1, math.sin(angle) * reach)
+			local color = TEMPEST_CYCLE[(k - 1) % #TEMPEST_CYCLE + 1]
+			local top = spot + Vector3.new(rng:NextNumber(-1.5, 1.5), rng:NextNumber(9, 13), rng:NextNumber(-1.5, 1.5))
+			Vfx.lightning(top, spot, color, 0.2, 0.22)
+			Vfx.burst(CFrame.new(spot + Vector3.new(0, 0.4, 0)), "eletrico", 2, color, { scale = 0.9 })
+			Vfx.burst(kit.towards(spot, UP), "faisca", 5, color, { scale = 0.5, spread = 60 })
+		end)
+	end
 end
 
 local function onSwordCharge(character: Model, value: string)
@@ -668,20 +705,6 @@ local function onSwordCharge(character: Model, value: string)
 			0.35,
 			0.2
 		)
-	end
-end
-
--- Raios rasteiros: `count` raios saem de `origin` pelo chão, em leque, um logo depois do outro (o "anel" de choque das
--- habilidades com aura elétrica, no lugar dos anéis entalhados que pareciam redemoinho).
-local function groundBolts(origin: Vector3, count: number, near: number, far: number, color: Color3, width: number)
-	local turn = rng:NextNumber(0, math.pi * 2)
-	for k = 1, count do
-		local angle = turn + (k / count + rng:NextNumber(-0.04, 0.04)) * math.pi * 2
-		local reach = rng:NextNumber(near, far)
-		local tip = origin + Vector3.new(math.cos(angle) * reach, 0.3, math.sin(angle) * reach)
-		task.delay(0.02 + k * 0.02, function()
-			Vfx.lightning(origin + Vector3.new(0, 0.3, 0), tip, color, width, 0.32)
-		end)
 	end
 end
 

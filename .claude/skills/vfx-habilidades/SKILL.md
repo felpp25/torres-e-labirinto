@@ -97,8 +97,12 @@ contorno: o Attribute `DamageBonusUntil` liga a aura no `refreshAura`).
 
 **NADA DE REDEMOINHO (designer, 13/12):** as colunas girando do `Vfx.wall` (e do `Vfx.pillar`, que chama o `wall`) na
 ativação do Bastião foram reprovadas ("tira esse redemoinho inicial"). O Bastião agora tem um raio dourado caindo na
-espada fincada, raios rasteiros saindo dela e anéis PARADOS (`spin = 0`). Não use `wall`/`pillar` em efeito novo; anel
-girando também lê como redemoinho.
+espada fincada e raios rasteiros saindo dela. Não use `wall`/`pillar`/`tornado` em efeito novo, nem o `shockwave`
+entalhado (a malha `Anime_Onda` é uma ESPIRAL: mesmo parada, lê como redemoinho). No lugar do anel de choque, use
+`groundBolts` (raios rasteiros em leque, no ClassFxController). Em 14/12 ele mostrou numa foto que o redemoinho que
+queria fora era o tornado azul da **Tempestade de Lâminas**: virou uma tempestade de raios caindo em pontos sorteados em
+volta do Guerreiro (passos de ~140°, para não seguir um círculo), nas cores do ciclo da Tempestade. A Flecha Veloz
+também perdeu o tornado (raios sobem do chão em volta do corpo).
 
 **AURA = NUVEM DE PARTÍCULAS (tutorial do Twist VFX, assistido em 13/12: quadros + fala transcrita).** A aura bonita
 NÃO é uma forma: são MUITAS partículas pequenas numa cor só (mais o branco) em camadas em volta do corpo, brilhos
