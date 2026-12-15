@@ -116,7 +116,8 @@
   - **Placas acendem o Portal (designer):** o puzzle de placas continua, dentro da Gruta do Portal: limpar a gruta faz
     as placas aparecerem; com todas ativas, o Portal da Dobra acende. O Portal é o **checkpoint** (revive os mortos,
     enche vida e mana) e leva o grupo junto. Descartado: só limpar a gruta (o guia não tem puzzle).
-  - **Torre 2 fica no labirinto atual** até o designer desenhar os andares dela (ruína metalizada).
+  - **Torre 2 fica no labirinto atual** até o designer desenhar os andares dela. Desenhados em 14/12: a Cripta das
+    Almas Esquecidas (ver "Torre 2 e escolha de torre > Cripta das Almas Esquecidas").
   - **Ordem:** primeiro a torre jogável em Parts (formas das grutas, gerador, Véu e Portal, com os mobs de hoje) para
     medir o tempo da run; depois Terrain, os 4 ambientes do MVP, segredos, peças e efeitos (fases do guia).
   - **Construído (28/11, greybox em Parts, testado):** gerador por semente (20 sementes por andar, todas válidas),
@@ -329,7 +330,8 @@
     andar 5), 3% (média de 33 runs, só 46% em 20 runs) e 10% (vira quase comum: 88% em 20 runs). **Como se acha
     (designer, 28/11):** a sala aparece num dos andares da Torre 2 e é achada **explorando o andar**: é uma sala
     secreta, sem aviso. A definir: o que esconde a entrada (parede falsa, passagem estreita...), a recompensa (as
-    lendárias da Torre 2 ficam com ele ou com o cavaleiro?) e se a vitória conta para alguma coisa.
+    lendárias da Torre 2 ficam com ele ou com o cavaleiro?) e se a vitória conta para alguma coisa. **Confirmado em
+    14/12** com a Cripta das Almas Esquecidas: ele dorme no santuário funerário escondido sob a cidade.
 - *Protótipo:* boss "Guardião da Torre": golpe pesado à frente + pisão em círculo, ambos com aviso no chão;
   1200 de vida (+50% por jogador extra), Defesa 10, imune a empurrão; dá 1500 XP e 300 Gold a cada jogador.
 - **Torre concluída:** aviso "TORRE CONCLUÍDA" e uma run nova começa no andar 1. *Futuro:* voltar a um **lobby**
@@ -1394,6 +1396,32 @@ temas").
     depois (pausa + recarga); Rajada 6 × 24 apontada para o jogador. Derrotado: 3.000 XP, 600 Gold, peça da Torre 2
     ("Couraça do Guardião de Cristal") e volta ao lobby.
 - A definir: o conteúdo da missão.
+
+### Cripta das Almas Esquecidas (andares da Torre 2; decisões do designer, 14/12)
+- **Documento do designer:** `lobby1-claude-code/Torre 2/TORRE 2 — CRIPTA DAS ALMAS ESQUECIDAS.md` (+ 13 imagens em
+  `Designer Rerencia/`). A Torre 2 vira uma **cidade funerária abandonada** em 3 camadas: superfície (ruínas, casas,
+  torres de vigia, cemitérios, mausoléus, praças; os escombros e a arquitetura formam o labirinto), subterrâneo
+  (catacumbas que ligam partes do mapa, achadas explorando) e áreas secretas (paredes falsas, portas em mausoléus,
+  estátuas com mecanismo, o domínio do Boss Secreto). Construção em 7 etapas, cada uma aprovada antes da seguinte.
+  **Substitui o cenário da "ruína metalizada"** do Guia de Designer (seção 7); os modelos de lá continuam (abaixo).
+- **Andares = quarteirões prontos sorteados:** quarteirões montados à mão (praça, cemitério, mausoléu, casas em
+  ruína, torre de vigia...), com variações; a cada andar o gerador escolhe, gira e liga numa grade, pela semente (o
+  wipe refaz igual). Descartados: tudo por código como a Torre 1 (a cidade perde composição) e mapas fixos (depois da
+  1ª run todos saberiam onde ficam os segredos).
+- **Céu de verdade:** céu noturno estrelado com nebulosas e lua (skybox, sem custo de geometria no celular), luz
+  ambiente azulada e fontes quentes (tochas, lanternas, brasas). Explicação proposta: a Dobra mostra o céu que a
+  cidade via (gancho do capítulo 2, "O Segredo do Sol"). Descartada: abóbada de caverna com cristais imitando
+  estrelas (mais pesada, convence menos).
+- **Boss Secreto = Kokuryū** (confirma a decisão de 28/11): a cidade foi erguida sobre o túmulo dele, e o santuário
+  funerário escondido é a cripta onde ele dorme. Descartado: um Lich novo (modelo e golpes do zero).
+- **Inimigos: ficam os modelos de 27/11.** O esqueleto de metal é o Esqueleto Guerreiro (no lugar do Brutamontes, com
+  os mesmos números), o Arremessador vira um Esqueleto Arqueiro (a mesma mecânica do círculo, com flechas) e o
+  cavaleiro de espinhos é o chefão do andar 5. Liches, zumbis e espíritos entram depois, um de cada vez. Descartados:
+  decidir os inimigos só na etapa 5 e refazer todos no tema novo.
+- **Estilo:** valem as referências low poly estilizadas do documento (ART BIBLE); as realistas servem só para
+  composição e clima. Nada de terror realista.
+- **Ainda a decidir:** a marca "de Cristal" (peças e chave) no tema da necrópole; a chance de 5% da sala secreta
+  contra o acesso "só por exploração" do documento; o que o Baú/Tábua dos segredos vira na Torre 2.
 
 ### Ordem de construção da fase
 1. ~~Runs separadas (várias por servidor), portal com espera, amigos no meio.~~ **Feito.**
